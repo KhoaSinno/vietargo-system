@@ -1,5 +1,11 @@
 node_modules
 .next
 out
+.env
+.env.*
+!.env.example
 *.log
+tsconfig.tsbuildinfo
 .DS_Store
+*.mp3
+docs/session/**/audio.*

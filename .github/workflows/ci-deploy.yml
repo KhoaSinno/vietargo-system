@@ -1,0 +1,57 @@
+name: CI & Auto-Deploy (Dokploy)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Typecheck, Unit Tests & Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Generate Prisma Client
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vietargo?schema=public
+        run: ./node_modules/.bin/prisma generate
+
+      - name: TypeScript typecheck
+        run: pnpm typecheck
+
+      - name: Run unit tests (Vitest)
+        run: pnpm test
+
+      - name: Build Next.js production bundle
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vietargo?schema=public
+        run: pnpm build
+
+  deploy_dokploy:
+    name: Trigger Dokploy Production Deploy
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Dokploy Webhook
+        if: ${{ secrets.DOKPLOY_WEBHOOK_URL != '' }}
+        run: |
+          curl -fsS -X POST "${{ secrets.DOKPLOY_WEBHOOK_URL }}"
+          echo "Dokploy deployment triggered successfully."

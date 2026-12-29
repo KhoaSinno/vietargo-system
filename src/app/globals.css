@@ -3,6 +3,9 @@
 :root {
   --bg-page: #fffbf6;
   --ink-primary: #0d1b2a;
+  --vietargo-green: #217d3d;
+  --vietargo-charcoal: #1a1a1a;
+  --vietargo-cta: #f26b1d;
 }
 
 body {
