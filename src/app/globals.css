@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #fffbf6;
+  --ink-primary: #0d1b2a;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-family: var(--font-be-vietnam), system-ui, -apple-system, sans-serif;
+}
