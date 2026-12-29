@@ -1,17 +1,19 @@
 import { CONTAINER_ORDER, CONTAINER_SPECS } from "./constants";
 import { validateCtuPlan } from "./ctu-validator";
 import type {
+  CargoMode,
+  CargoType,
   ContainerPlanInput,
   ContainerPlanResult,
   ContainerSpec,
   ContainerTypeId,
   ExtraFitItem,
-  OrientationMode,
   PackedContainer,
   PlacedBlock,
   PlacedBox,
   SingleTypeComparison,
   SkuInput,
+  SkuPlacementBreakdown,
   VoidInfo,
 } from "./types";
 
@@ -31,8 +33,23 @@ interface OrientationOption {
   label: string;
 }
 
+function getEffectiveSkuDims(sku: SkuInput): { L: number; W: number; H: number } {
+  const isBag = sku.cargoType === "bag";
+  if (!isBag) {
+    return { L: sku.lengthMm, W: sku.widthMm, H: sku.heightMm };
+  }
+  const comp = Math.min(30, Math.max(0, sku.compressionPct ?? 0));
+  const bulge = Math.max(0, sku.bulgeMm ?? 0);
+  return {
+    L: Math.round(sku.lengthMm + bulge),
+    W: Math.round(sku.widthMm + bulge),
+    H: Math.max(20, Math.round(sku.heightMm * (1 - comp / 100))),
+  };
+}
+
 function getOrientations(sku: SkuInput): OrientationOption[] {
-  const { lengthMm: L, widthMm: W, heightMm: H, orientation } = sku;
+  const { L, W, H } = getEffectiveSkuDims(sku);
+  const { orientation } = sku;
   const raw: OrientationOption[] = [];
 
   if (orientation === "fixed") {
@@ -43,7 +60,6 @@ function getOrientations(sku: SkuInput): OrientationOption[] {
       raw.push({ dx: W, dy: H, dz: L, label: "đứng xoay ngang 90°" });
     }
   } else {
-    // rotatable: 6 orientations
     raw.push({ dx: L, dy: H, dz: W, label: "đứng như thường" });
     raw.push({ dx: W, dy: H, dz: L, label: "đứng xoay ngang 90°" });
     raw.push({ dx: L, dy: W, dz: H, label: "nằm nghiêng (rộng lên)" });
@@ -52,7 +68,6 @@ function getOrientations(sku: SkuInput): OrientationOption[] {
     raw.push({ dx: W, dy: L, dz: H, label: "dựng đứng xoay 90°" });
   }
 
-  // Deduplicate identical (dx, dy, dz)
   const seen = new Set<string>();
   return raw.filter((o) => {
     const key = `${o.dx}x${o.dy}x${o.dz}`;
@@ -60,6 +75,24 @@ function getOrientations(sku: SkuInput): OrientationOption[] {
     seen.add(key);
     return true;
   });
+}
+
+function getCharcoalDeductions(input: ContainerPlanInput): {
+  mode: CargoMode;
+  deductL: number;
+  deductW: number;
+  deductH: number;
+} {
+  const mode: CargoMode = input.cargoMode ?? "standard";
+  if (mode !== "charcoal") {
+    return { mode: "standard", deductL: 0, deductW: 0, deductH: 0 };
+  }
+  return {
+    mode: "charcoal",
+    deductL: Math.max(0, input.nylonDeductLMm ?? 0),
+    deductW: Math.max(0, input.nylonDeductWMm ?? 0),
+    deductH: Math.max(0, input.nylonDeductHMm ?? 200),
+  };
 }
 
 function passesDoorCheck(
@@ -70,8 +103,6 @@ function passesDoorCheck(
   respectDoorFrame: boolean
 ): boolean {
   if (!respectDoorFrame) return true;
-  // A carton passes through the door if its cross-section (dz x dy) fits doorW x doorH
-  // (or rotated horizontally when carried in, as long as height <= doorH and min(dx,dz) <= doorW)
   const heightFits = dy <= spec.doorH;
   const widthFits = dz <= spec.doorW || dx <= spec.doorW;
   return heightFits && widthFits;
@@ -103,6 +134,8 @@ function hitsCornerCasting(
 
 interface PackSingleContainerState {
   spec: ContainerSpec;
+  cargoMode: CargoMode;
+  nylonDeductHMm: number;
   spaces: FreeSpace[];
   blocks: PlacedBlock[];
   boxes: PlacedBox[];
@@ -114,12 +147,16 @@ function createEmptyContainerState(
   spec: ContainerSpec,
   input: ContainerPlanInput
 ): PackSingleContainerState {
-  const usableL = Math.max(0, spec.innerL - Math.max(0, input.doorClearanceMm));
-  const usableW = input.respectDoorFrame ? Math.min(spec.innerW, spec.doorW + 12) : spec.innerW;
-  const usableH = spec.innerH;
+  const { mode, deductL, deductW, deductH } = getCharcoalDeductions(input);
+  const usableL = Math.max(0, spec.innerL - Math.max(0, input.doorClearanceMm) - deductL);
+  const baseW = input.respectDoorFrame ? Math.min(spec.innerW, spec.doorW + 12) : spec.innerW;
+  const usableW = Math.max(0, baseW - deductW);
+  const usableH = Math.max(0, spec.innerH - deductH);
 
   return {
     spec,
+    cargoMode: mode,
+    nylonDeductHMm: deductH,
     spaces: [
       {
         x: 0,
@@ -137,49 +174,49 @@ function createEmptyContainerState(
   };
 }
 
-function packIntoContainerState(
+function packPhaseIntoState(
   state: PackSingleContainerState,
   remainingMap: Map<string, number>,
   skuById: Map<string, SkuInput>,
-  input: ContainerPlanInput
+  input: ContainerPlanInput,
+  allowedCargoType: CargoType | "any",
+  preferFlatLayers: boolean
 ): void {
   const gap = Math.max(0, input.gapMm);
   const gapV = Math.max(0, input.gapVMm);
   const maxPayload = input.checkPayload ? state.spec.maxPayloadKg : Infinity;
 
-  // Sort SKUs: heavier boxes first (for lower CoG per CTU Code), then larger volume
-  const skuOrder = Array.from(remainingMap.keys()).sort((a, b) => {
-    const sa = skuById.get(a)!;
-    const sb = skuById.get(b)!;
-    if (sb.weightKg !== sa.weightKg) return sb.weightKg - sa.weightKg;
-    const volA = sa.lengthMm * sa.widthMm * sa.heightMm;
-    const volB = sb.lengthMm * sb.widthMm * sb.heightMm;
-    return volB - volA;
-  });
+  const skuOrder = Array.from(remainingMap.keys())
+    .filter((id) => {
+      const s = skuById.get(id);
+      if (!s) return false;
+      if (allowedCargoType === "any") return true;
+      return (s.cargoType ?? "carton") === allowedCargoType;
+    })
+    .sort((a, b) => {
+      const sa = skuById.get(a)!;
+      const sb = skuById.get(b)!;
+      if (sb.weightKg !== sa.weightKg) return sb.weightKg - sa.weightKg;
+      const volA = sa.lengthMm * sa.widthMm * sa.heightMm;
+      const volB = sb.lengthMm * sb.widthMm * sb.heightMm;
+      return volB - volA;
+    });
 
-  const containerVolMm3 = state.spec.innerL * state.spec.innerW * state.spec.innerH;
-  const initialRemainingVolMm3 = Array.from(remainingMap.entries()).reduce((acc, [id, q]) => {
-    const s = skuById.get(id);
-    return acc + (s ? q * s.lengthMm * s.widthMm * s.heightMm : 0);
-  }, 0);
-  const preferFlatLayers = initialRemainingVolMm3 < containerVolMm3 * 0.65;
+  if (skuOrder.length === 0) return;
 
-  // Iteratively fill free spaces from back wall (x asc), bottom (y asc), left (z asc)
   let safetyGuard = 0;
   while (state.spaces.length > 0 && safetyGuard < 2000) {
     safetyGuard++;
 
-    // Stop immediately when all requested SKUs are packed so remaining free spaces are preserved
     let anyRemaining = false;
-    for (const v of remainingMap.values()) {
-      if (v > 0) {
+    for (const id of skuOrder) {
+      if ((remainingMap.get(id) || 0) > 0) {
         anyRemaining = true;
         break;
       }
     }
     if (!anyRemaining) break;
 
-    // Sort spaces: back wall first (x), then bottom (y), then left (z)
     state.spaces.sort((a, b) => {
       if (a.x !== b.x) return a.x - b.x;
       if (a.y !== b.y) return a.y - b.y;
@@ -196,7 +233,6 @@ function packIntoContainerState(
         continue;
       }
 
-      // Find best (sku, orientation, nx, ny, nz) block for this space
       let bestCandidate: {
         sku: SkuInput;
         orient: OrientationOption;
@@ -215,7 +251,6 @@ function packIntoContainerState(
         if (rem <= 0) continue;
         const sku = skuById.get(skuId)!;
 
-        // Payload check for at least 1 box
         const maxByWeight =
           sku.weightKg > 0
             ? Math.floor((maxPayload - state.weightKg + 1e-6) / sku.weightKg)
@@ -230,7 +265,6 @@ function packIntoContainerState(
             continue;
           }
 
-          // Door frame height cap near the door
           const effectiveH =
             input.respectDoorFrame && space.x + orient.dx > state.spec.innerL - 300
               ? Math.min(space.h, Math.max(0, state.spec.doorH - space.y))
@@ -244,7 +278,6 @@ function packIntoContainerState(
           const maxNz = Math.floor((space.w + gap) / (orient.dz + gap));
           let maxNy = Math.floor((effectiveH + gapV) / (orient.dy + gapV));
 
-          // Apply stack limits (per-SKU and global)
           const stackLimit =
             sku.maxStack > 0 && input.globalMaxStack > 0
               ? Math.min(sku.maxStack, input.globalMaxStack)
@@ -253,17 +286,12 @@ function packIntoContainerState(
                 : input.globalMaxStack;
 
           if (stackLimit > 0) {
-            // Estimate existing layers below space.y
             const layersBelow = Math.round(space.y / Math.max(1, orient.dy + gapV));
             maxNy = Math.min(maxNy, Math.max(0, stackLimit - layersBelow));
           }
 
           if (maxNx <= 0 || maxNy <= 0 || maxNz <= 0) continue;
 
-          // Hybrid Layer-First / Wall-Building strategy:
-          // When total remaining cargo fits comfortably in this container, prefer flat full-floor
-          // layers (lower CoG, heavier cargo on bottom). When cargo is larger than 1 container,
-          // prefer vertical wall-building from the back wall to preserve full-height length.
           let nx = maxNx;
           let ny = maxNy;
           let nz = maxNz;
@@ -303,7 +331,6 @@ function packIntoContainerState(
             }
           }
 
-          // Check corner casting collision; if hit, reduce ny by 1
           let spanL = nx * orient.dx + Math.max(0, nx - 1) * gap;
           let spanH = ny * orient.dy + Math.max(0, ny - 1) * gapV;
           let spanW = nz * orient.dz + Math.max(0, nz - 1) * gap;
@@ -333,7 +360,6 @@ function packIntoContainerState(
           const blockVol = count * orient.dx * orient.dy * orient.dz;
           const widthEfficiency = spanW / Math.max(1, space.w);
           const heightEfficiency = spanH / Math.max(1, space.h);
-          // Score favors larger volume packed, higher width fill (reduces lateral voids), and lower y
           const score = blockVol * (0.65 + 0.25 * widthEfficiency + 0.1 * heightEfficiency);
 
           if (!bestCandidate || score > bestCandidate.score) {
@@ -354,21 +380,24 @@ function packIntoContainerState(
       }
 
       if (!bestCandidate) {
-        // Nothing fits in this space
-        state.spaces.splice(sIdx, 1);
-        sIdx--;
+        // Keep space intact if we are only packing cartons and bags will run next!
+        if (allowedCargoType === "any") {
+          state.spaces.splice(sIdx, 1);
+          sIdx--;
+        }
         continue;
       }
 
-      // Place the winning block!
       const { sku, orient, nx, ny, nz, count, spanL, spanH, spanW } = bestCandidate;
       const blockId = state.nextBlockId++;
+      const cargoType: CargoType = sku.cargoType ?? "carton";
 
       state.blocks.push({
         blockId,
         skuId: sku.id,
         skuName: sku.name,
         color: sku.color,
+        cargoType,
         orientationLabel: orient.label,
         dx: orient.dx,
         dy: orient.dy,
@@ -389,10 +418,11 @@ function packIntoContainerState(
           for (let iz = 0; iz < nz; iz++) {
             state.boxes.push({
               index: state.boxes.length,
-              loadOrder: 0, // assigned after all blocks placed
+              loadOrder: 0,
               skuId: sku.id,
               skuName: sku.name,
               color: sku.color,
+              cargoType,
               x: space.x + ix * (orient.dx + gap),
               y: space.y + iy * (orient.dy + gapV),
               z: space.z + iz * (orient.dz + gap),
@@ -410,14 +440,13 @@ function packIntoContainerState(
       state.weightKg += count * sku.weightKg;
       remainingMap.set(sku.id, (remainingMap.get(sku.id) || 0) - count);
 
-      // Remove used space and split remaining orthogonal subspaces (guillotine split)
       state.spaces.splice(sIdx, 1);
 
       const usedLWithGap = spanL + gap;
       const usedWWithGap = spanW + gap;
       const usedHWithGap = spanH + gapV;
 
-      // 1. Space directly ON TOP of this block (strictly supported by block footprint)
+      // 1. Space directly ON TOP of this block
       if (space.h - usedHWithGap > 10) {
         state.spaces.push({
           x: space.x,
@@ -429,7 +458,7 @@ function packIntoContainerState(
         });
       }
 
-      // 2. Space BESIDE this block along Z (same x..x+spanL, full remaining height)
+      // 2. Space BESIDE this block along Z
       if (space.w - usedWWithGap > 10) {
         state.spaces.push({
           x: space.x,
@@ -441,7 +470,7 @@ function packIntoContainerState(
         });
       }
 
-      // 3. Space IN FRONT of this block along X (towards door)
+      // 3. Space IN FRONT of this block along X (toward door)
       if (space.l - usedLWithGap > 10) {
         state.spaces.push({
           x: space.x + usedLWithGap,
@@ -461,14 +490,43 @@ function packIntoContainerState(
   }
 }
 
+function packIntoContainerState(
+  state: PackSingleContainerState,
+  remainingMap: Map<string, number>,
+  skuById: Map<string, SkuInput>,
+  input: ContainerPlanInput
+): void {
+  const hasCartons = Array.from(remainingMap.entries()).some(
+    ([id, q]) => q > 0 && (skuById.get(id)?.cargoType ?? "carton") === "carton"
+  );
+  const hasBags = Array.from(remainingMap.entries()).some(
+    ([id, q]) => q > 0 && skuById.get(id)?.cargoType === "bag"
+  );
+
+  const containerVolMm3 = state.spec.innerL * state.spec.innerW * state.spec.innerH;
+  const initialRemainingVolMm3 = Array.from(remainingMap.entries()).reduce((acc, [id, q]) => {
+    const s = skuById.get(id);
+    return acc + (s ? q * s.lengthMm * s.widthMm * s.heightMm : 0);
+  }, 0);
+
+  if (hasCartons && hasBags) {
+    // Mixed Load Rule ("Thùng ở trong, Bao ở ngoài"):
+    // Phase 1: Pack rigid cartons tightly in walls from back wall (x = 0) so outer zone stays open for bags.
+    packPhaseIntoState(state, remainingMap, skuById, input, "carton", false);
+    // Phase 2: Pack soft bags in remaining outer zone (toward door) & above flat carton decks.
+    packPhaseIntoState(state, remainingMap, skuById, input, "bag", false);
+  } else {
+    const preferFlatLayers = initialRemainingVolMm3 < containerVolMm3 * 0.65;
+    packPhaseIntoState(state, remainingMap, skuById, input, "any", preferFlatLayers);
+  }
+}
+
 function finalizeContainer(
   state: PackSingleContainerState,
   containerIndex: number
 ): PackedContainer {
   const { spec, boxes, blocks } = state;
 
-  // Sort boxes by realistic warehouse loading order:
-  // wall-by-wall from back (x) -> bottom-to-top (y) -> left-to-right (z)
   const sortedForOrder = [...boxes].sort((a, b) => {
     const wallA = Math.floor(a.x / 100);
     const wallB = Math.floor(b.x / 100);
@@ -492,7 +550,7 @@ function finalizeContainer(
 
   const skuCountMap = new Map<
     string,
-    { skuId: string; skuName: string; color: string; count: number; dimsLabel: string }
+    { skuId: string; skuName: string; color: string; cargoType: CargoType; count: number; dimsLabel: string }
   >();
 
   for (const b of boxes) {
@@ -514,6 +572,7 @@ function finalizeContainer(
         skuId: b.skuId,
         skuName: b.skuName,
         color: b.color,
+        cargoType: b.cargoType,
         count: 1,
         dimsLabel: `${b.dx}×${b.dz}×${b.dy}`,
       });
@@ -536,7 +595,6 @@ function finalizeContainer(
   const emptyVolumeM3 = Math.max(0, containerVolumeM3 - cargoVolumeM3);
   const doorGapMm = Math.max(0, spec.innerL - maxUsedL);
 
-  // Detect major horizontal voids at distinct height bands
   const voids: VoidInfo[] = [];
   if (boxes.length > 0) {
     const heightBands = [0.25, 0.5, 0.75, 0.9].map((f) => Math.round(maxUsedH * f));
@@ -572,6 +630,8 @@ function finalizeContainer(
   return {
     index: containerIndex,
     spec,
+    cargoMode: state.cargoMode,
+    nylonDeductHMm: state.nylonDeductHMm,
     boxes,
     blocks,
     totalBoxes: boxes.length,
@@ -613,11 +673,13 @@ function packSequence(
     const state = createEmptyContainerState(spec, input);
 
     if (input.splitStrategy === "first-full-mix" && i === 0) {
-      // Pack requested firstContainerQty first, then fill with remaining
       const firstBatch = new Map<string, number>();
       for (const item of input.items) {
         const rem = remainingMap.get(item.id) || 0;
-        const req = item.firstContainerQty && item.firstContainerQty > 0 ? Math.min(rem, item.firstContainerQty) : 0;
+        const req =
+          item.firstContainerQty && item.firstContainerQty > 0
+            ? Math.min(rem, item.firstContainerQty)
+            : 0;
         if (req > 0) {
           firstBatch.set(item.id, req);
           remainingMap.set(item.id, rem - req);
@@ -625,12 +687,10 @@ function packSequence(
       }
       if (firstBatch.size > 0) {
         packIntoContainerState(state, firstBatch, skuById, input);
-        // Return any unplaced from firstBatch back to remainingMap
         for (const [id, left] of firstBatch.entries()) {
           if (left > 0) remainingMap.set(id, (remainingMap.get(id) || 0) + left);
         }
       }
-      // Fill any remaining space in first container
       packIntoContainerState(state, remainingMap, skuById, input);
     } else if (input.splitStrategy === "all-balanced" && specs.length > 1) {
       const remainingContainers = specs.length - i;
@@ -687,10 +747,7 @@ function packSingleTypeUntilDone(
     packIntoContainerState(state, remainingMap, skuById, input);
     const afterTotal = Array.from(remainingMap.values()).reduce((s, v) => s + v, 0);
 
-    if (afterTotal === beforeTotal) {
-      // No progress possible (box too big or payload 0)
-      break;
-    }
+    if (afterTotal === beforeTotal) break;
     states.push(state);
   }
 
@@ -704,7 +761,6 @@ function selectAutoContainers(input: ContainerPlanInput): {
   const allowed: ContainerTypeId[] =
     input.allowedTypes.length > 0 ? input.allowedTypes : ["40HC"];
 
-  // Evaluate each single allowed type, plus mixed (e.g. N * largest + 1 * smaller)
   let best: {
     states: PackSingleContainerState[];
     remainingMap: Map<string, number>;
@@ -738,7 +794,6 @@ function selectAutoContainers(input: ContainerPlanInput): {
     const res = packSingleTypeUntilDone(typeId, input);
     evaluateCandidate(res);
 
-    // If multiple containers needed and 20DC is allowed, test replacing last container with 20DC
     if (res.states.length >= 2 && typeId !== "20DC" && allowed.includes("20DC")) {
       const mixedSpecs = [
         ...Array(res.states.length - 1).fill(CONTAINER_SPECS[typeId]),
@@ -761,9 +816,10 @@ function computeExtraFit(
   for (const sku of input.items) {
     if (sku.lengthMm <= 0 || sku.widthMm <= 0 || sku.heightMm <= 0) continue;
 
-    // Clone remaining spaces & weight of lastState
     const cloneState: PackSingleContainerState = {
       spec: lastState.spec,
+      cargoMode: lastState.cargoMode,
+      nylonDeductHMm: lastState.nylonDeductHMm,
       spaces: lastState.spaces.map((s) => ({ ...s })),
       blocks: [],
       boxes: [],
@@ -773,10 +829,11 @@ function computeExtraFit(
 
     const testRem = new Map<string, number>([[sku.id, 5000]]);
     const skuMap = new Map<string, SkuInput>([[sku.id, sku]]);
-    packIntoContainerState(cloneState, testRem, skuMap, input);
+    packPhaseIntoState(cloneState, testRem, skuMap, input, "any", false);
 
     const extraBoxes = cloneState.boxes.length;
-    const extraVolumeM3 = (extraBoxes * sku.lengthMm * sku.widthMm * sku.heightMm) / 1e9;
+    const { L, W, H } = getEffectiveSkuDims(sku);
+    const extraVolumeM3 = (extraBoxes * L * W * H) / 1e9;
     results.push({
       skuId: sku.id,
       skuName: sku.name,
@@ -787,6 +844,23 @@ function computeExtraFit(
   }
 
   return results.sort((a, b) => b.extraVolumeM3 - a.extraVolumeM3);
+}
+
+function diagnoseUnplacedReason(
+  sku: SkuInput,
+  containers: PackedContainer[],
+  input: ContainerPlanInput
+): string {
+  const last = containers[containers.length - 1];
+  if (!last) return "Chưa chọn container";
+  const { L, W, H } = getEffectiveSkuDims(sku);
+  if (input.respectDoorFrame && (H > last.spec.doorH || Math.min(L, W) > last.spec.doorW)) {
+    return "Không lọt khung cửa container";
+  }
+  if (input.checkPayload && last.totalWeightKg + sku.weightKg > last.spec.maxPayloadKg) {
+    return "Chạm giới hạn tải trọng (Payload)";
+  }
+  return "Hết thể tích lòng container";
 }
 
 export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResult {
@@ -814,23 +888,48 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
 
   const containers = states.map((st, idx) => finalizeContainer(st, idx + 1));
 
-  const skuById = new Map(input.items.map((i) => [i.id, i]));
-  const unplaced: { skuId: string; skuName: string; remaining: number; reason?: string }[] = [];
-  for (const [id, rem] of remainingMap.entries()) {
-    if (rem > 0) {
-      const sku = skuById.get(id);
-      unplaced.push({
-        skuId: id,
-        skuName: sku?.name || id,
-        remaining: rem,
-      });
+  // Build per-SKU packed vs unplaced breakdown
+  const packedBySku = new Map<string, number>();
+  for (const c of containers) {
+    for (const s of c.skuSummary) {
+      packedBySku.set(s.skuId, (packedBySku.get(s.skuId) || 0) + s.count);
     }
   }
 
-  const totalRequestedBoxes = input.items.reduce(
-    (s, i) => s + Math.max(0, Math.floor(i.quantity || 0)),
-    0
-  );
+  const unplaced: { skuId: string; skuName: string; remaining: number; reason?: string }[] = [];
+  const skuBreakdown: SkuPlacementBreakdown[] = input.items.map((sku) => {
+    const requestedQty = Math.max(0, Math.floor(sku.quantity || 0));
+    const packedQty = packedBySku.get(sku.id) || 0;
+    const unplacedQty = Math.max(0, requestedQty - packedQty);
+    const { L, W, H } = getEffectiveSkuDims(sku);
+    const reason = unplacedQty > 0 ? diagnoseUnplacedReason(sku, containers, input) : undefined;
+
+    if (unplacedQty > 0) {
+      unplaced.push({
+        skuId: sku.id,
+        skuName: sku.name,
+        remaining: unplacedQty,
+        reason,
+      });
+    }
+
+    return {
+      skuId: sku.id,
+      skuName: sku.name,
+      color: sku.color,
+      cargoType: sku.cargoType ?? "carton",
+      dimsLabel:
+        sku.cargoType === "bag" && ((sku.compressionPct ?? 0) > 0 || (sku.bulgeMm ?? 0) > 0)
+          ? `${sku.lengthMm}×${sku.widthMm}×${sku.heightMm} → hiệu dụng ${L}×${W}×${H} mm`
+          : `${sku.lengthMm}×${sku.widthMm}×${sku.heightMm} mm`,
+      requestedQty,
+      packedQty,
+      unplacedQty,
+      unplacedReason: reason,
+    };
+  });
+
+  const totalRequestedBoxes = skuBreakdown.reduce((s, x) => s + x.requestedQty, 0);
   const totalPlacedBoxes = containers.reduce((s, c) => s + c.totalBoxes, 0);
   const totalWeightKg = containers.reduce((s, c) => s + c.totalWeightKg, 0);
   const totalCargoVolumeM3 = containers.reduce((s, c) => s + c.cargoVolumeM3, 0);
@@ -839,7 +938,6 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
     totalContainerVolumeM3 > 0 ? (totalCargoVolumeM3 / totalContainerVolumeM3) * 100 : 0;
   const totalEmptyVolumeM3 = Math.max(0, totalContainerVolumeM3 - totalCargoVolumeM3);
 
-  // Compute "If using only 1 container type" comparison table
   const singleTypeComparisons: SingleTypeComparison[] = CONTAINER_ORDER.map((typeId) => {
     const res = packSingleTypeUntilDone(typeId, input);
     const unp = Array.from(res.remainingMap.values()).reduce((s, v) => s + v, 0);
@@ -861,10 +959,8 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
     };
   });
 
-  // Compute extra fit in last container
   const extraFitInLastContainer = computeExtraFit(states[states.length - 1], input);
 
-  // CTU Code validation
   const { warnings, safeChecks } = validateCtuPlan(
     input,
     containers,
@@ -872,11 +968,20 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
     singleTypeComparisons
   );
 
+  // Add Charcoal mode safe check note
+  const { mode, deductH } = getCharcoalDeductions(input);
+  if (mode === "charcoal" && deductH > 0) {
+    safeChecks.unshift(
+      `Chế độ Hàng than: đã trừ hao ${deductH} mm (${deductH / 10} cm) chiều cao trần cho lớp bọc nilon trùm xung quanh.`
+    );
+  }
+
   const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
 
   return {
     containers,
     unplaced,
+    skuBreakdown,
     allPlaced: unplaced.length === 0 && totalPlacedBoxes > 0,
     totalRequestedBoxes,
     totalPlacedBoxes,

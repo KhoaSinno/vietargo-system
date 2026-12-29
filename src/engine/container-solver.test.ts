@@ -82,4 +82,109 @@ describe("solveContainerPlan", () => {
     expect(res.allPlaced).toBe(false);
     expect(res.unplaced[0].remaining).toBeGreaterThan(0);
   });
+
+  it("deducts 200mm ceiling clearance in charcoal mode compared to standard mode", () => {
+    // 40HC innerH = 2698mm (corner castings start at 2536mm).
+    // With 315mm boxes: Standard fits 8 layers (2520mm <= 2536mm),
+    // Charcoal (-200mm ceiling => usableH = 2498mm) drops to 7 layers (2205mm)!
+    const tallBoxSku = [
+      {
+        ...DEFAULT_SKUS[0],
+        heightMm: 315,
+        quantity: 1200,
+        weightKg: 8,
+      },
+    ];
+    const standardRes = solveContainerPlan(
+      makeBaseInput({
+        items: tallBoxSku,
+        mode: "manual",
+        manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
+        cargoMode: "standard",
+      })
+    );
+    const charcoalRes = solveContainerPlan(
+      makeBaseInput({
+        items: tallBoxSku,
+        mode: "manual",
+        manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
+        cargoMode: "charcoal",
+        nylonDeductHMm: 200,
+      })
+    );
+
+    expect(charcoalRes.containers[0].maxUsedH).toBeLessThanOrEqual(2698 - 200);
+    expect(charcoalRes.totalPlacedBoxes).toBeLessThan(standardRes.totalPlacedBoxes);
+  });
+
+  it("enforces Mixed Load rule: rigid cartons inside (back wall) and soft PP bags outside (never carton on bag)", () => {
+    const mixedItems = [
+      {
+        id: "carton-15",
+        name: "Thùng than 15kg",
+        color: "#3b82b6",
+        lengthMm: 600,
+        widthMm: 400,
+        heightMm: 300,
+        quantity: 250,
+        weightKg: 15,
+        orientation: "upright" as const,
+        maxStack: 0,
+        cargoType: "carton" as const,
+      },
+      {
+        id: "bag-10",
+        name: "Bao PP 10kg",
+        color: "#d97a42",
+        lengthMm: 550,
+        widthMm: 380,
+        heightMm: 200,
+        quantity: 300,
+        weightKg: 10,
+        orientation: "upright" as const,
+        maxStack: 0,
+        cargoType: "bag" as const,
+        compressionPct: 8,
+        bulgeMm: 15,
+      },
+    ];
+
+    const res = solveContainerPlan(
+      makeBaseInput({
+        items: mixedItems,
+        mode: "manual",
+        manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
+        cargoMode: "charcoal",
+        nylonDeductHMm: 200,
+      })
+    );
+
+    const boxes = res.containers[0].boxes;
+    const cartons = boxes.filter((b) => b.cargoType === "carton");
+    const bags = boxes.filter((b) => b.cargoType === "bag");
+
+    expect(cartons.length).toBeGreaterThan(0);
+    expect(bags.length).toBeGreaterThan(0);
+
+    // Average X of cartons must be strictly less (closer to back wall) than average X of bags
+    const avgCartonX = cartons.reduce((s, b) => s + b.x, 0) / cartons.length;
+    const avgBagX = bags.reduce((s, b) => s + b.x, 0) / bags.length;
+    expect(avgCartonX).toBeLessThan(avgBagX);
+
+    // No carton may sit vertically above any bag overlapping in (x, z)
+    for (const c of cartons) {
+      for (const bag of bags) {
+        const overlapX = c.x < bag.x + bag.dx - 1 && c.x + c.dx > bag.x + 1;
+        const overlapZ = c.z < bag.z + bag.dz - 1 && c.z + c.dz > bag.z + 1;
+        if (overlapX && overlapZ) {
+          expect(c.y).toBeLessThanOrEqual(bag.y);
+        }
+      }
+    }
+
+    // skuBreakdown invariant: packedQty + unplacedQty === requestedQty
+    for (const row of res.skuBreakdown) {
+      expect(row.packedQty + row.unplacedQty).toBe(row.requestedQty);
+    }
+  });
 });

@@ -6,6 +6,10 @@ export type SplitStrategy = "fill" | "first-full-mix" | "all-balanced";
 
 export type ContainerTypeId = "20DC" | "40DC" | "40HC" | "45HC";
 
+export type CargoMode = "charcoal" | "standard";
+
+export type CargoType = "carton" | "bag";
+
 export interface ContainerSpec {
   id: ContainerTypeId;
   name: string;
@@ -34,11 +38,11 @@ export interface SkuInput {
   weightKg: number;
   orientation: OrientationMode;
   maxStack: number; // 0 = unlimited
-  firstContainerQty?: number; // used when splitStrategy === 'first-full-mix'
-  // Extensible fields for future Vietargo coal bag support
-  cargoType?: "carton" | "bag";
-  compressionPct?: number;
-  bulgeMm?: number;
+  firstContainerQty?: number;
+  // Charcoal export fields
+  cargoType?: CargoType; // default 'carton'
+  compressionPct?: number; // vertical settling % for soft bags (e.g. 5%)
+  bulgeMm?: number; // lateral bulge mm for soft bags (e.g. 15 mm)
 }
 
 export interface ContainerPlanInput {
@@ -48,6 +52,11 @@ export interface ContainerPlanInput {
   allowedTypes: ContainerTypeId[];
   manualCounts: Record<ContainerTypeId, number>;
   splitStrategy: SplitStrategy;
+  // Charcoal nylon wrap deduction (default 200mm ceiling when cargoMode === 'charcoal')
+  cargoMode?: CargoMode;
+  nylonDeductLMm?: number;
+  nylonDeductWMm?: number;
+  nylonDeductHMm?: number;
   gapMm: number;
   gapVMm: number;
   doorClearanceMm: number;
@@ -60,10 +69,11 @@ export interface ContainerPlanInput {
 
 export interface PlacedBox {
   index: number;
-  loadOrder: number; // 1-based loading sequence (back wall -> door, bottom -> top)
+  loadOrder: number;
   skuId: string;
   skuName: string;
   color: string;
+  cargoType: CargoType;
   x: number; // along container length (0 = back wall)
   y: number; // along container height (0 = floor)
   z: number; // along container width (0 = left wall)
@@ -80,6 +90,7 @@ export interface PlacedBlock {
   skuId: string;
   skuName: string;
   color: string;
+  cargoType: CargoType;
   orientationLabel: string;
   dx: number;
   dy: number;
@@ -87,11 +98,11 @@ export interface PlacedBlock {
   x: number;
   y: number;
   z: number;
-  nx: number; // along length
-  ny: number; // boxes per column
-  nz: number; // along width
-  columns: number; // nx * nz
-  totalBoxes: number; // nx * ny * nz
+  nx: number;
+  ny: number;
+  nz: number;
+  columns: number;
+  totalBoxes: number;
   distFromBackWallMm: number;
 }
 
@@ -103,8 +114,10 @@ export interface VoidInfo {
 }
 
 export interface PackedContainer {
-  index: number; // 1-based
+  index: number;
   spec: ContainerSpec;
+  cargoMode: CargoMode;
+  nylonDeductHMm: number;
   boxes: PlacedBox[];
   blocks: PlacedBlock[];
   totalBoxes: number;
@@ -114,9 +127,9 @@ export interface PackedContainer {
   fillPct: number;
   emptyVolumeM3: number;
   cogPct: {
-    x: number; // % of innerL (50% = center)
-    y: number; // % of innerH
-    z: number; // % of innerW (50% = center)
+    x: number;
+    y: number;
+    z: number;
   };
   doorGapMm: number;
   maxUsedL: number;
@@ -126,10 +139,23 @@ export interface PackedContainer {
     skuId: string;
     skuName: string;
     color: string;
+    cargoType: CargoType;
     count: number;
     dimsLabel: string;
   }[];
   voids: VoidInfo[];
+}
+
+export interface SkuPlacementBreakdown {
+  skuId: string;
+  skuName: string;
+  color: string;
+  cargoType: CargoType;
+  dimsLabel: string;
+  requestedQty: number;
+  packedQty: number;
+  unplacedQty: number;
+  unplacedReason?: string;
 }
 
 export interface CtuWarning {
@@ -165,6 +191,7 @@ export interface ContainerPlanResult {
     remaining: number;
     reason?: string;
   }[];
+  skuBreakdown: SkuPlacementBreakdown[];
   allPlaced: boolean;
   totalRequestedBoxes: number;
   totalPlacedBoxes: number;

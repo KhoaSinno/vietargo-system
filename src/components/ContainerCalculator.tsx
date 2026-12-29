@@ -17,9 +17,13 @@ import {
   CONTAINER_SPECS,
   DEFAULT_SKUS,
   SKU_COLORS,
+  VIETARGO_CHARCOAL_PRESETS,
+  type CharcoalPreset,
 } from "@/engine/constants";
 import { solveContainerPlan } from "@/engine/container-solver";
 import type {
+  CargoMode,
+  CargoType,
   ContainerPlanInput,
   ContainerPlanResult,
   ContainerTypeId,
@@ -44,8 +48,12 @@ function fmtInt(n: number): string {
 }
 
 export function ContainerCalculator() {
-  // Input State (defaults match XNK Academy: 20' DC + 40' HC checked)
+  // Input State (defaults match VietArgo charcoal workflow + XNK Academy 20' DC & 40' HC)
   const [unit, setUnit] = useState<Unit>("mm");
+  const [cargoMode, setCargoMode] = useState<CargoMode>("charcoal");
+  const [nylonDeductLMm, setNylonDeductLMm] = useState<number>(0);
+  const [nylonDeductWMm, setNylonDeductWMm] = useState<number>(0);
+  const [nylonDeductHMm, setNylonDeductHMm] = useState<number>(200);
   const [items, setItems] = useState<SkuInput[]>(DEFAULT_SKUS);
   const [mode, setMode] = useState<"auto" | "manual">("auto");
   const [allowedTypes, setAllowedTypes] = useState<ContainerTypeId[]>([
@@ -112,6 +120,10 @@ export function ContainerCalculator() {
       allowedTypes,
       manualCounts,
       splitStrategy,
+      cargoMode,
+      nylonDeductLMm: cargoMode === "charcoal" ? nylonDeductLMm : 0,
+      nylonDeductWMm: cargoMode === "charcoal" ? nylonDeductWMm : 0,
+      nylonDeductHMm: cargoMode === "charcoal" ? nylonDeductHMm : 0,
       gapMm,
       gapVMm,
       doorClearanceMm,
@@ -128,6 +140,10 @@ export function ContainerCalculator() {
     allowedTypes,
     manualCounts,
     splitStrategy,
+    cargoMode,
+    nylonDeductLMm,
+    nylonDeductWMm,
+    nylonDeductHMm,
     gapMm,
     gapVMm,
     doorClearanceMm,
@@ -169,6 +185,10 @@ export function ContainerCalculator() {
       allowedTypes: ["20DC", "40HC"],
       manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
       splitStrategy: "fill",
+      cargoMode: "charcoal",
+      nylonDeductLMm: 0,
+      nylonDeductWMm: 0,
+      nylonDeductHMm: 200,
       gapMm: 4,
       gapVMm: 0,
       doorClearanceMm: 0,
@@ -218,6 +238,30 @@ export function ContainerCalculator() {
         weightKg: 10,
         orientation: "upright",
         maxStack: 0,
+        cargoType: "carton",
+        compressionPct: 0,
+        bulgeMm: 0,
+      },
+    ]);
+  };
+
+  const handleAddPreset = (preset: CharcoalPreset) => {
+    setItems((prev) => [
+      ...prev,
+      {
+        id: `sku-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: preset.name,
+        color: SKU_COLORS[prev.length % SKU_COLORS.length],
+        lengthMm: preset.lengthMm,
+        widthMm: preset.widthMm,
+        heightMm: preset.heightMm,
+        quantity: preset.defaultQty,
+        weightKg: preset.weightKg,
+        orientation: "upright",
+        maxStack: 0,
+        cargoType: preset.cargoType,
+        compressionPct: preset.compressionPct,
+        bulgeMm: preset.bulgeMm,
       },
     ]);
   };
@@ -288,6 +332,42 @@ export function ContainerCalculator() {
             }}
             className="space-y-5 rounded-lg border border-[#e9e2d5] bg-white p-4 sm:p-5"
           >
+            {/* 1.0 Cargo Mode Toggle (Charcoal -20cm vs Standard) */}
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-[#0d1b2a]">Chế độ hàng hóa</div>
+              <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-stone-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setCargoMode("charcoal")}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${
+                    cargoMode === "charcoal"
+                      ? "bg-[#217d3d] text-white shadow-2xs"
+                      : "text-slate-700 hover:bg-white/70"
+                  }`}
+                >
+                  Hàng than (-20 cm)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCargoMode("standard")}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${
+                    cargoMode === "standard"
+                      ? "bg-[#0d1b2a] text-white shadow-2xs"
+                      : "text-slate-700 hover:bg-white/70"
+                  }`}
+                >
+                  Hàng thường
+                </button>
+              </div>
+              {cargoMode === "charcoal" && (
+                <p className="text-[11px] leading-snug text-[#1f5c3a]">
+                  Trừ mặc định <strong>{nylonDeductHMm / 10} cm</strong> chiều cao trần cho bọc nilon trùm xung quanh. Hỗn hợp <strong>Thùng ở trong, Bao ở ngoài</strong>.
+                </p>
+              )}
+            </div>
+
+            <hr className="border-[#e9e2d5]" />
+
             {/* 1A. Cargo List */}
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -305,6 +385,25 @@ export function ContainerCalculator() {
                     <option value="mm">mm</option>
                     <option value="cm">cm</option>
                   </select>
+                </div>
+              </div>
+
+              {/* VietArgo Quick Presets */}
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold text-slate-500">
+                  Thêm nhanh quy cách VietArgo:
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {VIETARGO_CHARCOAL_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => handleAddPreset(p)}
+                      className="rounded-full border border-[#cbe3d4] bg-[#eef7f1] px-2.5 py-0.5 text-[11px] font-semibold text-[#1f5c3a] transition hover:bg-[#217d3d] hover:text-white"
+                    >
+                      + {p.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -426,6 +525,26 @@ export function ContainerCalculator() {
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="mb-0.5 block text-[11px] text-slate-500">
+                          Loại kiện
+                        </label>
+                        <select
+                          value={item.cargoType ?? "carton"}
+                          onChange={(e) => {
+                            const nextType = e.target.value as CargoType;
+                            updateSku(item.id, {
+                              cargoType: nextType,
+                              compressionPct: nextType === "bag" ? (item.compressionPct || 8) : 0,
+                              bulgeMm: nextType === "bag" ? (item.bulgeMm || 15) : 0,
+                            });
+                          }}
+                          className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs font-semibold"
+                        >
+                          <option value="carton">Thùng cứng (trong)</option>
+                          <option value="bag">Bao mềm PP (ngoài)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-0.5 block text-[11px] text-slate-500">
                           Cách đặt
                         </label>
                         <select
@@ -442,6 +561,9 @@ export function ContainerCalculator() {
                           <option value="fixed">Cố định</option>
                         </select>
                       </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="mb-0.5 block text-[11px] text-slate-500">
                           Chồng tối đa (lớp)
@@ -459,6 +581,44 @@ export function ContainerCalculator() {
                           className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs focus:border-[#0d1b2a] focus:outline-none"
                         />
                       </div>
+                      {item.cargoType === "bag" && (
+                        <div className="grid grid-cols-2 gap-1">
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-slate-500">
+                              Nén (%)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={30}
+                              value={item.compressionPct ?? 0}
+                              onChange={(e) =>
+                                updateSku(item.id, {
+                                  compressionPct: Math.min(30, Math.max(0, Number(e.target.value || 0))),
+                                })
+                              }
+                              className="w-full rounded border border-[#d6cfc2] bg-white px-1.5 py-1 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-slate-500">
+                              Phình (mm)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={80}
+                              value={item.bulgeMm ?? 0}
+                              onChange={(e) =>
+                                updateSku(item.id, {
+                                  bulgeMm: Math.min(80, Math.max(0, Number(e.target.value || 0))),
+                                })
+                              }
+                              className="w-full rounded border border-[#d6cfc2] bg-white px-1.5 py-1 text-xs"
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {splitStrategy === "first-full-mix" && (
@@ -670,6 +830,47 @@ export function ContainerCalculator() {
                   />
                 </div>
 
+                {cargoMode === "charcoal" && (
+                  <div className="grid grid-cols-3 gap-1.5 border-t border-[#e9e2d5] pt-2">
+                    <div>
+                      <label className="mb-0.5 block text-[11px] text-slate-600">
+                        Trừ dài (mm)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={nylonDeductLMm}
+                        onChange={(e) => setNylonDeductLMm(Math.max(0, Number(e.target.value)))}
+                        className="w-full rounded border border-[#d6cfc2] bg-white px-1.5 py-1"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block text-[11px] text-slate-600">
+                        Trừ rộng (mm)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={nylonDeductWMm}
+                        onChange={(e) => setNylonDeductWMm(Math.max(0, Number(e.target.value)))}
+                        className="w-full rounded border border-[#d6cfc2] bg-white px-1.5 py-1"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block text-[11px] text-slate-600">
+                        Trừ trần (mm)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={nylonDeductHMm}
+                        onChange={(e) => setNylonDeductHMm(Math.max(0, Number(e.target.value)))}
+                        className="w-full rounded border border-[#d6cfc2] bg-white px-1.5 py-1 font-semibold"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-1.5 border-t border-[#e9e2d5] pt-2 text-slate-700">
                   <label className="flex cursor-pointer items-center gap-2">
                     <input
@@ -802,6 +1003,73 @@ export function ContainerCalculator() {
                       {fmt(Math.max(0, 100 - result.overallFillPct), 1)}% bỏ không
                     </div>
                   </div>
+                </div>
+              </section>
+
+              {/* 2A-bis. Detailed Packed vs Unplaced Breakdown Table */}
+              <section className="rounded-lg border border-[#e9e2d5] bg-white p-5">
+                <h2 className="mb-3 text-base font-bold text-[#0d1b2a]">
+                  Chi tiết hàng đã xếp &amp; chưa xếp theo từng loại
+                </h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] border-collapse text-left text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] text-xs font-semibold text-slate-600">
+                        <th className="px-2.5 py-2">Loại hàng</th>
+                        <th className="px-2.5 py-2">Quy cách</th>
+                        <th className="px-2.5 py-2">Kích thước</th>
+                        <th className="px-2.5 py-2 text-right">Yêu cầu</th>
+                        <th className="px-2.5 py-2 text-right">Đã xếp</th>
+                        <th className="px-2.5 py-2 text-right">Chưa xếp</th>
+                        <th className="px-2.5 py-2">Ghi chú</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {result.skuBreakdown.map((row) => (
+                        <tr key={row.skuId} className={row.unplacedQty > 0 ? "bg-red-50/40" : ""}>
+                          <td className="px-2.5 py-2 font-semibold text-[#0d1b2a]">
+                            <span
+                              className="mr-2 inline-block h-3 w-3 rounded-xs align-middle"
+                              style={{ backgroundColor: row.color }}
+                            />
+                            {row.skuName}
+                          </td>
+                          <td className="px-2.5 py-2">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                row.cargoType === "bag"
+                                  ? "bg-amber-100 text-amber-900"
+                                  : "bg-sky-100 text-sky-900"
+                              }`}
+                            >
+                              {row.cargoType === "bag" ? "Bao mềm (ngoài)" : "Thùng cứng (trong)"}
+                            </span>
+                          </td>
+                          <td className="px-2.5 py-2 font-mono text-xs text-slate-600">
+                            {row.dimsLabel}
+                          </td>
+                          <td className="px-2.5 py-2 text-right font-medium">
+                            {fmtInt(row.requestedQty)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right font-bold text-[#217d3d]">
+                            {fmtInt(row.packedQty)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right">
+                            {row.unplacedQty > 0 ? (
+                              <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
+                                {fmtInt(row.unplacedQty)}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">0</span>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2 text-xs text-slate-600">
+                            {row.unplacedReason || "Vào đủ"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </section>
 

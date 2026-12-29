@@ -101,7 +101,7 @@ export const PALLET_SPECS: PalletSpec[] = [
 export const SKU_COLORS = [
   "#3b82b6", // steel blue (Loại 1)
   "#d97a42", // warm terracotta (Loại 2)
-  "#2e8b6e", // forest teal
+  "#217d3d", // VietArgo green
   "#c84b4b", // brick red
   "#7c5cbf", // muted violet
   "#2f8fa8", // ocean cyan
@@ -121,6 +121,9 @@ export const DEFAULT_SKUS: SkuInput[] = [
     weightKg: 12,
     orientation: "upright",
     maxStack: 0,
+    cargoType: "carton",
+    compressionPct: 0,
+    bulgeMm: 0,
   },
   {
     id: "sku-2",
@@ -133,5 +136,84 @@ export const DEFAULT_SKUS: SkuInput[] = [
     weightKg: 10,
     orientation: "upright",
     maxStack: 0,
+    cargoType: "carton",
+    compressionPct: 0,
+    bulgeMm: 0,
+  },
+];
+
+export interface CharcoalPreset {
+  label: string;
+  name: string;
+  cargoType: "carton" | "bag";
+  lengthMm: number;
+  widthMm: number;
+  heightMm: number;
+  weightKg: number;
+  defaultQty: number;
+  compressionPct: number;
+  bulgeMm: number;
+}
+
+export const VIETARGO_CHARCOAL_PRESETS: CharcoalPreset[] = [
+  {
+    label: "Thùng 10kg",
+    name: "Thùng than 10kg",
+    cargoType: "carton",
+    lengthMm: 500,
+    widthMm: 350,
+    heightMm: 280,
+    weightKg: 10.6,
+    defaultQty: 300,
+    compressionPct: 0,
+    bulgeMm: 0,
+  },
+  {
+    label: "Thùng 15kg",
+    name: "Thùng than 15kg",
+    cargoType: "carton",
+    lengthMm: 600,
+    widthMm: 400,
+    heightMm: 300,
+    weightKg: 15.8,
+    defaultQty: 250,
+    compressionPct: 0,
+    bulgeMm: 0,
+  },
+  {
+    label: "Bao PP 5kg",
+    name: "Bao PP than 5kg",
+    cargoType: "bag",
+    lengthMm: 450,
+    widthMm: 300,
+    heightMm: 160,
+    weightKg: 5.1,
+    defaultQty: 400,
+    compressionPct: 6,
+    bulgeMm: 10,
+  },
+  {
+    label: "Bao PP 10kg",
+    name: "Bao PP than 10kg",
+    cargoType: "bag",
+    lengthMm: 550,
+    widthMm: 380,
+    heightMm: 200,
+    weightKg: 10.2,
+    defaultQty: 350,
+    compressionPct: 8,
+    bulgeMm: 15,
+  },
+  {
+    label: "Bao PP 20kg",
+    name: "Bao PP than 20kg",
+    cargoType: "bag",
+    lengthMm: 680,
+    widthMm: 450,
+    heightMm: 250,
+    weightKg: 20.3,
+    defaultQty: 200,
+    compressionPct: 10,
+    bulgeMm: 20,
   },
 ];

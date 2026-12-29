@@ -14,7 +14,6 @@ type CameraPreset = "iso" | "side" | "door" | "top";
 
 const SCALE = 0.001; // mm -> meters
 
-// Clean-room procedural textures (zero external asset dependencies)
 function createCorrugatedWallTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -24,7 +23,6 @@ function createCorrugatedWallTexture(): THREE.CanvasTexture {
   ctx.fillStyle = "#c8cfd8";
   ctx.fillRect(0, 0, 512, 256);
 
-  // Vertical corrugated steel ribs
   const ribWidth = 16;
   for (let x = 0; x < 512; x += ribWidth) {
     const grad = ctx.createLinearGradient(x, 0, x + ribWidth, 0);
@@ -37,7 +35,6 @@ function createCorrugatedWallTexture(): THREE.CanvasTexture {
     ctx.fillRect(x, 0, ribWidth, 256);
   }
 
-  // Subtle top/bottom weld bands
   ctx.fillStyle = "rgba(71, 85, 105, 0.25)";
   ctx.fillRect(0, 0, 512, 10);
   ctx.fillRect(0, 246, 512, 10);
@@ -80,16 +77,13 @@ function createCartonTexture(): THREE.CanvasTexture {
   canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
 
-  // White base so InstancedMesh instanceColor tints it cleanly
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, 128, 128);
 
-  // Subtle shaded border to give each carton crisp tactile separation
   ctx.strokeStyle = "rgba(15, 23, 42, 0.22)";
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, 122, 122);
 
-  // Subtle packaging tape seam across center
   ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
   ctx.fillRect(0, 58, 128, 12);
   ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
@@ -99,8 +93,45 @@ function createCartonTexture(): THREE.CanvasTexture {
   ctx.lineTo(122, 64);
   ctx.stroke();
 
-  const tex = new THREE.CanvasTexture(canvas);
-  return tex;
+  return new THREE.CanvasTexture(canvas);
+}
+
+function createWovenBagTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+
+  // Woven PP sack base (tinted by instanceColor)
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Subtle cross-hatch PP weave
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.12)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 128; i += 8) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 128);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(128, i);
+    ctx.stroke();
+  }
+
+  // Stitched bag top & bottom seams
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(8, 12);
+  ctx.lineTo(120, 12);
+  ctx.moveTo(8, 116);
+  ctx.lineTo(120, 116);
+  ctx.stroke();
+
+  return new THREE.CanvasTexture(canvas);
 }
 
 export function Container3DViewer({ container }: Container3DViewerProps) {
@@ -115,7 +146,10 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
 
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const instancedMeshRef = useRef<THREE.InstancedMesh | null>(null);
+  const cartonMeshRef = useRef<THREE.InstancedMesh | null>(null);
+  const bagMeshRef = useRef<THREE.InstancedMesh | null>(null);
+  const cartonOrderRef = useRef<number[]>([]);
+  const bagOrderRef = useRef<number[]>([]);
   const edgeLinesRef = useRef<THREE.LineSegments | null>(null);
   const sortedBoxesRef = useRef(
     [...container.boxes].sort((a, b) => a.loadOrder - b.loadOrder)
@@ -211,23 +245,20 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     controls.update();
     controlsRef.current = controls;
 
-    // Studio lighting
-    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0xcbd5e1, 0.85);
-    scene.add(hemiLight);
-
+    // Lighting
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0xcbd5e1, 0.85));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
     dirLight.position.set(L * 0.8, H * 4.5, W * 3.6);
     dirLight.castShadow = true;
     scene.add(dirLight);
-
     const fillLight = new THREE.DirectionalLight(0xfff7ed, 0.35);
     fillLight.position.set(-L * 0.4, H * 2.2, -W * 2.5);
     scene.add(fillLight);
 
-    // Procedural textures
     const wallTex = createCorrugatedWallTexture();
     const floorTex = createWoodFloorTexture();
     const cartonTex = createCartonTexture();
+    const bagTex = createWovenBagTexture();
 
     // Wooden plank container floor
     const floorMesh = new THREE.Mesh(
@@ -255,7 +286,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     farSideWall.position.set(L / 2, H / 2, -0.01);
     scene.add(farSideWall);
 
-    // Structural container steel rails (warm rust-brown / terracotta marine steel)
+    // Structural container steel rails
     const railMat = new THREE.MeshStandardMaterial({
       color: "#7c3f2c",
       roughness: 0.5,
@@ -269,21 +300,35 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
       scene.add(m);
     };
 
-    // 4 longitudinal rails
     addBeam(L + railThick, railThick, railThick, L / 2, H + railThick / 2, 0);
     addBeam(L + railThick, railThick, railThick, L / 2, H + railThick / 2, W);
     addBeam(L + railThick, railThick, railThick, L / 2, -railThick / 2, 0);
     addBeam(L + railThick, railThick, railThick, L / 2, -railThick / 2, W);
-    // 4 corner posts
     addBeam(railThick, H + railThick, railThick, 0, H / 2, 0);
     addBeam(railThick, H + railThick, railThick, 0, H / 2, W);
     addBeam(railThick, H + railThick, railThick, L, H / 2, 0);
     addBeam(railThick, H + railThick, railThick, L, H / 2, W);
-    // Top crossbars (back & door header)
     addBeam(railThick, railThick, W + railThick, 0, H + railThick / 2, W / 2);
     addBeam(railThick, railThick * 1.4, W + railThick, L, H + railThick / 2, W / 2);
 
-    // Open double container doors hinged outward on the door end (x = L)
+    // Charcoal mode: translucent nylon liner ceiling plane (-20 cm)
+    if (container.cargoMode === "charcoal" && container.nylonDeductHMm > 0) {
+      const linerY = (container.spec.innerH - container.nylonDeductHMm) * SCALE;
+      const linerPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(L, W),
+        new THREE.MeshBasicMaterial({
+          color: "#217d3d",
+          transparent: true,
+          opacity: 0.14,
+          side: THREE.DoubleSide,
+        })
+      );
+      linerPlane.rotation.x = Math.PI / 2;
+      linerPlane.position.set(L / 2, linerY, W / 2);
+      scene.add(linerPlane);
+    }
+
+    // Open double container doors
     const doorPanelMat = new THREE.MeshStandardMaterial({
       color: "#8f4933",
       roughness: 0.55,
@@ -298,7 +343,6 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     const doorPanelW = W / 2 - 0.04;
     const doorPanelH = container.spec.doorH * SCALE;
 
-    // Far door leaf (swung open 115 deg at z = 0)
     const farDoorPivot = new THREE.Group();
     farDoorPivot.position.set(L, 0, 0);
     const farLeaf = new THREE.Mesh(
@@ -307,13 +351,15 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     );
     farLeaf.position.set(0, doorPanelH / 2, doorPanelW / 2);
     farDoorPivot.add(farLeaf);
-    const farRod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, doorPanelH * 0.94, 8), lockBarMat);
+    const farRod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, doorPanelH * 0.94, 8),
+      lockBarMat
+    );
     farRod.position.set(0.04, doorPanelH / 2, doorPanelW * 0.7);
     farDoorPivot.add(farRod);
     farDoorPivot.rotation.y = Math.PI * 0.68;
     scene.add(farDoorPivot);
 
-    // Near door leaf (swung open -110 deg at z = W)
     const nearDoorPivot = new THREE.Group();
     nearDoorPivot.position.set(L, 0, W);
     const nearLeaf = new THREE.Mesh(
@@ -322,13 +368,16 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     );
     nearLeaf.position.set(0, doorPanelH / 2, -doorPanelW / 2);
     nearDoorPivot.add(nearLeaf);
-    const nearRod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, doorPanelH * 0.94, 8), lockBarMat);
+    const nearRod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, doorPanelH * 0.94, 8),
+      lockBarMat
+    );
     nearRod.position.set(0.04, doorPanelH / 2, -doorPanelW * 0.7);
     nearDoorPivot.add(nearRod);
     nearDoorPivot.rotation.y = -Math.PI * 0.62;
     scene.add(nearDoorPivot);
 
-    // Corner castings at top back corners
+    // Top interior corner castings
     const cc = container.spec.cornerCasting;
     const ccGeo = new THREE.BoxGeometry(cc.l * SCALE, cc.h * SCALE, cc.w * SCALE);
     const ccMat = new THREE.MeshStandardMaterial({
@@ -339,6 +388,8 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     const ccPositions: [number, number, number][] = [
       [(cc.l * SCALE) / 2, H - (cc.h * SCALE) / 2, (cc.w * SCALE) / 2],
       [(cc.l * SCALE) / 2, H - (cc.h * SCALE) / 2, W - (cc.w * SCALE) / 2],
+      [L - (cc.l * SCALE) / 2, H - (cc.h * SCALE) / 2, (cc.w * SCALE) / 2],
+      [L - (cc.l * SCALE) / 2, H - (cc.h * SCALE) / 2, W - (cc.w * SCALE) / 2],
     ];
     for (const [cx, cy, cz] of ccPositions) {
       const m = new THREE.Mesh(ccGeo, ccMat);
@@ -358,24 +409,79 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
       }
     }
 
-    // InstancedMesh for all boxes with procedural carton texture
+    // Split InstancedMeshes for Cartons vs Woven PP Bags
     const boxes = sortedBoxesRef.current;
-    const count = boxes.length;
-    if (count > 0) {
-      const unitGeo = new THREE.BoxGeometry(1, 1, 1);
-      const boxMat = new THREE.MeshStandardMaterial({
-        map: cartonTex,
-        roughness: 0.68,
-        metalness: 0.02,
+    const cartonIndices: number[] = [];
+    const bagIndices: number[] = [];
+    boxes.forEach((b, idx) => {
+      if (b.cargoType === "bag") bagIndices.push(idx);
+      else cartonIndices.push(idx);
+    });
+    cartonOrderRef.current = cartonIndices.map((i) => i + 1);
+    bagOrderRef.current = bagIndices.map((i) => i + 1);
+
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    if (cartonIndices.length > 0) {
+      const mesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshStandardMaterial({ map: cartonTex, roughness: 0.68, metalness: 0.02 }),
+        cartonIndices.length
+      );
+      cartonIndices.forEach((boxIdx, i) => {
+        const b = boxes[boxIdx];
+        dummy.position.set((b.x + b.dx / 2) * SCALE, (b.y + b.dy / 2) * SCALE, (b.z + b.dz / 2) * SCALE);
+        dummy.scale.set(
+          Math.max(0.005, b.dx * SCALE - 0.004),
+          Math.max(0.005, b.dy * SCALE - 0.004),
+          Math.max(0.005, b.dz * SCALE - 0.004)
+        );
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        color.set(b.color);
+        mesh.setColorAt(i, color);
       });
-      const instanced = new THREE.InstancedMesh(unitGeo, boxMat, count);
-      const dummy = new THREE.Object3D();
-      const color = new THREE.Color();
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      scene.add(mesh);
+      cartonMeshRef.current = mesh;
+    } else {
+      cartonMeshRef.current = null;
+    }
 
-      const edgePositions = new Float32Array(count * 24 * 3);
+    if (bagIndices.length > 0) {
+      const mesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshStandardMaterial({ map: bagTex, roughness: 0.85, metalness: 0.0 }),
+        bagIndices.length
+      );
+      bagIndices.forEach((boxIdx, i) => {
+        const b = boxes[boxIdx];
+        dummy.position.set((b.x + b.dx / 2) * SCALE, (b.y + b.dy / 2) * SCALE, (b.z + b.dz / 2) * SCALE);
+        dummy.scale.set(
+          Math.max(0.005, b.dx * SCALE - 0.006),
+          Math.max(0.005, b.dy * SCALE - 0.006),
+          Math.max(0.005, b.dz * SCALE - 0.006)
+        );
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        color.set(b.color);
+        mesh.setColorAt(i, color);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      scene.add(mesh);
+      bagMeshRef.current = mesh;
+    } else {
+      bagMeshRef.current = null;
+    }
+
+    // Edges for all boxes in load order
+    if (boxes.length > 0) {
+      const edgePositions = new Float32Array(boxes.length * 24 * 3);
       let ep = 0;
-
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < boxes.length; i++) {
         const b = boxes[i];
         const sx = Math.max(0.005, b.dx * SCALE - 0.004);
         const sy = Math.max(0.005, b.dy * SCALE - 0.004);
@@ -383,15 +489,6 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
         const px = (b.x + b.dx / 2) * SCALE;
         const py = (b.y + b.dy / 2) * SCALE;
         const pz = (b.z + b.dz / 2) * SCALE;
-
-        dummy.position.set(px, py, pz);
-        dummy.scale.set(sx, sy, sz);
-        dummy.updateMatrix();
-        instanced.setMatrixAt(i, dummy.matrix);
-
-        color.set(b.color);
-        instanced.setColorAt(i, color);
-
         const x0 = px - sx / 2, x1 = px + sx / 2;
         const y0 = py - sy / 2, y1 = py + sy / 2;
         const z0 = pz - sz / 2, z1 = pz + sz / 2;
@@ -408,26 +505,18 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
           edgePositions[ep++] = bx; edgePositions[ep++] = by; edgePositions[ep++] = bz;
         }
       }
-
-      instanced.instanceMatrix.needsUpdate = true;
-      if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
-      scene.add(instanced);
-      instancedMeshRef.current = instanced;
-
       const edgeGeo = new THREE.BufferGeometry();
       edgeGeo.setAttribute("position", new THREE.BufferAttribute(edgePositions, 3));
       const edges = new THREE.LineSegments(
         edgeGeo,
-        new THREE.LineBasicMaterial({ color: "#0f172a", transparent: true, opacity: 0.22 })
+        new THREE.LineBasicMaterial({ color: "#0f172a", transparent: true, opacity: 0.2 })
       );
       scene.add(edges);
       edgeLinesRef.current = edges;
     } else {
-      instancedMeshRef.current = null;
       edgeLinesRef.current = null;
     }
 
-    // 3D anchor points for floating HTML badges
     const backAnchor = new THREE.Vector3(0, H + 0.35, W * 0.2);
     const doorAnchor = new THREE.Vector3(L, H + 0.3, W * 0.5);
     const gapAnchor = new THREE.Vector3(
@@ -479,22 +568,30 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
       wallTex.dispose();
       floorTex.dispose();
       cartonTex.dispose();
+      bagTex.dispose();
       controls.dispose();
       renderer.dispose();
     };
   }, [container]);
 
   useEffect(() => {
-    const inst = instancedMeshRef.current;
-    if (inst) {
-      inst.count = Math.max(0, Math.min(visibleCount, container.totalBoxes));
+    const v = Math.max(0, Math.min(visibleCount, container.totalBoxes));
+    if (cartonMeshRef.current) {
+      let cVis = 0;
+      for (const ord of cartonOrderRef.current) {
+        if (ord <= v) cVis++;
+      }
+      cartonMeshRef.current.count = cVis;
     }
-    const edges = edgeLinesRef.current;
-    if (edges) {
-      edges.geometry.setDrawRange(
-        0,
-        Math.max(0, Math.min(visibleCount, container.totalBoxes)) * 24
-      );
+    if (bagMeshRef.current) {
+      let bVis = 0;
+      for (const ord of bagOrderRef.current) {
+        if (ord <= v) bVis++;
+      }
+      bagMeshRef.current.count = bVis;
+    }
+    if (edgeLinesRef.current) {
+      edgeLinesRef.current.geometry.setDrawRange(0, v * 24);
     }
   }, [visibleCount, container.totalBoxes]);
 
@@ -511,7 +608,6 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
 
   return (
     <div className="space-y-3">
-      {/* 3D Canvas with 3D-projected floating badges */}
       <div className="relative overflow-hidden rounded-lg border border-[#d6dde6] bg-[#dde4ec]">
         <div ref={mountRef} className="h-[360px] w-full sm:h-[420px]" />
 
@@ -529,6 +625,12 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
           CỬA CONT
         </div>
 
+        {container.cargoMode === "charcoal" && container.nylonDeductHMm > 0 && (
+          <div className="pointer-events-none absolute right-3 top-3 rounded bg-[#217d3d]/90 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
+            Hàng than · Trừ {Math.round(container.nylonDeductHMm / 10)} cm trần (bọc nilon)
+          </div>
+        )}
+
         {container.doorGapMm > 80 && (
           <div
             ref={gapLabelRef}
@@ -539,7 +641,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
         )}
       </div>
 
-      {/* Playback Bar matching XNK Academy */}
+      {/* Playback Bar */}
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -564,7 +666,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
 
         <input
           type="range"
-          aria-label="Xếp tới thùng thứ mấy"
+          aria-label="Xếp tới kiện thứ mấy"
           min={0}
           max={container.totalBoxes}
           value={visibleCount}
@@ -576,7 +678,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
         />
 
         <span className="text-xs font-semibold text-[#0d1b2a]">
-          đã xếp {visibleCount}/{container.totalBoxes} thùng
+          đã xếp {visibleCount}/{container.totalBoxes} kiện
         </span>
       </div>
 
@@ -606,16 +708,14 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
       </div>
 
       <p className="text-xs leading-relaxed text-slate-600">
-        Bấm <strong>Chạy</strong> để coi xếp từng thùng: sát vách trong trước, hàng dưới trước, lấn dần ra cửa.
-        Hai khối sắt xám ở góc trên vách trong là cục gù, hàng không chen vô đó được. Kéo để xoay, cuộn để phóng to.
+        Bấm <strong>Chạy</strong> để coi xếp từng kiện: <strong>thùng cứng xếp sát vách trong trước, bao mềm xếp phía ngoài</strong>, hàng dưới trước, lấn dần ra cửa.
+        Bốn khối sắt xám ở góc trên là cục gù nóc container.
       </p>
 
       {container.doorGapMm > 80 && (
         <div className="rounded-lg border border-[#ebd79c] bg-[#fef7e0] p-3.5 text-xs leading-relaxed text-[#3d2e08]">
           Xếp xong, mặt hàng ngoài cùng còn cách cửa{" "}
-          <strong>{Math.round(container.doorGapMm)} mm</strong>. Phải chặn hàng lại: khe vừa thì chèn túi khí,
-          khe rộng thì đừng chèn kín mà đóng thanh chặn hoặc chằng ngay sau mặt hàng ngoài cùng. Không chặn thì xe
-          chạy hàng xô, mở cửa hàng đổ ra. Hở bên hông cũng phải chèn. Đai cam trong hình là vẽ minh hoạ.
+          <strong>{Math.round(container.doorGapMm)} mm</strong>. Phải chặn hàng lại (túi khí cho khe vừa hoặc thanh gỗ/dây chằng cho khe rộng) để tránh hàng xô đổ khi mở cửa.
         </div>
       )}
     </div>
