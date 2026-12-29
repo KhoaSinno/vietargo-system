@@ -1,7 +1,51 @@
 import { NextResponse } from "next/server";
 import { loginSchema } from "@/contracts/schemas";
-import { attachSessionCookie, signSessionToken, verifyPassword } from "@/lib/auth";
+import { attachSessionCookie, hashPassword, signSessionToken, verifyPassword } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
+
+async function bootstrapInitialSuperAdminIfEmpty(email: string, password: string) {
+  const seedEmail = (process.env.SEED_SUPER_ADMIN_EMAIL || "").trim().toLowerCase();
+  const seedPassword = process.env.SEED_SUPER_ADMIN_PASSWORD || "";
+  if (!seedEmail || !seedPassword) return null;
+  if (email !== seedEmail || password !== seedPassword) return null;
+
+  const userCount = await prisma.user.count();
+  if (userCount > 0) return null;
+
+  const passwordHash = await hashPassword(seedPassword);
+  const admin = await prisma.user.create({
+    data: {
+      email: seedEmail,
+      fullName: "VietArgo Super Admin",
+      passwordHash,
+      role: "SUPER_ADMIN",
+      isActive: true,
+    },
+  });
+
+  // Seed default shipping lines & categories on first boot
+  const lines = ["MSC", "Maersk", "CMA CGM", "COSCO", "ONE", "Hapag-Lloyd", "Evergreen"];
+  for (const name of lines) {
+    await prisma.shippingLine.upsert({ where: { name }, update: {}, create: { name } });
+  }
+  await prisma.productCategory.upsert({
+    where: { id: "cat-charcoal" },
+    update: {},
+    create: { id: "cat-charcoal", name: "Than xuất khẩu", commodityType: "CHARCOAL" },
+  });
+  await prisma.productCategory.upsert({
+    where: { id: "cat-fruit" },
+    update: {},
+    create: { id: "cat-fruit", name: "Trái cây xuất khẩu", commodityType: "FRUIT" },
+  });
+  await prisma.loadingLocation.upsert({
+    where: { id: "loc-tra-vinh" },
+    update: {},
+    create: { id: "loc-tra-vinh", name: "Kho Trà Vinh", province: "Trà Vinh" },
+  });
+
+  return admin;
+}
 
 export async function POST(request: Request) {
   try {
@@ -22,7 +66,11 @@ export async function POST(request: Request) {
     }
 
     const { email, password } = parsed.data;
-    const user = await prisma.user.findUnique({ where: { email } });
+    let user = await prisma.user.findUnique({ where: { email } });
+
+    if (!user) {
+      user = await bootstrapInitialSuperAdminIfEmpty(email, password);
+    }
 
     if (!user || !user.isActive) {
       return NextResponse.json(
