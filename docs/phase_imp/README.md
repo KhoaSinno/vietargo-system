@@ -20,6 +20,8 @@
 | **Phase 5** | [phase_5_devops_dokploy_cicd_domain.md](./phase_5_devops_dokploy_cicd_domain.md) | Production `Dockerfile` (Next.js standalone), `/api/health`, GitHub Actions CI/CD -> Dokploy Webhook auto-deploy, PostgreSQL 16 + backups, subdomain DNS (`app.vietargo.com`) & Traefik Let's Encrypt SSL. | Done |
 | **Phase 6** | [phase_6_performance_and_reactivity.md](./phase_6_performance_and_reactivity.md) | Performance & Zero-F5 Reactivity: On-Demand WebGL rendering (0% idle GPU) + disposal, Three.js dynamic code-splitting, memoized inputs + `startTransition`, `force-dynamic` + `revalidatePath` + `apiFetch(no-store)` + Optimistic UI, route skeletons, and Prisma 6 composite indexes. | Done |
 | **Phase 7** | [phase_7_security_hardening.md](./phase_7_security_hardening.md) | Security Hardening & Defense-in-Depth: CSP & HTTP security headers, cross-subdomain CSRF guard (`Sec-Fetch-Site` + `Origin`), sliding-window rate limiting, instant JWT revocation (`tokenVersion`), magic-byte + `sharp` EXIF-stripping upload validation, timing-safe login, `SecurityAuditLog`, and CI `pnpm audit` gate. | Done |
+| **Phase 8** | [phase_8_business_integrity_crud_and_boss_cif.md](./phase_8_business_integrity_crud_and_boss_cif.md) | Business Integrity & Full CRUD: safe `containerCount` shrink/expand reconciliation, collision-free `VA-YYYY-XXX` code generator, Boss A4 PDF `GIÁ CIF` parity, Shipment Search / Filter / Delete, full Catalog Edit/Delete CRUD with FK guards, and `SUPER_ADMIN` count/query cleanup. | Planned |
+| **Phase 8.1** | [phase_8_1_3d_to_cont_bridge_ux_polish.md](./phase_8_1_3d_to_cont_bridge_ux_polish.md) | Workflow & UX Polish: direct `/xep-container` -> `"Lưu vào Hồ sơ CONT"` bridge (`packingPlanJson` + `plannedQty` sync), Tab 4 `CleanNumberInput` & Factory-to-Actuals sync, Admin Reset Password modal, and Live Carrier Tracking (`JSONCARGO_API_KEY` / `MAERSK_CONSUMER_KEY`) Dokploy runbook. | Planned |
 
 ---
 
@@ -35,6 +37,8 @@ flowchart LR
     P4 --> P5["Phase 5<br/>Dokploy Docker · CI/CD · SSL"]
     P5 --> P6["Phase 6<br/>Performance · On-Demand 3D · Zero-F5"]
     P6 --> P7["Phase 7<br/>Security Hardening · CSRF · Audit"]
+    P7 --> P8["Phase 8<br/>Business Integrity · Full CRUD · CIF"]
+    P8 --> P81["Phase 8.1<br/>3D-to-CONT Bridge · UX · Live Tracking"]
 ```
 
 ---
