@@ -4,7 +4,6 @@ import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Box,
   Database,
   LayoutDashboard,
   LogOut,
@@ -100,13 +99,6 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
 
       {/* Desktop footer links */}
       <div className="mt-4 hidden border-t border-[#e9e2d5] pt-3 lg:block">
-        <Link
-          href="/xep-container"
-          className="mb-2 flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-stone-100"
-        >
-          <Box className="h-3.5 w-3.5" />
-          Mở công cụ 3D Container
-        </Link>
         <button
           type="button"
           onClick={handleLogout}

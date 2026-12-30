@@ -71,11 +71,9 @@ export const PALLET_SPECS: PalletSpec[] = [
     isVietArgoPreset: true,
     standardNote: "VietArgo · PP tái sinh · Đen · 7 kg",
     specBadges: [
-      "110 × 110 × 12,5 cm (±1%)",
-      "Nặng 7 kg · PP tái sinh (Đen)",
+      "PP tái sinh (Đen) · 1 mặt",
       "Tĩnh 1.800 kg · Động 600 kg",
-      "4 đường nâng · 1 mặt · 20 nút chống trượt",
-      "Cont 20': 10 cái · Cont 40': 20 cái",
+      "4 đường nâng · 20 nút chống trượt",
     ],
   },
   {
@@ -92,9 +90,7 @@ export const PALLET_SPECS: PalletSpec[] = [
     isVietArgoPreset: true,
     standardNote: "VietArgo · Pallet gỗ · 12 kg",
     specBadges: [
-      "90 × 110 × 15 cm",
-      "Nặng 12 kg · Pallet gỗ xuất khẩu",
-      "Cont 20': 12 cái · Cont 40': 26 cái",
+      "Pallet gỗ xuất khẩu · Đóng hàng than / hàng thường",
     ],
   },
   {

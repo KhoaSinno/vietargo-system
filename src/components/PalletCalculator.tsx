@@ -371,21 +371,20 @@ export function PalletCalculator() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Cỡ pallet
+                  Cỡ pallet khác (chuẩn ISO)
                 </label>
                 <select
-                  value={input.palletId}
+                  value={selectedPalletSpec?.isVietArgoPreset ? "" : input.palletId}
                   onChange={(e) => {
                     const id = e.target.value;
-                    if (id === "va-plastic-d4-1137r" || id === "va-wood-90x110") {
-                      applyVietArgoPallet(id);
-                    } else {
-                      patch({ palletId: id });
-                    }
+                    if (id) patch({ palletId: id });
                   }}
                   className="w-full rounded border border-[#d6cfc2] bg-white px-2.5 py-1.5 text-xs font-medium"
                 >
-                  {PALLET_SPECS.map((ps) => (
+                  <option value="" disabled>
+                    -- Đang dùng Pallet VietArgo ở trên --
+                  </option>
+                  {PALLET_SPECS.filter((ps) => !ps.isVietArgoPreset).map((ps) => (
                     <option key={ps.id} value={ps.id}>
                       {ps.name} · {ps.standardNote}
                     </option>
