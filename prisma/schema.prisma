@@ -182,6 +182,10 @@ model Shipment {
 
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
+
+  @@index([stage, createdAt(sort: Desc)])
+  @@index([bookingNumber])
+  @@index([billOfLading])
 }
 
 model ShipmentContainer {
@@ -196,6 +200,7 @@ model ShipmentContainer {
   photos          ContainerPhoto[]
 
   @@unique([shipmentId, seqNo])
+  @@index([containerNumber])
 }
 
 model ContainerLoadItem {

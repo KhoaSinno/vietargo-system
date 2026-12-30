@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Plus, UserCheck, UserX } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 import { ROLE_LABELS_VI, type AppRole } from "@/lib/rbac";
 
 interface UserRow {
@@ -14,6 +16,7 @@ interface UserRow {
 }
 
 export function UsersManager() {
+  const router = useRouter();
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,26 +28,23 @@ export function UsersManager() {
   const [role, setRole] = useState<AppRole>("STAFF");
   const [submitting, setSubmitting] = useState(false);
 
-  const loadUsers = async () => {
-    setLoading(true);
+  const loadUsers = async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/users");
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Không thể tải danh sách tài khoản");
+      const res = await apiFetch<{ users: UserRow[] }>("/api/admin/users");
+      if (!res.ok || !res.data) {
+        setError(res.error || "Không thể tải danh sách tài khoản");
       } else {
-        setUsers(data.users || []);
+        setUsers(res.data.users || []);
       }
-    } catch {
-      setError("Lỗi kết nối máy chủ");
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadUsers();
+    loadUsers(true);
   }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -52,47 +52,70 @@ export function UsersManager() {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/users", {
+      const res = await apiFetch<{ user: UserRow }>("/api/admin/users", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, fullName, password, role }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Không thể tạo tài khoản");
+      if (!res.ok || !res.data) {
+        setError(res.error || "Không thể tạo tài khoản");
         return;
       }
+      setUsers((prev) => [res.data!.user, ...prev]);
       setEmail("");
       setFullName("");
       setPassword("");
       setRole("STAFF");
-      await loadUsers();
+      router.refresh();
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleToggleActive = async (u: UserRow) => {
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    setError(null);
+    const nextActive = !u.isActive;
+    // Optimistic update with automatic rollback on failure
+    setUsers((prev) =>
+      prev.map((row) => (row.id === u.id ? { ...row, isActive: nextActive } : row))
+    );
+    const res = await apiFetch<{ user: UserRow }>(`/api/admin/users/${u.id}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !u.isActive }),
+      body: JSON.stringify({ isActive: nextActive }),
     });
-    if (res.ok) {
-      await loadUsers();
+    if (res.ok && res.data) {
+      setUsers((prev) =>
+        prev.map((row) => (row.id === u.id ? res.data!.user : row))
+      );
+      router.refresh();
     } else {
-      const data = await res.json();
-      setError(data.error || "Không thể cập nhật trạng thái");
+      setUsers((prev) =>
+        prev.map((row) => (row.id === u.id ? { ...row, isActive: u.isActive } : row))
+      );
+      setError(res.error || "Không thể cập nhật trạng thái");
     }
   };
 
   const handleRoleChange = async (u: UserRow, newRole: AppRole) => {
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    setError(null);
+    const prevRole = u.role;
+    setUsers((prev) =>
+      prev.map((row) => (row.id === u.id ? { ...row, role: newRole } : row))
+    );
+    const res = await apiFetch<{ user: UserRow }>(`/api/admin/users/${u.id}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role: newRole }),
     });
-    if (res.ok) await loadUsers();
+    if (res.ok && res.data) {
+      setUsers((prev) =>
+        prev.map((row) => (row.id === u.id ? res.data!.user : row))
+      );
+      router.refresh();
+    } else {
+      setUsers((prev) =>
+        prev.map((row) => (row.id === u.id ? { ...row, role: prevRole } : row))
+      );
+      setError(res.error || "Không thể cập nhật quyền");
+    }
   };
 
   return (

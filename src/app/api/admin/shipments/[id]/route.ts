@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";
 import { resolveMediaUrl } from "@/lib/storage";
@@ -72,7 +74,7 @@ export async function GET(
   }));
 
   if (!canViewCosts) {
-    return NextResponse.json({
+    return noStoreJson({
       canViewCosts: false,
       shipment: {
         ...shipment,
@@ -85,7 +87,7 @@ export async function GET(
     });
   }
 
-  return NextResponse.json({
+  return noStoreJson({
     canViewCosts: true,
     shipment: {
       ...shipment,
@@ -165,7 +167,10 @@ export async function PATCH(
       }
     }
 
-    return NextResponse.json({ shipment: updated });
+    revalidatePath("/admin");
+    revalidatePath("/admin/shipments");
+    revalidatePath(`/admin/shipments/${id}`);
+    return noStoreJson({ shipment: updated });
   } catch (err) {
     console.error("[PATCH /api/admin/shipments/:id]", err);
     return NextResponse.json({ error: "Không thể cập nhật hồ sơ CONT" }, { status: 500 });

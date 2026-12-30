@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from "lucide-react";
 import { CONTAINER_ORDER, CONTAINER_SPECS, PALLET_SPECS } from "@/engine/constants";
 import {
@@ -10,11 +11,16 @@ import {
 } from "@/engine/pallet-solver";
 import type { ContainerTypeId, Unit } from "@/engine/types";
 import type { WorkerRequest, WorkerResponse } from "@/engine/worker";
-import { Pallet3DViewer } from "@/components/viewer3d/Pallet3DViewer";
+import { ViewerSkeleton } from "@/components/viewer3d/ViewerSkeleton";
 import {
   ContainerFloorPalletsSVG,
   PalletLayerSVG,
 } from "@/components/diagrams2d/Pallet2DViews";
+
+const Pallet3DViewer = dynamic(
+  () => import("@/components/viewer3d/Pallet3DViewer").then((m) => m.Pallet3DViewer),
+  { ssr: false, loading: () => <ViewerSkeleton heightClass="h-[350px] sm:h-[400px]" /> }
+);
 
 function fmt(n: number, digits = 1): string {
   return n.toLocaleString("vi-VN", {
@@ -59,11 +65,13 @@ const DEFAULT_PALLET_INPUT: PalletPlanInput = {
 
 export function PalletCalculator() {
   const [input, setInput] = useState<PalletPlanInput>(DEFAULT_PALLET_INPUT);
+  const [solvedInput, setSolvedInput] = useState<PalletPlanInput>(DEFAULT_PALLET_INPUT);
   const [result, setResult] = useState<PalletPlanResult | null>(null);
   const [isCalculating, setIsCalculating] = useState<boolean>(false);
 
   const workerRef = useRef<Worker | null>(null);
   const reqIdRef = useRef<number>(0);
+  const pendingInputRef = useRef<PalletPlanInput>(DEFAULT_PALLET_INPUT);
 
   useEffect(() => {
     try {
@@ -76,33 +84,64 @@ export function PalletCalculator() {
         if (id !== reqIdRef.current) return;
         setIsCalculating(false);
         if (!error && res) {
-          setResult(res as PalletPlanResult);
+          const snapshot = pendingInputRef.current;
+          startTransition(() => {
+            setSolvedInput(snapshot);
+            setResult(res as PalletPlanResult);
+          });
         }
       };
+      worker.onerror = () => {
+        worker.terminate();
+        workerRef.current = null;
+        setIsCalculating(false);
+        const snapshot = pendingInputRef.current;
+        const res = solvePalletPlan(snapshot);
+        startTransition(() => {
+          setSolvedInput(snapshot);
+          setResult(res);
+        });
+      };
       workerRef.current = worker;
+
+      const initId = ++reqIdRef.current;
+      pendingInputRef.current = DEFAULT_PALLET_INPUT;
+      setIsCalculating(true);
+      worker.postMessage({
+        id: initId,
+        type: "solve-pallet",
+        payload: DEFAULT_PALLET_INPUT,
+      } satisfies WorkerRequest);
+
       return () => {
         worker.terminate();
         workerRef.current = null;
       };
     } catch {
       workerRef.current = null;
+      const timer = window.setTimeout(() => {
+        setSolvedInput(DEFAULT_PALLET_INPUT);
+        setResult(solvePalletPlan(DEFAULT_PALLET_INPUT));
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
-  }, []);
-
-  useEffect(() => {
-    setResult(solvePalletPlan(DEFAULT_PALLET_INPUT));
   }, []);
 
   const runCalc = useCallback(
     (override?: PalletPlanInput) => {
       const payload = override ?? input;
       const nextId = ++reqIdRef.current;
+      pendingInputRef.current = payload;
       if (workerRef.current) {
         setIsCalculating(true);
         const msg: WorkerRequest = { id: nextId, type: "solve-pallet", payload };
         workerRef.current.postMessage(msg);
       } else {
-        setResult(solvePalletPlan(payload));
+        const res = solvePalletPlan(payload);
+        startTransition(() => {
+          setSolvedInput(payload);
+          setResult(res);
+        });
       }
     },
     [input]
@@ -659,7 +698,7 @@ export function PalletCalculator() {
               {/* 2C. 3D Viewer & 2D Pallet Layer */}
               <section className="space-y-5 rounded-lg border border-[#e9e2d5] bg-white p-5">
                 <h2 className="text-lg font-bold text-[#0d1b2a]">Nhìn thử</h2>
-                <Pallet3DViewer input={input} result={result} />
+                <Pallet3DViewer input={solvedInput} result={result} />
                 <div className="border-t border-[#e9e2d5] pt-4">
                   <PalletLayerSVG result={result} />
                 </div>

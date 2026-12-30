@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { updateUserSchema } from "@/contracts/schemas";
 import { hashPassword, requireRole } from "@/lib/auth";
+import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 export async function PATCH(
@@ -65,7 +67,9 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json({ user: updated });
+    revalidatePath("/admin");
+    revalidatePath("/admin/users");
+    return noStoreJson({ user: updated });
   } catch (err) {
     console.error("[PATCH /api/admin/users/:id]", err);
     return NextResponse.json({ error: "Không thể cập nhật tài khoản" }, { status: 500 });

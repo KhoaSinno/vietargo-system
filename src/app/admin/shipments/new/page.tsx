@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, RefreshCw } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 interface OptionItem {
   id: string;
@@ -33,27 +34,25 @@ export default function NewShipmentPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const fetchFx = async (refresh = false) => {
-    try {
-      const res = await fetch(`/api/admin/fx/latest${refresh ? "?refresh=1" : ""}`);
-      if (res.ok) {
-        const data = await res.json();
-        setEstimatedFxRate(data.rateVndPerUsd);
-        setFxSource(data.source);
-      }
-    } catch {
-      // ignore
+    const res = await apiFetch<{ rateVndPerUsd: number; source: string }>(
+      `/api/admin/fx/latest${refresh ? "?refresh=1" : ""}`
+    );
+    if (res.ok && res.data) {
+      setEstimatedFxRate(res.data.rateVndPerUsd);
+      setFxSource(res.data.source);
     }
   };
 
   useEffect(() => {
     fetchFx();
-    fetch("/api/admin/catalog")
-      .then((r) => r.json())
-      .then((data) => {
-        setShippingLines(data.shippingLines || []);
-        setLocations(data.locations || []);
-      })
-      .catch(() => {});
+    apiFetch<{ shippingLines?: OptionItem[]; locations?: OptionItem[] }>("/api/admin/catalog").then(
+      (res) => {
+        if (res.ok && res.data) {
+          setShippingLines(res.data.shippingLines || []);
+          setLocations(res.data.locations || []);
+        }
+      }
+    );
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -61,9 +60,8 @@ export default function NewShipmentPage() {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/shipments", {
+      const res = await apiFetch<{ shipment: { id: string } }>("/api/admin/shipments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           buyerName,
           commodityType,
@@ -80,12 +78,12 @@ export default function NewShipmentPage() {
           estimatedFxRate,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Không thể khởi tạo CONT");
+      if (!res.ok || !res.data) {
+        setError(res.error || "Không thể khởi tạo CONT");
         return;
       }
-      router.push(`/admin/shipments/${data.shipment.id}`);
+      router.refresh();
+      router.push(`/admin/shipments/${res.data.shipment.id}`);
     } finally {
       setSubmitting(false);
     }

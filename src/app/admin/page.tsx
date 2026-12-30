@@ -5,6 +5,8 @@ import { getServerSession } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminDashboardPage() {
   const session = await getServerSession();
   const dbReady = isDatabaseConfigured();

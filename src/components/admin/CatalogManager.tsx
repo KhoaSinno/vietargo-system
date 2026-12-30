@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { MapPin, Package, Plus, RefreshCw, Ship, Truck } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 interface SupplierRow {
   id: string;
@@ -44,6 +46,7 @@ interface CategoryRow {
 type TabId = "suppliers" | "products" | "shippingLines" | "locations";
 
 export function CatalogManager() {
+  const router = useRouter();
   const [tab, setTab] = useState<TabId>("shippingLines");
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
@@ -74,55 +77,61 @@ export function CatalogManager() {
   const [netKg, setNetKg] = useState(10);
   const [isDeformable, setIsDeformable] = useState(false);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
     try {
-      const res = await fetch("/api/admin/catalog");
-      const data = await res.json();
-      if (res.ok) {
-        setSuppliers(data.suppliers || []);
-        setShippingLines(data.shippingLines || []);
-        setLocations(data.locations || []);
-        setCategories(data.categories || []);
-        if (!catId && data.categories?.[0]?.id) {
-          setCatId(data.categories[0].id);
+      const res = await apiFetch<{
+        suppliers?: SupplierRow[];
+        shippingLines?: ShippingLineRow[];
+        locations?: LocationRow[];
+        categories?: CategoryRow[];
+      }>("/api/admin/catalog");
+      if (res.ok && res.data) {
+        setSuppliers(res.data.suppliers || []);
+        setShippingLines(res.data.shippingLines || []);
+        setLocations(res.data.locations || []);
+        setCategories(res.data.categories || []);
+        if (!catId && res.data.categories?.[0]?.id) {
+          setCatId(res.data.categories[0].id);
         }
       }
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    loadData(true);
   }, []);
 
   const handleSync19Lines = async () => {
     setMsg(null);
-    const res = await fetch("/api/admin/catalog/seed-shipping-lines", { method: "POST" });
-    const data = await res.json();
-    if (res.ok) {
-      setMsg(`Đã đồng bộ đủ ${data.synced} hãng tàu tại Việt Nam (tổng ${data.total} hãng).`);
-      await loadData();
+    const res = await apiFetch<{ synced: number; total: number }>(
+      "/api/admin/catalog/seed-shipping-lines",
+      { method: "POST" }
+    );
+    if (res.ok && res.data) {
+      setMsg(`Đã đồng bộ đủ ${res.data.synced} hãng tàu tại Việt Nam (tổng ${res.data.total} hãng).`);
+      await loadData(false);
+      router.refresh();
     } else {
-      setMsg(data.error || "Không thể đồng bộ hãng tàu");
+      setMsg(res.error || "Không thể đồng bộ hãng tàu");
     }
   };
 
   const postItem = async (payload: object, reset: () => void) => {
     setMsg(null);
-    const res = await fetch("/api/admin/catalog", {
+    const res = await apiFetch("/api/admin/catalog", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
     if (res.ok) {
       reset();
-      await loadData();
+      await loadData(false);
+      router.refresh();
       setMsg("Đã lưu thành công.");
     } else {
-      setMsg(data.error || "Lỗi khi lưu");
+      setMsg(res.error || "Lỗi khi lưu");
     }
   };
 

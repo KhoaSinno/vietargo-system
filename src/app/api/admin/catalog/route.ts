@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 const createCatalogSchema = z.discriminatedUnion("entity", [
@@ -65,7 +67,7 @@ export async function GET() {
     }),
   ]);
 
-  return NextResponse.json({
+  return noStoreJson({
     categories,
     suppliers,
     shippingLines,
@@ -97,7 +99,9 @@ export async function POST(request: Request) {
       const created = await prisma.supplier.create({
         data: { name: d.name, phone: d.phone || null, address: d.address || null },
       });
-      return NextResponse.json({ item: created }, { status: 201 });
+      revalidatePath("/admin");
+      revalidatePath("/admin/catalog");
+      return noStoreJson({ item: created }, 201);
     }
 
     if (d.entity === "shippingLine") {
@@ -106,14 +110,18 @@ export async function POST(request: Request) {
         update: { scacCode: d.scacCode || null, trackingUrl: d.trackingUrl || null },
         create: { name: d.name, scacCode: d.scacCode || null, trackingUrl: d.trackingUrl || null },
       });
-      return NextResponse.json({ item: created }, { status: 201 });
+      revalidatePath("/admin");
+      revalidatePath("/admin/catalog");
+      return noStoreJson({ item: created }, 201);
     }
 
     if (d.entity === "location") {
       const created = await prisma.loadingLocation.create({
         data: { name: d.name, province: d.province || null, address: d.address || null },
       });
-      return NextResponse.json({ item: created }, { status: 201 });
+      revalidatePath("/admin");
+      revalidatePath("/admin/catalog");
+      return noStoreJson({ item: created }, 201);
     }
 
     // productVariant

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertTriangle,
   Box,
@@ -35,8 +36,13 @@ import type {
   Unit,
 } from "@/engine/types";
 import type { WorkerRequest, WorkerResponse } from "@/engine/worker";
-import { Container3DViewer } from "@/components/viewer3d/Container3DViewer";
+import { ViewerSkeleton } from "@/components/viewer3d/ViewerSkeleton";
 import { Container2DViews } from "@/components/diagrams2d/Container2DViews";
+
+const Container3DViewer = dynamic(
+  () => import("@/components/viewer3d/Container3DViewer").then((m) => m.Container3DViewer),
+  { ssr: false, loading: () => <ViewerSkeleton /> }
+);
 
 function fmt(n: number, digits = 1): string {
   return n.toLocaleString("vi-VN", {
@@ -102,14 +108,37 @@ export function ContainerCalculator() {
   // Result State
   const [result, setResult] = useState<ContainerPlanResult | null>(null);
   const [isCalculating, setIsCalculating] = useState<boolean>(false);
+  const [isDirty, setIsDirty] = useState<boolean>(false);
   const [activeContainerIdx, setActiveContainerIdx] = useState<number>(0);
   const [resultTab, setResultTab] = useState<ResultTab>("3d");
 
-  // Web Worker setup
+  // Web Worker setup with safe onerror fallback
   const workerRef = useRef<Worker | null>(null);
   const reqIdRef = useRef<number>(0);
+  const pendingPayloadRef = useRef<ContainerPlanInput | null>(null);
 
   useEffect(() => {
+    const initialInput: ContainerPlanInput = {
+      unit: "mm",
+      items: DEFAULT_SKUS,
+      mode: "auto",
+      allowedTypes: ["20DC", "40HC"],
+      manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
+      splitStrategy: "fill",
+      cargoMode: "charcoal",
+      nylonDeductLMm: 0,
+      nylonDeductWMm: 0,
+      nylonDeductHMm: 200,
+      gapMm: 4,
+      gapVMm: 0,
+      doorClearanceMm: 0,
+      globalMaxStack: 0,
+      safeFillPct: 85,
+      checkPayload: true,
+      avoidCornerCastings: true,
+      respectDoorFrame: true,
+    };
+
     try {
       const worker = new Worker(
         new URL("../engine/worker.ts", import.meta.url),
@@ -118,19 +147,50 @@ export function ContainerCalculator() {
       worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
         const { id, result: res, error } = event.data;
         if (id !== reqIdRef.current) return;
+        pendingPayloadRef.current = null;
         setIsCalculating(false);
         if (!error && res) {
-          setResult(res as ContainerPlanResult);
-          setActiveContainerIdx(0);
+          startTransition(() => {
+            setResult(res as ContainerPlanResult);
+            setActiveContainerIdx(0);
+            setIsDirty(false);
+          });
         }
       };
+      worker.onerror = () => {
+        worker.terminate();
+        workerRef.current = null;
+        setIsCalculating(false);
+        const fallbackPayload = pendingPayloadRef.current ?? initialInput;
+        pendingPayloadRef.current = null;
+        const res = solveContainerPlan(fallbackPayload);
+        startTransition(() => {
+          setResult(res);
+          setActiveContainerIdx(0);
+          setIsDirty(false);
+        });
+      };
       workerRef.current = worker;
+
+      const initId = ++reqIdRef.current;
+      pendingPayloadRef.current = initialInput;
+      setIsCalculating(true);
+      worker.postMessage({
+        id: initId,
+        type: "solve-container",
+        payload: initialInput,
+      } satisfies WorkerRequest);
+
       return () => {
         worker.terminate();
         workerRef.current = null;
       };
     } catch {
       workerRef.current = null;
+      const timer = window.setTimeout(() => {
+        setResult(solveContainerPlan(initialInput));
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
   }, []);
 
@@ -182,6 +242,7 @@ export function ContainerCalculator() {
       const nextId = ++reqIdRef.current;
 
       if (workerRef.current) {
+        pendingPayloadRef.current = payload;
         setIsCalculating(true);
         const msg: WorkerRequest = {
           id: nextId,
@@ -191,36 +252,15 @@ export function ContainerCalculator() {
         workerRef.current.postMessage(msg);
       } else {
         const res = solveContainerPlan(payload);
-        setResult(res);
-        setActiveContainerIdx(0);
+        startTransition(() => {
+          setResult(res);
+          setActiveContainerIdx(0);
+          setIsDirty(false);
+        });
       }
     },
     [buildInput]
   );
-
-  useEffect(() => {
-    const initialInput: ContainerPlanInput = {
-      unit: "mm",
-      items: DEFAULT_SKUS,
-      mode: "auto",
-      allowedTypes: ["20DC", "40HC"],
-      manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
-      splitStrategy: "fill",
-      cargoMode: "charcoal",
-      nylonDeductLMm: 0,
-      nylonDeductWMm: 0,
-      nylonDeductHMm: 200,
-      gapMm: 4,
-      gapVMm: 0,
-      doorClearanceMm: 0,
-      globalMaxStack: 0,
-      safeFillPct: 85,
-      checkPayload: true,
-      avoidCornerCastings: true,
-      respectDoorFrame: true,
-    };
-    setResult(solveContainerPlan(initialInput));
-  }, []);
 
   const liveTotals = useMemo(() => {
     let qty = 0;
@@ -292,13 +332,15 @@ export function ContainerCalculator() {
     });
   };
 
-  const handleRemoveSku = (id: string) => {
+  const handleRemoveSku = useCallback((id: string) => {
     setItems((prev) => (prev.length > 1 ? prev.filter((i) => i.id !== id) : prev));
-  };
+    setIsDirty(true);
+  }, []);
 
-  const updateSku = (id: string, patch: Partial<SkuInput>) => {
+  const updateSku = useCallback((id: string, patch: Partial<SkuInput>) => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  };
+    setIsDirty(true);
+  }, []);
 
   const handleAutoSplitFirstContainer = () => {
     setSplitStrategy("first-full-mix");
@@ -1051,9 +1093,14 @@ export function ContainerCalculator() {
             <button
               type="submit"
               disabled={isCalculating}
-              className="w-full rounded-full bg-[#f26b1d] px-6 py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-[#d95b14] disabled:opacity-60 sm:w-auto sm:py-2"
+              className={`relative inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f26b1d] px-6 py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-[#d95b14] disabled:opacity-60 sm:w-auto sm:py-2 ${
+                isDirty && !isCalculating ? "ring-2 ring-[#f26b1d]/40 ring-offset-2" : ""
+              }`}
             >
-              {isCalculating ? "Đang tính..." : "Tính xếp hàng"}
+              {isDirty && !isCalculating && (
+                <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+              )}
+              {isCalculating ? "Đang tính..." : isDirty ? "Tính lại" : "Tính xếp hàng"}
             </button>
           </div>
         </div>
@@ -1257,7 +1304,7 @@ export function ContainerCalculator() {
                   <button
                     key={c.index}
                     type="button"
-                    onClick={() => setActiveContainerIdx(idx)}
+                    onClick={() => startTransition(() => setActiveContainerIdx(idx))}
                     className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition ${
                       isActive
                         ? "border-[#0d1b2a] bg-[#0d1b2a] text-white shadow-xs"
@@ -1311,7 +1358,7 @@ export function ContainerCalculator() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setResultTab(id)}
+                onClick={() => startTransition(() => setResultTab(id))}
                 className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:px-4 ${
                   resultTab === id
                     ? "bg-[#217d3d] text-white"

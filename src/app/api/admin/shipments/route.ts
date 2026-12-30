@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createDefaultLocalChargesTemplate } from "@/lib/costing";
 import { getLatestUsdVndRate } from "@/lib/fx-service";
+import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 const createShipmentSchema = z.object({
@@ -50,7 +52,7 @@ export async function GET() {
     },
   });
 
-  return NextResponse.json({ shipments });
+  return noStoreJson({ shipments });
 }
 
 export async function POST(request: Request) {
@@ -139,7 +141,9 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json({ shipment: created }, { status: 201 });
+    revalidatePath("/admin");
+    revalidatePath("/admin/shipments");
+    return noStoreJson({ shipment: created }, 201);
   } catch (err) {
     console.error("[POST /api/admin/shipments]", err);
     return NextResponse.json({ error: "Không thể khởi tạo hồ sơ CONT" }, { status: 500 });

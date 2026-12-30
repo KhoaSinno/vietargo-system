@@ -134,7 +134,23 @@ function createWovenBagTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas);
 }
 
-export function Container3DViewer({ container }: Container3DViewerProps) {
+function disposeSceneResources(scene: THREE.Scene) {
+  scene.traverse((obj) => {
+    if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments || obj instanceof THREE.Line) {
+      obj.geometry?.dispose();
+      const mat = obj.material;
+      if (Array.isArray(mat)) {
+        for (const m of mat) m.dispose();
+      } else if (mat) {
+        mat.dispose();
+      }
+    }
+  });
+}
+
+export const Container3DViewer = React.memo(function Container3DViewer({
+  container,
+}: Container3DViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const backLabelRef = useRef<HTMLDivElement | null>(null);
   const doorLabelRef = useRef<HTMLDivElement | null>(null);
@@ -148,6 +164,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
 
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const requestRenderRef = useRef<(() => void) | null>(null);
   const cartonMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const bagMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const cartonOrderRef = useRef<number[]>([]);
@@ -208,6 +225,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
 
     cam.updateProjectionMatrix();
     ctrl.update();
+    requestRenderRef.current?.();
     setActivePreset(preset);
   };
 
@@ -241,8 +259,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     el.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
+    controls.enableDamping = false;
     controls.target.set(L / 2, H * 0.48, W / 2);
     controls.update();
     controlsRef.current = controls;
@@ -611,15 +628,26 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     };
 
     let animId = 0;
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      controls.update();
+    let renderRequested = false;
+
+    const renderFrame = () => {
+      renderRequested = false;
       renderer.render(scene, camera);
       updateBadgePos(backLabelRef.current, backAnchor);
       updateBadgePos(doorLabelRef.current, doorAnchor);
       updateBadgePos(gapLabelRef.current, gapAnchor);
     };
-    animate();
+
+    const requestRender = () => {
+      if (!renderRequested) {
+        renderRequested = true;
+        animId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    requestRenderRef.current = requestRender;
+    controls.addEventListener("change", requestRender);
+    requestRender();
 
     const resizeObserver = new ResizeObserver(() => {
       if (!el) return;
@@ -629,18 +657,22 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
+        requestRender();
       }
     });
     resizeObserver.observe(el);
 
     return () => {
+      requestRenderRef.current = null;
       cancelAnimationFrame(animId);
+      controls.removeEventListener("change", requestRender);
       resizeObserver.disconnect();
+      controls.dispose();
+      disposeSceneResources(scene);
       wallTex.dispose();
       floorTex.dispose();
       cartonTex.dispose();
       bagTex.dispose();
-      controls.dispose();
       renderer.dispose();
     };
   }, [container]);
@@ -664,6 +696,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     if (edgeLinesRef.current) {
       edgeLinesRef.current.geometry.setDrawRange(0, v * 24);
     }
+    requestRenderRef.current?.();
   }, [visibleCount, container.totalBoxes]);
 
   const handleTogglePlay = () => {
@@ -789,4 +822,4 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
       )}
     </div>
   );
-}
+});

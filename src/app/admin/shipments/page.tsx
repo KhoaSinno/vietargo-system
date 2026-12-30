@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ArrowRight, Camera, Package, Plus } from "lucide-react";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 const STAGE_BADGES: Record<string, { label: string; cls: string }> = {
   PLANNING: { label: "GĐ 1 · Dự toán", cls: "bg-sky-100 text-sky-900" },
   LOADING: { label: "Đang đóng hàng", cls: "bg-amber-100 text-amber-900" },

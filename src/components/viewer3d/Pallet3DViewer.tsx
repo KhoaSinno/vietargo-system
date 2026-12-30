@@ -106,7 +106,24 @@ function buildSlattedPalletGroup(
   return group;
 }
 
-export function Pallet3DViewer({ input, result }: Pallet3DViewerProps) {
+function disposeSceneResources(scene: THREE.Scene) {
+  scene.traverse((obj) => {
+    if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments || obj instanceof THREE.Line) {
+      obj.geometry?.dispose();
+      const mat = obj.material;
+      if (Array.isArray(mat)) {
+        for (const m of mat) m.dispose();
+      } else if (mat) {
+        mat.dispose();
+      }
+    }
+  });
+}
+
+export const Pallet3DViewer = React.memo(function Pallet3DViewer({
+  input,
+  result,
+}: Pallet3DViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [viewMode, setViewMode] = useState<"pallet" | "container">("pallet");
 
@@ -128,8 +145,7 @@ export function Pallet3DViewer({ input, result }: Pallet3DViewerProps) {
     el.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
+    controls.enableDamping = false;
 
     // Lighting
     scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.85));
@@ -303,12 +319,22 @@ export function Pallet3DViewer({ input, result }: Pallet3DViewerProps) {
     }
 
     let animId = 0;
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      controls.update();
+    let renderRequested = false;
+
+    const renderFrame = () => {
+      renderRequested = false;
       renderer.render(scene, camera);
     };
-    animate();
+
+    const requestRender = () => {
+      if (!renderRequested) {
+        renderRequested = true;
+        animId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    controls.addEventListener("change", requestRender);
+    requestRender();
 
     const ro = new ResizeObserver(() => {
       if (!el) return;
@@ -318,16 +344,19 @@ export function Pallet3DViewer({ input, result }: Pallet3DViewerProps) {
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
+        requestRender();
       }
     });
     ro.observe(el);
 
     return () => {
       cancelAnimationFrame(animId);
+      controls.removeEventListener("change", requestRender);
       ro.disconnect();
+      controls.dispose();
+      disposeSceneResources(scene);
       cartonTex.dispose();
       wallTex.dispose();
-      controls.dispose();
       renderer.dispose();
     };
   }, [viewMode, input, result]);
@@ -374,4 +403,4 @@ export function Pallet3DViewer({ input, result }: Pallet3DViewerProps) {
       </div>
     </div>
   );
-}
+});

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Camera,
@@ -15,6 +16,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 import {
   calculateShipmentCosting,
   type ChargeBasisType,
@@ -75,6 +77,7 @@ function fmtUsd(n: number): string {
 type WorkspaceTab = "overview" | "factory" | "local" | "actuals";
 
 export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
+  const router = useRouter();
   const [tab, setTab] = useState<WorkspaceTab>("overview");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -117,42 +120,43 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
   // Stage 2 Actuals & 6 Photos
   const [containers, setContainers] = useState<ContainerRow[]>([]);
 
-  const loadShipment = useCallback(async () => {
-    setLoading(true);
+  const loadShipment = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     setError(null);
     try {
       const [shipRes, catRes] = await Promise.all([
-        fetch(`/api/admin/shipments/${shipmentId}`),
-        fetch("/api/admin/catalog"),
+        apiFetch<{ shipment: Record<string, unknown>; canViewCosts?: boolean }>(
+          `/api/admin/shipments/${shipmentId}`
+        ),
+        apiFetch<CatalogLists>("/api/admin/catalog"),
       ]);
-      const shipData = await shipRes.json();
-      if (!shipRes.ok) {
-        setError(shipData.error || "Không tìm thấy hồ sơ CONT");
+      if (!shipRes.ok || !shipRes.data) {
+        setError(shipRes.error || "Không tìm thấy hồ sơ CONT");
         return;
       }
-      if (catRes.ok) {
-        const catData = await catRes.json();
+      if (catRes.ok && catRes.data) {
         setCatalog({
-          suppliers: catData.suppliers || [],
-          shippingLines: catData.shippingLines || [],
-          locations: catData.locations || [],
+          suppliers: catRes.data.suppliers || [],
+          shippingLines: catRes.data.shippingLines || [],
+          locations: catRes.data.locations || [],
         });
       }
 
+      const shipData = shipRes.data;
       const s = shipData.shipment;
       setCanViewCosts(Boolean(shipData.canViewCosts));
-      setCode(s.code);
-      setBuyerName(s.buyerName);
-      setStage(s.stage);
-      setContainerCount(s.containerCount);
-      setContainerType(s.containerType);
-      setBookingNumber(s.bookingNumber || "");
-      setBillOfLading(s.billOfLading || "");
-      setShippingLineId(s.shippingLineId || "");
-      setForwarderAgent(s.forwarderAgent || "");
-      setPolPort(s.polPort || "HCM");
-      setPodPort(s.podPort || "");
-      setLoadingLocationId(s.loadingLocationId || "");
+      setCode(String(s.code || ""));
+      setBuyerName(String(s.buyerName || ""));
+      setStage(String(s.stage || "PLANNING"));
+      setContainerCount(Number(s.containerCount || 1));
+      setContainerType(String(s.containerType || "40HC"));
+      setBookingNumber(String(s.bookingNumber || ""));
+      setBillOfLading(String(s.billOfLading || ""));
+      setShippingLineId(String(s.shippingLineId || ""));
+      setForwarderAgent(String(s.forwarderAgent || ""));
+      setPolPort(String(s.polPort || "HCM"));
+      setPodPort(String(s.podPort || ""));
+      setLoadingLocationId(String(s.loadingLocationId || ""));
       setEtd(s.etd ? String(s.etd).slice(0, 10) : "");
       setEta(s.eta ? String(s.eta).slice(0, 10) : "");
 
@@ -163,7 +167,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
       setSellingPriceUsd(s.sellingPriceUsd ? String(Number(s.sellingPriceUsd)) : "");
 
       setFactoryCosts(
-        (s.factoryCosts || []).map((f: Record<string, unknown>) => ({
+        ((s.factoryCosts as Record<string, unknown>[]) || []).map((f) => ({
           supplierId: (f.supplierId as string) || null,
           productName: String(f.productName || ""),
           category: (f.category as string) || "",
@@ -174,7 +178,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         }))
       );
       setPackagingCosts(
-        (s.packagingCosts || []).map((p: Record<string, unknown>) => ({
+        ((s.packagingCosts as Record<string, unknown>[]) || []).map((p) => ({
           packagingType: String(p.packagingType || "Thùng carton"),
           quantity: Number(p.quantity || 0),
           unitPrice: Number(p.unitPrice || 0),
@@ -183,7 +187,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         }))
       );
       setLocalCharges(
-        (s.localCharges || []).map((c: Record<string, unknown>) => ({
+        ((s.localCharges as Record<string, unknown>[]) || []).map((c) => ({
           sortOrder: Number(c.sortOrder || 1),
           chargeName: String(c.chargeName || ""),
           costGroup: (c.costGroup as CostGroupType) || "LOCAL_FOB",
@@ -198,7 +202,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
       );
 
       setContainers(
-        (s.containers || []).map((c: Record<string, unknown>) => ({
+        ((s.containers as Record<string, unknown>[]) || []).map((c) => ({
           id: String(c.id),
           seqNo: Number(c.seqNo),
           containerNumber: String(c.containerNumber || ""),
@@ -219,12 +223,12 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         }))
       );
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   }, [shipmentId]);
 
   useEffect(() => {
-    loadShipment();
+    loadShipment(true);
   }, [loadShipment]);
 
   const totalActualNetKg = useMemo(() => {
@@ -272,9 +276,8 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/shipments/${shipmentId}`, {
+      const res = await apiFetch(`/api/admin/shipments/${shipmentId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           buyerName,
           stage,
@@ -292,12 +295,12 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         }),
       });
       if (!res.ok) {
-        const d = await res.json();
-        setError(d.error || "Không thể lưu thông tin chung");
+        setError(res.error || "Không thể lưu thông tin chung");
         return;
       }
       showToast("Đã lưu thông tin chung CONT.");
-      await loadShipment();
+      router.refresh();
+      await loadShipment(false);
     } finally {
       setSaving(false);
     }
@@ -309,9 +312,8 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
     try {
       const parsedActualFx = parseFloat(actualFxRate);
       const parsedSell = parseFloat(sellingPriceUsd);
-      const res = await fetch(`/api/admin/shipments/${shipmentId}/costs`, {
+      const res = await apiFetch(`/api/admin/shipments/${shipmentId}/costs`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           hasPackagingCost,
           actualFxRate: Number.isFinite(parsedActualFx) && parsedActualFx > 0 ? parsedActualFx : null,
@@ -323,11 +325,11 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         }),
       });
       if (!res.ok) {
-        const d = await res.json();
-        setError(d.error || "Không thể lưu chi phí");
+        setError(res.error || "Không thể lưu chi phí");
         return;
       }
       showToast("Đã lưu Giá vốn, Chi phí nội địa & Tỷ giá thực xuất.");
+      router.refresh();
     } finally {
       setSaving(false);
     }
@@ -337,9 +339,8 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/shipments/${shipmentId}/actuals`, {
+      const res = await apiFetch(`/api/admin/shipments/${shipmentId}/actuals`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           containers: containers.map((c) => ({
             id: c.id,
@@ -356,11 +357,11 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         }),
       });
       if (!res.ok) {
-        const d = await res.json();
-        setError(d.error || "Không thể lưu đóng hàng thực tế");
+        setError(res.error || "Không thể lưu đóng hàng thực tế");
         return;
       }
       showToast("Đã lưu số Cont/Seal, sản lượng thực đóng và ảnh.");
+      router.refresh();
     } finally {
       setSaving(false);
     }
