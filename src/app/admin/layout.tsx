@@ -14,7 +14,7 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[216px_minmax(0,1fr)] lg:gap-5">
+    <div className="grid items-start gap-4 lg:grid-cols-[216px_minmax(0,1fr)] lg:gap-5 print:block">
       <AdminSidebar session={session} />
       <div className="min-w-0">{children}</div>
     </div>

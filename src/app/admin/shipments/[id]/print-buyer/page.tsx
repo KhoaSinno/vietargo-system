@@ -5,6 +5,13 @@ import { prisma } from "@/lib/prisma";
 import { buildBuyerReportDTO } from "@/lib/report-builder";
 import { PrintToolbar } from "@/components/admin/PrintToolbar";
 
+function fmtDateVN(iso?: string | null): string {
+  if (!iso) return "—";
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return iso;
+}
+
 export default async function PrintBuyerReportPage({
   params,
 }: {
@@ -41,25 +48,35 @@ export default async function PrintBuyerReportPage({
   });
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-4xl print:max-w-none">
       <PrintToolbar
         backHref={`/admin/shipments/${id}`}
         excelHref={`/api/admin/shipments/${id}/report/buyer?format=xlsx`}
         title={`Buyer Packing List · ${report.shipmentCode}`}
       />
 
-      <article className="space-y-6 rounded-xl border border-[#e9e2d5] bg-white p-6 print:border-0 print:p-0">
-        <header className="flex items-start justify-between border-b-2 border-[#217d3d] pb-4">
-          <div>
-            <div className="text-xl font-extrabold tracking-tight text-[#217d3d]">
-              VIET ARGO CO., LTD
+      <article className="space-y-6 rounded-xl border border-[#e9e2d5] bg-white p-6 print:rounded-none print:border-0 print:p-0">
+        <header className="flex items-center justify-between gap-4 border-b-2 border-[#217d3d] pb-4">
+          <div className="flex items-center gap-3.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-vietargo.webp"
+              alt="VietArgo Logo"
+              className="h-14 w-auto shrink-0 object-contain print:h-12"
+            />
+            <div>
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#217d3d]">
+                VIET ARGO CO., LTD · IMPORT · EXPORT · LOGISTICS
+              </div>
+              <h1 className="mt-0.5 text-lg font-extrabold text-[#0d1b2a]">
+                {report.reportTitle}
+              </h1>
+              <div className="text-[11px] text-slate-500">
+                https://vietargo.com
+              </div>
             </div>
-            <div className="text-xs text-slate-500">
-              IMPORT · EXPORT · LOGISTICS — https://vietargo.com
-            </div>
-            <h1 className="mt-2 text-lg font-bold text-[#0d1b2a]">{report.reportTitle}</h1>
           </div>
-          <div className="text-right text-xs text-slate-600">
+          <div className="shrink-0 space-y-0.5 text-right text-xs text-slate-600">
             <div>
               <strong>Buyer:</strong> {report.buyerName}
             </div>
@@ -71,7 +88,8 @@ export default async function PrintBuyerReportPage({
               <strong>Route:</strong> {report.polPort} → {report.podPort}
             </div>
             <div>
-              <strong>ETD / ETA:</strong> {report.etd || "—"} / {report.eta || "—"}
+              <strong>ETD / ETA:</strong> {fmtDateVN(report.etd)} /{" "}
+              {fmtDateVN(report.eta)}
             </div>
           </div>
         </header>

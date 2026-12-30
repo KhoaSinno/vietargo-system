@@ -25,7 +25,7 @@ export default function RootLayout({
       <body className="min-h-screen antialiased">
         <SiteHeader />
 
-        <main className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6">
+        <main className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6 print:m-0 print:max-w-none print:p-0">
           {children}
         </main>
 

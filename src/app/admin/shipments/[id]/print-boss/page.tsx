@@ -11,7 +11,17 @@ function fmtVnd(n: number) {
 }
 
 function fmtUsd(n: number) {
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return n.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function fmtDateVN(iso?: string | null): string {
+  if (!iso) return "—";
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return iso;
 }
 
 export default async function PrintBossReportPage({
@@ -43,32 +53,50 @@ export default async function PrintBossReportPage({
   });
 
   if (!shipment) {
-    return <div className="p-8 text-sm text-red-700">Không tìm thấy hồ sơ CONT.</div>;
+    return (
+      <div className="p-8 text-sm text-red-700">
+        Không tìm thấy hồ sơ CONT.
+      </div>
+    );
   }
 
   const report = buildBossReportDTO(shipment);
   const f = report.financialSummary;
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-5xl print:max-w-none">
       <PrintToolbar
         backHref={`/admin/shipments/${id}`}
         excelHref={`/api/admin/shipments/${id}/report/boss?format=xlsx`}
         title={`Báo cáo Sếp · ${report.shipmentCode}`}
       />
 
-      {/* PAGE 1: Header + Multi-Container Yield Table + Financial Summary */}
-      <article className="space-y-6 rounded-xl border border-[#e9e2d5] bg-white p-6 print:border-0 print:p-0">
-        <header className="flex items-start justify-between border-b-2 border-[#217d3d] pb-4">
-          <div>
-            <div className="text-xl font-extrabold tracking-tight text-[#217d3d]">
-              VIET ARGO — IMPORT · EXPORT · LOGISTICS
-            </div>
-            <h1 className="mt-1 text-lg font-bold text-[#0d1b2a]">{report.reportTitle}</h1>
-          </div>
-          <div className="text-right text-xs text-slate-600">
+      {/* PAGE 1: Executive Letterhead + Multi-Container Yield Table + Financial Summary */}
+      <article className="space-y-5 rounded-xl border border-[#e9e2d5] bg-white p-6 print:space-y-4 print:rounded-none print:border-0 print:p-0">
+        {/* Official VietArgo A4 Header with Logo */}
+        <header className="flex items-center justify-between gap-4 border-b-2 border-[#217d3d] pb-3.5">
+          <div className="flex items-center gap-3.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-vietargo.webp"
+              alt="VietArgo Logo"
+              className="h-14 w-auto shrink-0 object-contain print:h-12"
+            />
             <div>
-              <strong>Ngày đóng:</strong> {report.loadingDate}
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#217d3d]">
+                VIET ARGO CO., LTD · IMPORT · EXPORT · LOGISTICS
+              </div>
+              <h1 className="mt-0.5 text-base font-extrabold text-[#0d1b2a] sm:text-lg">
+                {report.reportTitle}
+              </h1>
+              <div className="text-[11px] text-slate-500">
+                Website: vietargo.com · Hệ thống quản trị xuất khẩu VietArgo
+              </div>
+            </div>
+          </div>
+          <div className="shrink-0 space-y-0.5 text-right text-xs text-slate-600">
+            <div>
+              <strong>Ngày đóng:</strong> {fmtDateVN(report.loadingDate)}
             </div>
             <div>
               <strong>Địa điểm:</strong> {report.loadingLocation}
@@ -79,43 +107,62 @@ export default async function PrintBossReportPage({
           </div>
         </header>
 
-        <div className="grid grid-cols-2 gap-3 rounded-lg bg-[#fffbf6] p-3 text-xs sm:grid-cols-4">
+        {/* Shipment Key Metadata Strip */}
+        <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#e9e2d5] bg-[#fffbf6] p-3 text-xs sm:grid-cols-4 print:grid-cols-4">
           <div>
-            <span className="text-slate-500">Khách hàng:</span>{" "}
-            <strong className="text-[#0d1b2a]">{report.buyerName}</strong>
+            <div className="text-[11px] text-slate-500">Khách hàng</div>
+            <div className="mt-0.5 font-bold text-[#0d1b2a]">
+              {report.buyerName}
+            </div>
           </div>
           <div>
-            <span className="text-slate-500">Container:</span>{" "}
-            <strong className="text-[#0d1b2a]">{report.containerSummary}</strong>
+            <div className="text-[11px] text-slate-500">Container</div>
+            <div className="mt-0.5 font-bold text-[#0d1b2a]">
+              {report.containerSummary}
+            </div>
           </div>
           <div>
-            <span className="text-slate-500">Hãng tàu:</span>{" "}
-            <strong className="text-[#0d1b2a]">{report.shippingLineName}</strong>
+            <div className="text-[11px] text-slate-500">Hãng tàu</div>
+            <div className="mt-0.5 font-bold text-[#0d1b2a]">
+              {report.shippingLineName}
+            </div>
           </div>
           <div>
-            <span className="text-slate-500">Tỷ giá áp dụng:</span>{" "}
-            <strong className="text-[#217d3d]">{fmtVnd(f.fxRateUsed)} VNĐ/USD</strong>
+            <div className="text-[11px] text-slate-500">Tỷ giá áp dụng</div>
+            <div className="mt-0.5 font-extrabold text-[#217d3d]">
+              {fmtVnd(f.fxRateUsed)} VNĐ/USD
+            </div>
           </div>
         </div>
 
         {/* Multi-Container Net Weight Table matching bảng báo cáo cho sếp.png */}
-        <div>
-          <h2 className="mb-2 text-sm font-bold text-[#0d1b2a]">
+        <div className="print-avoid-break">
+          <h2 className="mb-2 text-sm font-extrabold text-[#0d1b2a]">
             1. Bảng sản lượng thực đóng theo từng Container
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse border border-slate-300 text-xs">
               <thead>
                 <tr className="bg-[#217d3d] text-white">
-                  <th className="border border-slate-300 px-2 py-2 text-center">Hàng</th>
-                  <th className="border border-slate-300 px-2 py-2 text-left">Số Cont / Seal</th>
+                  <th className="border border-slate-300 px-2 py-2 text-center">
+                    Cont
+                  </th>
+                  <th className="border border-slate-300 px-2 py-2 text-left">
+                    Số Cont / Seal
+                  </th>
                   {report.skuColumns.map((col) => (
-                    <th key={`q-${col}`} className="border border-slate-300 px-2 py-2 text-right">
+                    <th
+                      key={`q-${col}`}
+                      className="border border-slate-300 px-2 py-2 text-right"
+                    >
                       {col}
                     </th>
                   ))}
                   {report.skuColumns.map((col) => (
-                    <th key={`w-${col}`} className="border border-slate-300 px-2 py-2 text-right">
+                    <th
+                      key={`w-${col}`}
+                      className="border border-slate-300 px-2 py-2 text-right"
+                    >
                       Net Weight ({col})
                     </th>
                   ))}
@@ -128,16 +175,28 @@ export default async function PrintBossReportPage({
                       {r.seqNo}
                     </td>
                     <td className="border border-slate-300 px-2 py-1.5 font-mono">
-                      {[r.containerNumber, r.sealNumber].filter(Boolean).join(" / ") || "—"}
+                      {[r.containerNumber, r.sealNumber]
+                        .filter(Boolean)
+                        .join(" / ") || "—"}
                     </td>
                     {report.skuColumns.map((col) => (
-                      <td key={`rq-${col}`} className="border border-slate-300 px-2 py-1.5 text-right">
-                        {r.quantitiesBySku[col] || ""}
+                      <td
+                        key={`rq-${col}`}
+                        className="border border-slate-300 px-2 py-1.5 text-right font-mono tabular-nums"
+                      >
+                        {r.quantitiesBySku[col]
+                          ? fmtVnd(r.quantitiesBySku[col])
+                          : ""}
                       </td>
                     ))}
                     {report.skuColumns.map((col) => (
-                      <td key={`rw-${col}`} className="border border-slate-300 px-2 py-1.5 text-right">
-                        {r.netWeightBySkuKg[col] ? `${fmtVnd(r.netWeightBySkuKg[col])} kg` : ""}
+                      <td
+                        key={`rw-${col}`}
+                        className="border border-slate-300 px-2 py-1.5 text-right font-mono tabular-nums"
+                      >
+                        {r.netWeightBySkuKg[col]
+                          ? `${fmtVnd(r.netWeightBySkuKg[col])} kg`
+                          : ""}
                       </td>
                     ))}
                   </tr>
@@ -145,16 +204,25 @@ export default async function PrintBossReportPage({
               </tbody>
               <tfoot>
                 <tr className="bg-[#eef7f1] font-extrabold text-[#0d1b2a]">
-                  <td colSpan={2} className="border border-slate-300 px-2 py-2 text-center">
+                  <td
+                    colSpan={2}
+                    className="border border-slate-300 px-2 py-2 text-center"
+                  >
                     TỔNG ({report.rows.length} CONT)
                   </td>
                   {report.skuColumns.map((col) => (
-                    <td key={`tq-${col}`} className="border border-slate-300 px-2 py-2 text-right">
+                    <td
+                      key={`tq-${col}`}
+                      className="border border-slate-300 px-2 py-2 text-right font-mono tabular-nums"
+                    >
                       {fmtVnd(report.totals.quantitiesBySku[col] || 0)}
                     </td>
                   ))}
                   {report.skuColumns.map((col) => (
-                    <td key={`tw-${col}`} className="border border-slate-300 px-2 py-2 text-right">
+                    <td
+                      key={`tw-${col}`}
+                      className="border border-slate-300 px-2 py-2 text-right font-mono tabular-nums"
+                    >
                       {fmtVnd(report.totals.netWeightBySkuKg[col] || 0)} kg
                     </td>
                   ))}
@@ -165,26 +233,32 @@ export default async function PrintBossReportPage({
         </div>
 
         {/* Financial Summary */}
-        <div>
-          <h2 className="mb-2 text-sm font-bold text-[#0d1b2a]">
+        <div className="print-avoid-break">
+          <h2 className="mb-2 text-sm font-extrabold text-[#0d1b2a]">
             2. Tổng hợp Chi phí Xuất khẩu (FOB / CFR / CIF)
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
             <div className="rounded-lg border border-slate-200 p-3">
-              <div className="text-[11px] text-slate-500">Giá xưởng + Bao bì</div>
-              <div className="text-sm font-extrabold text-[#0d1b2a]">
+              <div className="text-[11px] font-semibold text-slate-500">
+                Giá xưởng + Bao bì
+              </div>
+              <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#0d1b2a]">
                 {fmtVnd(f.factoryTotalVnd + f.packagingTotalVnd)} VNĐ
               </div>
             </div>
             <div className="rounded-lg border border-slate-200 p-3">
-              <div className="text-[11px] text-slate-500">Chi phí nội địa (FOB)</div>
-              <div className="text-sm font-extrabold text-[#0d1b2a]">
+              <div className="text-[11px] font-semibold text-slate-500">
+                Chi phí nội địa (FOB)
+              </div>
+              <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#0d1b2a]">
                 {fmtVnd(f.localFobChargesVnd)} VNĐ
               </div>
             </div>
             <div className="rounded-lg border-2 border-[#217d3d] bg-[#eef7f1] p-3">
-              <div className="text-[11px] font-bold text-[#217d3d]">GIÁ FOB</div>
-              <div className="text-sm font-extrabold text-[#0d1b2a]">
+              <div className="text-[11px] font-extrabold text-[#217d3d]">
+                GIÁ FOB
+              </div>
+              <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#0d1b2a]">
                 {fmtVnd(f.fobTotalVnd)} VNĐ
               </div>
               <div className="text-[11px] font-semibold text-[#217d3d]">
@@ -193,34 +267,104 @@ export default async function PrintBossReportPage({
               </div>
             </div>
             <div className="rounded-lg border border-slate-200 p-3">
-              <div className="text-[11px] text-slate-500">GIÁ CFR (FOB + O.F)</div>
-              <div className="text-sm font-extrabold text-[#0d1b2a]">
+              <div className="text-[11px] font-semibold text-slate-500">
+                GIÁ CFR (FOB + O.F)
+              </div>
+              <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#0d1b2a]">
                 {fmtVnd(f.cfrTotalVnd)} VNĐ
               </div>
-              <div className="text-[11px] text-slate-600">${fmtUsd(f.cfrTotalUsd)}</div>
+              <div className="text-[11px] font-semibold text-slate-600">
+                ${fmtUsd(f.cfrTotalUsd)}
+                {f.cfrUsdPerMt ? ` ($${fmtUsd(f.cfrUsdPerMt)}/MT)` : ""}
+              </div>
             </div>
           </div>
+
+          {f.estimatedProfitUsd !== null && f.sellingPriceUsd !== null && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#cbe3d4] bg-[#eef7f1]/70 px-3.5 py-2.5 text-xs">
+              <div>
+                <span className="text-slate-600">Giá bán hợp đồng:</span>{" "}
+                <strong className="font-mono text-[#0d1b2a]">
+                  ${fmtUsd(f.sellingPriceUsd)}
+                </strong>
+              </div>
+              <div>
+                <span className="text-slate-600">Lãi gộp ước tính:</span>{" "}
+                <strong
+                  className={`font-mono text-sm ${
+                    f.estimatedProfitUsd >= 0
+                      ? "text-[#217d3d]"
+                      : "text-red-700"
+                  }`}
+                >
+                  {f.estimatedProfitUsd >= 0 ? "+" : ""}
+                  {fmtVnd(f.estimatedProfitUsd * f.fxRateUsed)} VNĐ (
+                  {f.estimatedProfitUsd >= 0 ? "+" : ""}$
+                  {fmtUsd(f.estimatedProfitUsd)})
+                </strong>
+              </div>
+            </div>
+          )}
         </div>
+
+        {/* Executive Sign-off Strip (Visible neatly on Page 1 A4) */}
+        <footer className="print-avoid-break grid grid-cols-2 gap-8 border-t border-slate-200 pt-5 text-center text-xs text-slate-600">
+          <div>
+            <div className="font-bold text-[#0d1b2a]">Người lập báo cáo</div>
+            <div className="text-[11px] italic text-slate-400">
+              (Ký &amp; ghi rõ họ tên)
+            </div>
+            <div className="h-14" />
+            <div className="font-semibold text-[#0d1b2a]">
+              {session.fullName}
+            </div>
+          </div>
+          <div>
+            <div className="font-bold text-[#0d1b2a]">Ban Giám đốc duyệt</div>
+            <div className="text-[11px] italic text-slate-400">
+              (Ký &amp; đóng dấu)
+            </div>
+            <div className="h-14" />
+            <div className="font-semibold text-[#0d1b2a]">
+              VIET ARGO CO., LTD
+            </div>
+          </div>
+        </footer>
       </article>
 
-      {/* PAGE 2+: 6 Loading Photos per Container */}
+      {/* PAGE 2+: Dedicated A4 Page per Container (Logo Header + 2×3 Grid = 6 Crisp Photos) */}
       {report.rows.map((r) => (
         <section
           key={`photos-${r.seqNo}`}
-          className="mt-6 break-before-page rounded-xl border border-[#e9e2d5] bg-white p-6 print:mt-0 print:border-0 print:p-0"
+          className="print-page-break mt-6 rounded-xl border border-[#e9e2d5] bg-white p-6 print:mt-0 print:rounded-none print:border-0 print:p-0"
         >
-          <header className="mb-4 flex items-center justify-between border-b-2 border-[#217d3d] pb-2">
-            <div>
-              <div className="text-sm font-extrabold text-[#217d3d]">
-                VIET ARGO — HÌNH ẢNH ĐÓNG CONTAINER #{r.seqNo}
-              </div>
-              <div className="text-xs text-slate-600">
-                Lô: {report.shipmentCode} · Số Cont: {r.containerNumber || "—"} · Seal:{" "}
-                {r.sealNumber || "—"}
+          <header className="mb-4 flex items-center justify-between gap-3 border-b-2 border-[#217d3d] pb-3">
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/logo-vietargo.webp"
+                alt="VietArgo Logo"
+                className="h-11 w-auto shrink-0 object-contain"
+              />
+              <div>
+                <div className="text-sm font-extrabold text-[#217d3d]">
+                  VIET ARGO — HÌNH ẢNH ĐÓNG CONTAINER #{r.seqNo}
+                </div>
+                <div className="text-xs text-slate-600">
+                  Lô: <strong>{report.shipmentCode}</strong> · Số Cont:{" "}
+                  <strong className="font-mono">
+                    {r.containerNumber || "—"}
+                  </strong>{" "}
+                  · Seal:{" "}
+                  <strong className="font-mono">{r.sealNumber || "—"}</strong>
+                </div>
               </div>
             </div>
-            <div className="text-right text-xs text-slate-500">
-              {r.loadingDate || report.loadingDate} · {report.loadingLocation}
+            <div className="shrink-0 text-right text-xs text-slate-500">
+              <div className="font-semibold text-[#0d1b2a]">
+                {fmtDateVN(r.loadingDate || report.loadingDate)}
+              </div>
+              <div>{report.loadingLocation}</div>
             </div>
           </header>
 
@@ -229,16 +373,19 @@ export default async function PrintBossReportPage({
               Chưa có hình ảnh đóng hàng cho Container #{r.seqNo}.
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 print:grid-cols-2 print:gap-4">
               {r.photos.map((ph) => (
-                <figure key={ph.slotIndex} className="overflow-hidden rounded-lg border border-slate-200">
+                <figure
+                  key={ph.slotIndex}
+                  className="print-avoid-break overflow-hidden rounded-lg border border-slate-200 bg-white"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={ph.url}
                     alt={ph.caption}
-                    className="h-48 w-full object-cover"
+                    className="h-48 w-full object-cover print:h-56"
                   />
-                  <figcaption className="bg-stone-50 px-2.5 py-1.5 text-center text-xs font-semibold text-[#0d1b2a]">
+                  <figcaption className="border-t border-slate-100 bg-stone-50 px-2.5 py-1.5 text-center text-xs font-bold text-[#0d1b2a]">
                     {ph.caption}
                   </figcaption>
                 </figure>
