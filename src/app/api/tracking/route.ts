@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const rl = checkRateLimit(getClientIp(request), RATE_LIMITS.TRACKING);
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSeconds);
+
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim();
 
-  if (!q || q.length < 4) {
+  if (!q || q.length < 4 || q.length > 64) {
     return NextResponse.json(
       { error: "Vui lòng nhập Số Booking, Số B/L hoặc Số Container (tối thiểu 4 ký tự)." },
       { status: 400 }
@@ -52,7 +56,7 @@ export async function GET(request: Request) {
 
   if (!shipment) {
     return NextResponse.json(
-      { error: `Không tìm thấy lô hàng khớp với mã "${q}".` },
+      { error: "Không tìm thấy lô hàng khớp với mã tra cứu." },
       { status: 404 }
     );
   }

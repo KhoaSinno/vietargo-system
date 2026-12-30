@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logSecurityEvent } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
@@ -119,14 +120,28 @@ export async function PATCH(
     }
 
     const d = parsed.data;
+    const canEditCommercial = hasPermission(auth.session.role, "costing:write");
+
+    if (
+      !canEditCommercial &&
+      (d.buyerName !== undefined ||
+        d.containerCount !== undefined ||
+        d.containerType !== undefined)
+    ) {
+      return NextResponse.json(
+        { error: "Chỉ Admin hoặc Super Admin mới được chỉnh sửa thông tin thương mại của hồ sơ." },
+        { status: 403 }
+      );
+    }
+
     const updated = await prisma.shipment.update({
       where: { id },
       data: {
-        buyerName: d.buyerName,
+        buyerName: canEditCommercial ? d.buyerName : undefined,
         stage: d.stage,
         charcoalNylonWrap: d.charcoalNylonWrap,
-        containerCount: d.containerCount,
-        containerType: d.containerType,
+        containerCount: canEditCommercial ? d.containerCount : undefined,
+        containerType: canEditCommercial ? d.containerType : undefined,
         bookingNumber: d.bookingNumber,
         billOfLading: d.billOfLading,
         shippingLineId: d.shippingLineId,
@@ -149,6 +164,17 @@ export async function PATCH(
         etd: d.etd !== undefined ? (d.etd ? new Date(d.etd) : null) : undefined,
         eta: d.eta !== undefined ? (d.eta ? new Date(d.eta) : null) : undefined,
       },
+    });
+
+    await logSecurityEvent({
+      action: "SHIPMENT_HEADER_UPDATED",
+      actorId: auth.session.userId,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      targetType: "Shipment",
+      targetId: id,
+      request,
+      metadata: { stage: d.stage },
     });
 
     // If containerCount increased, auto-add missing ShipmentContainer slots

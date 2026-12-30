@@ -3,6 +3,7 @@
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Mail, ShieldCheck } from "lucide-react";
+import { sanitizeRedirectPath } from "@/lib/csrf";
 
 function LoginForm() {
   const router = useRouter();
@@ -29,7 +30,7 @@ function LoginForm() {
         setError(data.error || "Đăng nhập thất bại");
         return;
       }
-      router.push(nextPath.startsWith("/") ? nextPath : "/admin");
+      router.push(sanitizeRedirectPath(nextPath, "/admin"));
       router.refresh();
     } catch {
       setError("Không thể kết nối máy chủ");

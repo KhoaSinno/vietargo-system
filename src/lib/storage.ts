@@ -77,3 +77,31 @@ export async function createPresignedPhotoUpload(params: {
     publicUrl: resolveMediaUrl(storageKey),
   };
 }
+
+export async function uploadSanitizedPhotoBuffer(params: {
+  shipmentId: string;
+  containerSeqNo: number;
+  slotIndex: number;
+  buffer: Buffer;
+  contentType: "image/jpeg" | "image/png" | "image/webp";
+  ext: "jpg" | "png" | "webp";
+}): Promise<{ storageKey: string; publicUrl: string }> {
+  const safeShipment = params.shipmentId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const storageKey = `shipments/${safeShipment}/cont-${params.containerSeqNo}/slot-${params.slotIndex}-${Date.now()}.${params.ext}`;
+
+  const client = getS3Client();
+  const cmd = new PutObjectCommand({
+    Bucket: process.env.R2_BUCKET_NAME!,
+    Key: storageKey,
+    Body: params.buffer,
+    ContentType: params.contentType,
+    ContentLength: params.buffer.length,
+    CacheControl: "public, max-age=31536000, immutable",
+  });
+
+  await client.send(cmd);
+  return {
+    storageKey,
+    publicUrl: resolveMediaUrl(storageKey),
+  };
+}

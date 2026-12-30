@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createUserSchema } from "@/contracts/schemas";
+import { logSecurityEvent } from "@/lib/audit";
 import { hashPassword, requireRole } from "@/lib/auth";
 import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
@@ -68,6 +69,17 @@ export async function POST(request: Request) {
         isActive: true,
         createdAt: true,
       },
+    });
+
+    await logSecurityEvent({
+      action: "USER_CREATED",
+      actorId: auth.session.userId,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      targetType: "User",
+      targetId: created.id,
+      request,
+      metadata: { role: created.role, email: created.email },
     });
 
     revalidatePath("/admin");

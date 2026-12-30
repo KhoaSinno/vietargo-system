@@ -1,6 +1,28 @@
 import ExcelJS from "exceljs";
 import type { BossReportDTO, BuyerReportDTO } from "./report-builder";
 
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+/**
+ * Neutralizes spreadsheet formula injection (CSV/XLSX injection) on user-controlled text cells.
+ */
+export function sanitizeExcelCell(value: string): string {
+  if (!value) return value;
+  return FORMULA_PREFIX_RE.test(value) ? `'${value}` : value;
+}
+
+/**
+ * Strips characters that could break or inject HTTP Content-Disposition headers.
+ */
+export function sanitizeFilenameSegment(raw: string): string {
+  const clean = raw.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+  return clean || "report";
+}
+
+function safeRow(values: (string | number)[]): (string | number)[] {
+  return values.map((v) => (typeof v === "string" ? sanitizeExcelCell(v) : v));
+}
+
 export async function generateBossExcelBuffer(report: BossReportDTO): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "VietArgo System";
@@ -9,24 +31,26 @@ export async function generateBossExcelBuffer(report: BossReportDTO): Promise<Bu
   // Sheet 1: Multi-Container Actual Yield Table (matching bảng báo cáo cho sếp.png)
   const ws = wb.addWorksheet("Bao_Cao_San_Luong");
 
-  const headerRow1 = ws.addRow([`VIET ARGO — ${report.reportTitle}`]);
+  const headerRow1 = ws.addRow(safeRow([`VIET ARGO — ${report.reportTitle}`]));
   headerRow1.font = { bold: true, size: 14, color: { argb: "FF217D3D" } };
 
-  ws.addRow([
-    `Khách hàng: ${report.buyerName}`,
-    `Ngày đóng: ${report.loadingDate}`,
-    `Địa điểm: ${report.loadingLocation}`,
-    `Tuyến: ${report.polPort} → ${report.podPort}`,
-    `Container: ${report.containerSummary}`,
-  ]);
+  ws.addRow(
+    safeRow([
+      `Khách hàng: ${report.buyerName}`,
+      `Ngày đóng: ${report.loadingDate}`,
+      `Địa điểm: ${report.loadingLocation}`,
+      `Tuyến: ${report.polPort} → ${report.podPort}`,
+      `Container: ${report.containerSummary}`,
+    ])
+  );
   ws.addRow([]);
 
-  const tableHeaders = [
+  const tableHeaders = safeRow([
     "Hàng (Cont)",
     "Số Cont / Seal",
     ...report.skuColumns,
     ...report.skuColumns.map((c) => `Net Weight (${c}) [kg]`),
-  ];
+  ]);
   const hRow = ws.addRow(tableHeaders);
   hRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
   hRow.eachCell((cell) => {
@@ -40,12 +64,12 @@ export async function generateBossExcelBuffer(report: BossReportDTO): Promise<Bu
   });
 
   for (const r of report.rows) {
-    const rowVals = [
+    const rowVals = safeRow([
       r.seqNo,
       [r.containerNumber, r.sealNumber].filter(Boolean).join(" / ") || "—",
       ...report.skuColumns.map((col) => r.quantitiesBySku[col] || 0),
       ...report.skuColumns.map((col) => Number((r.netWeightBySkuKg[col] || 0).toFixed(2))),
-    ];
+    ]);
     const dataRow = ws.addRow(rowVals);
     dataRow.eachCell((cell) => {
       cell.border = {
@@ -113,16 +137,18 @@ export async function generateBuyerExcelBuffer(report: BuyerReportDTO): Promise<
   wb.created = new Date();
 
   const ws = wb.addWorksheet("Packing_List");
-  const titleRow = ws.addRow([`VIET ARGO — ${report.reportTitle}`]);
+  const titleRow = ws.addRow(safeRow([`VIET ARGO — ${report.reportTitle}`]));
   titleRow.font = { bold: true, size: 14, color: { argb: "FF217D3D" } };
 
-  ws.addRow([`Buyer: ${report.buyerName}`, `Container: ${report.containerSummary}`]);
-  ws.addRow([
-    `Shipping Line: ${report.shippingLineName}`,
-    `Booking: ${report.bookingNumber || "—"}`,
-    `B/L: ${report.billOfLading || "—"}`,
-    `Route: ${report.polPort} -> ${report.podPort}`,
-  ]);
+  ws.addRow(safeRow([`Buyer: ${report.buyerName}`, `Container: ${report.containerSummary}`]));
+  ws.addRow(
+    safeRow([
+      `Shipping Line: ${report.shippingLineName}`,
+      `Booking: ${report.bookingNumber || "—"}`,
+      `B/L: ${report.billOfLading || "—"}`,
+      `Route: ${report.polPort} -> ${report.podPort}`,
+    ])
+  );
   ws.addRow([]);
 
   const hRow = ws.addRow([
@@ -141,15 +167,17 @@ export async function generateBuyerExcelBuffer(report: BuyerReportDTO): Promise<
 
   for (const c of report.containers) {
     for (const item of c.items) {
-      ws.addRow([
-        c.seqNo,
-        c.containerNumber || "—",
-        c.sealNumber || "—",
-        item.skuLabel,
-        item.quantity,
-        item.unitNetWeightKg,
-        item.totalNetWeightKg,
-      ]);
+      ws.addRow(
+        safeRow([
+          c.seqNo,
+          c.containerNumber || "—",
+          c.sealNumber || "—",
+          item.skuLabel,
+          item.quantity,
+          item.unitNetWeightKg,
+          item.totalNetWeightKg,
+        ])
+      );
     }
   }
 

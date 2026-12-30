@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const rl = checkRateLimit(getClientIp(request), RATE_LIMITS.SCHEDULES);
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSeconds);
+
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ schedules: [], shippingLines: [] });
   }

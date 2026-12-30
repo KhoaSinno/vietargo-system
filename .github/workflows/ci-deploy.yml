@@ -39,6 +39,9 @@ jobs:
       - name: Run unit tests (Vitest)
         run: pnpm test
 
+      - name: Security dependency audit (critical prod gate)
+        run: pnpm audit --prod --audit-level=critical
+
       - name: Build Next.js production bundle
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vietargo?schema=public

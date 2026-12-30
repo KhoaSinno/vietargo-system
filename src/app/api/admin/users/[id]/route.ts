@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { updateUserSchema } from "@/contracts/schemas";
-import { hashPassword, requireRole } from "@/lib/auth";
+import { logSecurityEvent } from "@/lib/audit";
+import { hashPassword, invalidateUserSessionCache, requireRole } from "@/lib/auth";
 import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
@@ -47,12 +48,19 @@ export async function PATCH(
       role?: "ADMIN" | "STAFF";
       isActive?: boolean;
       passwordHash?: string;
+      tokenVersion?: { increment: number };
     } = {};
+
+    const shouldRevokeSessions =
+      parsed.data.role !== undefined ||
+      parsed.data.isActive !== undefined ||
+      Boolean(parsed.data.password);
 
     if (parsed.data.fullName !== undefined) data.fullName = parsed.data.fullName;
     if (parsed.data.role !== undefined) data.role = parsed.data.role;
     if (parsed.data.isActive !== undefined) data.isActive = parsed.data.isActive;
     if (parsed.data.password) data.passwordHash = await hashPassword(parsed.data.password);
+    if (shouldRevokeSessions) data.tokenVersion = { increment: 1 };
 
     const updated = await prisma.user.update({
       where: { id },
@@ -64,6 +72,25 @@ export async function PATCH(
         role: true,
         isActive: true,
         createdAt: true,
+      },
+    });
+
+    if (shouldRevokeSessions) {
+      invalidateUserSessionCache(id);
+    }
+
+    await logSecurityEvent({
+      action: shouldRevokeSessions ? "USER_REVOKED" : "USER_UPDATED",
+      actorId: auth.session.userId,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      targetType: "User",
+      targetId: updated.id,
+      request,
+      metadata: {
+        roleChanged: parsed.data.role !== undefined,
+        activeChanged: parsed.data.isActive !== undefined,
+        passwordReset: Boolean(parsed.data.password),
       },
     });
 

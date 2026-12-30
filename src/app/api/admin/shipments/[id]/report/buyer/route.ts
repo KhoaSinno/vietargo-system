@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { logSecurityEvent } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { buildBuyerReportDTO } from "@/lib/report-builder";
-import { generateBuyerExcelBuffer } from "@/lib/report-excel";
+import { generateBuyerExcelBuffer, sanitizeFilenameSegment } from "@/lib/report-excel";
 
 export async function GET(
   request: Request,
@@ -47,14 +48,28 @@ export async function GET(
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format") || "json";
 
+  await logSecurityEvent({
+    action: "REPORT_BUYER_EXPORTED",
+    actorId: auth.session.userId,
+    actorEmail: auth.session.email,
+    actorRole: auth.session.role,
+    targetType: "Shipment",
+    targetId: shipment.id,
+    request,
+    metadata: { format },
+  });
+
   if (format === "xlsx") {
     const buf = await generateBuyerExcelBuffer(report);
+    const safeCode = sanitizeFilenameSegment(shipment.code);
     return new NextResponse(new Uint8Array(buf), {
       status: 200,
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="VietArgo-PackingList-${shipment.code}.xlsx"`,
+        "Content-Disposition": `attachment; filename="VietArgo-PackingList-${safeCode}.xlsx"`,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
       },
     });
   }
