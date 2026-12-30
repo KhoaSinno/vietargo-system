@@ -35,6 +35,9 @@ function fmtInt(n: number): string {
 
 const DEFAULT_PALLET_INPUT: PalletPlanInput = {
   unit: "mm",
+  cargoType: "carton",
+  bagBulgeMm: 0,
+  bagCompressionPct: 0,
   boxLengthMm: 600,
   boxWidthMm: 400,
   boxHeightMm: 300,
@@ -189,14 +192,44 @@ export function PalletCalculator() {
     return Number.isFinite(n) && n >= 0 ? Math.round(n * unitFactor) : 0;
   };
 
+  const isBag = input.cargoType === "bag";
+
+  const switchCargoType = (nextType: "carton" | "bag") => {
+    const next: PalletPlanInput =
+      nextType === "bag"
+        ? {
+            ...input,
+            cargoType: "bag",
+            uprightOnly: true,
+            bagBulgeMm: 15,
+            bagCompressionPct: 5,
+            boxLengthMm: 550,
+            boxWidthMm: 380,
+            boxHeightMm: 200,
+            boxWeightKg: 10,
+          }
+        : {
+            ...input,
+            cargoType: "carton",
+            bagBulgeMm: 0,
+            bagCompressionPct: 0,
+            boxLengthMm: 600,
+            boxWidthMm: 400,
+            boxHeightMm: 300,
+            boxWeightKg: 12,
+          };
+    setInput(next);
+    runCalc(next);
+  };
+
   return (
     <div className="space-y-6 pb-14">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight text-[#0d1b2a] sm:text-4xl">
-          Xếp thùng lên pallet
+          Xếp hàng lên pallet (Thùng &amp; Bao)
         </h1>
         <p className="mt-1.5 text-sm text-slate-600">
-          Tối ưu số thùng mỗi lớp, số lớp chồng, kiểm tra lọt cửa xe nâng, ISPM 15, sức chịu nén thùng đáy (ECT/McKee) và so sánh 6 chuẩn pallet ISO.
+          Tối ưu xếp thùng carton hoặc bao PP/Kraft lên Pallet Nhựa D4-1137R, Pallet Gỗ VietArgo và các chuẩn ISO.
         </p>
       </div>
 
@@ -213,7 +246,9 @@ export function PalletCalculator() {
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-[#0d1b2a]">Thùng và đơn hàng</h2>
+                <h2 className="text-base font-bold text-[#0d1b2a]">
+                  {isBag ? "Bao hàng và đơn hàng" : "Thùng và đơn hàng"}
+                </h2>
                 <div className="flex items-center gap-1.5 text-xs">
                   <label htmlFor="p-unit" className="text-slate-600">
                     Đơn vị:
@@ -229,6 +264,63 @@ export function PalletCalculator() {
                   </select>
                 </div>
               </div>
+
+              {/* Cargo Type Toggle: Carton vs Bag (PP / Kraft) */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#d6cfc2] bg-[#fffbf6] p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => switchCargoType("carton")}
+                  className={`rounded-md py-1.5 font-bold transition ${
+                    !isBag
+                      ? "bg-[#0d1b2a] text-white"
+                      : "text-slate-600 hover:text-[#0d1b2a]"
+                  }`}
+                >
+                  Thùng carton
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchCargoType("bag")}
+                  className={`rounded-md py-1.5 font-bold transition ${
+                    isBag
+                      ? "bg-[#217d3d] text-white"
+                      : "text-slate-600 hover:text-[#0d1b2a]"
+                  }`}
+                >
+                  Bao (PP / Kraft)
+                </button>
+              </div>
+
+              {/* Quick size chips for Bags */}
+              {isBag && (
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  {[
+                    { label: "Bao PP 5kg", l: 450, w: 300, h: 150, kg: 5 },
+                    { label: "Bao PP 10kg", l: 550, w: 380, h: 200, kg: 10 },
+                    { label: "Bao PP 20kg", l: 680, w: 450, h: 250, kg: 20 },
+                  ].map((b) => (
+                    <button
+                      key={b.label}
+                      type="button"
+                      onClick={() => {
+                        const next: PalletPlanInput = {
+                          ...input,
+                          cargoType: "bag",
+                          boxLengthMm: b.l,
+                          boxWidthMm: b.w,
+                          boxHeightMm: b.h,
+                          boxWeightKg: b.kg,
+                        };
+                        setInput(next);
+                        runCalc(next);
+                      }}
+                      className="rounded-full border border-[#cbe3d4] bg-[#eef7f1] px-2.5 py-0.5 font-semibold text-[#1f5c3a] hover:bg-[#217d3d] hover:text-white"
+                    >
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
@@ -453,6 +545,43 @@ export function PalletCalculator() {
                 <p className="text-[11px] text-slate-500">
                   Mọi ô dưới đây tính bằng mm và kg.
                 </p>
+                {isBag && (
+                  <div className="grid grid-cols-2 gap-2 rounded-md border border-[#cbe3d4] bg-[#eef7f1]/60 p-2">
+                    <div>
+                      <label className="mb-0.5 block text-[11px] font-semibold text-[#1f5c3a]">
+                        Độ phình bao (mm)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={60}
+                        value={input.bagBulgeMm ?? 15}
+                        onChange={(e) =>
+                          patch({ bagBulgeMm: Number(e.target.value || 0) })
+                        }
+                        className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block text-[11px] font-semibold text-[#1f5c3a]">
+                        Độ lún chồng (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={input.bagCompressionPct ?? 5}
+                        onChange={(e) =>
+                          patch({
+                            bagCompressionPct: Number(e.target.value || 0),
+                          })
+                        }
+                        className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="mb-0.5 block text-slate-600">Cao tối đa pallet</label>

@@ -1,8 +1,11 @@
 import { CONTAINER_SPECS, PALLET_SPECS } from "./constants";
-import type { ContainerSpec, ContainerTypeId, PalletSpec, Unit } from "./types";
+import type { CargoType, ContainerSpec, ContainerTypeId, PalletSpec, Unit } from "./types";
 
 export interface PalletPlanInput {
   unit: Unit;
+  cargoType?: CargoType; // "carton" (default) | "bag" (PP/Kraft bag)
+  bagBulgeMm?: number; // lateral expansion per bag (default 15 mm when cargoType === "bag")
+  bagCompressionPct?: number; // vertical settling % when stacked (default 5% when cargoType === "bag")
   boxLengthMm: number;
   boxWidthMm: number;
   boxHeightMm: number;
@@ -257,26 +260,33 @@ function evaluatePalletOption(
   palletSpec: PalletSpec,
   containerSpec: ContainerSpec
 ) {
+  const isBag = input.cargoType === "bag";
+  const bulgeMm = isBag ? Math.max(0, input.bagBulgeMm ?? 15) : 0;
+  const compPct = isBag ? Math.min(20, Math.max(0, input.bagCompressionPct ?? 5)) : 0;
+  const effBoxL = input.boxLengthMm + bulgeMm;
+  const effBoxW = input.boxWidthMm + bulgeMm;
+  const effBoxH = Math.max(40, Math.round(input.boxHeightMm * (1 - compPct / 100)));
+
   const usableL = palletSpec.lengthMm + 2 * Math.max(0, input.overhangMm);
   const usableW = palletSpec.widthMm + 2 * Math.max(0, input.overhangMm);
   const gap = Math.max(0, input.boxGapMm);
 
-  // Pick best upright or rotatable box base orientation
+  // Pick best upright or rotatable box base orientation (bags always lie flat)
   let bestRects = solveOptimal2DPacking(
     usableL,
     usableW,
-    input.boxLengthMm,
-    input.boxWidthMm,
+    effBoxL,
+    effBoxW,
     gap,
     true
   );
-  let bestLayerH = input.boxHeightMm;
-  let bestBoxFootprint = input.boxLengthMm * input.boxWidthMm;
+  let bestLayerH = effBoxH;
+  let bestBoxFootprint = effBoxL * effBoxW;
 
-  if (!input.uprightOnly) {
+  if (!input.uprightOnly && !isBag) {
     const altBases: [number, number, number][] = [
-      [input.boxLengthMm, input.boxHeightMm, input.boxWidthMm],
-      [input.boxWidthMm, input.boxHeightMm, input.boxLengthMm],
+      [effBoxL, effBoxH, effBoxW],
+      [effBoxW, effBoxH, effBoxL],
     ];
     for (const [bL, bW, bH] of altBases) {
       const rects = solveOptimal2DPacking(usableL, usableW, bL, bW, gap, true);
@@ -530,8 +540,20 @@ export function solvePalletPlan(input: PalletPlanInput): PalletPlanResult {
     );
   }
 
-  // ECT / McKee Carton Compression check
-  if (input.ectKnPerM > 0 && input.fluteThicknessMm > 0 && main.layersPerPallet > 1) {
+  // ECT / McKee Carton Compression check (Cartons only; Bags get Interlocking / Wrap guidance)
+  const isBag = input.cargoType === "bag";
+  const unitWord = isBag ? "bao" : "thùng";
+
+  if (isBag) {
+    const bulgeMm = Math.max(0, input.bagBulgeMm ?? 15);
+    const compPct = Math.min(20, Math.max(0, input.bagCompressionPct ?? 5));
+    palletWarnings.push({
+      severity: "info",
+      code: "BAG_INTERLOCK",
+      title: "Lưu ý xếp bao (PP / Kraft) trên pallet",
+      detail: `Đang tính độ phình ngang +${bulgeMm} mm và độ lún chồng ${compPct}%. Thực tế nên xếp chéo khóa lớp (interlock) giữa các tầng và quấn màng PE ≥ 4 vòng để chống trượt bao khi nâng hạ.`,
+    });
+  } else if (input.ectKnPerM > 0 && input.fluteThicknessMm > 0 && main.layersPerPallet > 1) {
     const perimeterMm = 2 * (input.boxLengthMm + input.boxWidthMm);
     const bctNewton =
       5.87 * input.ectKnPerM * Math.sqrt(input.fluteThicknessMm * perimeterMm);
@@ -569,12 +591,12 @@ export function solvePalletPlan(input: PalletPlanInput): PalletPlanResult {
     severity: "info",
     code: "BASE_ASSUMPTIONS",
     title: "Điều kiện nền cần xác nhận thực tế",
-    detail: `Cân thùng đang tính ${fmt(input.boxWeightKg)} kg; bản pallet dày ${input.palletThicknessMm} mm, nặng ${fmt(input.palletWeightKg)} kg. Trần cân của hãng tàu và giới hạn đường bộ nước nhập thường thấp hơn tải vỏ cont — cần hỏi forwarder.`,
+    detail: `Cân ${unitWord} đang tính ${fmt(input.boxWeightKg)} kg; bản pallet dày ${input.palletThicknessMm} mm, nặng ${fmt(input.palletWeightKg)} kg. Trần cân của hãng tàu và giới hạn đường bộ nước nhập thường thấp hơn tải vỏ cont — cần hỏi forwarder.`,
   });
 
   if (main.boxesPerLayer > 0) {
     palletSafeChecks.push(
-      `Tối ưu mặt pallet: xếp được ${main.boxesPerLayer} thùng/lớp (phủ ${fmt(main.coveragePct)}% mặt pallet ${palletSpec.name}).`
+      `Tối ưu mặt pallet: xếp được ${main.boxesPerLayer} ${unitWord}/lớp (phủ ${fmt(main.coveragePct)}% mặt pallet ${palletSpec.name}).`
     );
   }
 

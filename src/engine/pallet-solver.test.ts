@@ -148,4 +148,27 @@ describe("solvePalletPlan", () => {
     );
     expect(res20.palletsPerFloor).toBe(12);
   });
+
+  it("supports PP/Kraft bags on pallets with bulge, vertical compression, and bag interlock guidance", () => {
+    const bagRes = solvePalletPlan(
+      makeDefaultPalletInput({
+        cargoType: "bag",
+        bagBulgeMm: 15,
+        bagCompressionPct: 5,
+        boxLengthMm: 550,
+        boxWidthMm: 380,
+        boxHeightMm: 200,
+        boxWeightKg: 10,
+        palletId: "va-plastic-d4-1137r",
+        palletMaterial: "plastic",
+        palletThicknessMm: 125,
+        palletWeightKg: 7,
+        palletMaxLoadKg: 1800,
+      })
+    );
+    expect(bagRes.layerBoxH).toBe(190); // 200mm * 0.95 compression
+    expect(bagRes.boxesPerLayer).toBeGreaterThan(0);
+    expect(bagRes.palletWarnings.some((w) => w.code === "BAG_INTERLOCK")).toBe(true);
+    expect(bagRes.palletWarnings.some((w) => w.code === "ECT_UNCHECKED")).toBe(false);
+  });
 });
