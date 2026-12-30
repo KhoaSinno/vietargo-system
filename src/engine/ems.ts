@@ -282,3 +282,134 @@ export function countOverlappingBoxes(boxes: PlacedBox[], eps = 0.5): number {
   }
   return overlaps;
 }
+
+/**
+ * Push-back compaction along -X (toward the back wall x = 0):
+ * Groups boxes into rigid vertical columns (each floor stack + any upper boxes
+ * resting strictly on top of that stack) and slides every column as tightly back
+ * toward x = 0 as physically possible without overlapping any box behind it,
+ * hitting corner castings, or letting bags slide behind cartons in the same Z lane.
+ *
+ * Returns true if any box was moved.
+ */
+export function compactBoxesTowardBackWall(
+  boxes: PlacedBox[],
+  gap: number,
+  innerH: number,
+  innerW: number,
+  cornerCasting: { l: number; w: number; h: number },
+  avoidCornerCastings: boolean
+): boolean {
+  if (boxes.length === 0) return false;
+
+  // Build vertical stacks by exact (x, z, dx, dz) key
+  const stackMap = new Map<string, PlacedBox[]>();
+  for (const b of boxes) {
+    const key = `${Math.round(b.x)}|${Math.round(b.z)}|${b.dx}|${b.dz}`;
+    const list = stackMap.get(key);
+    if (list) list.push(b);
+    else stackMap.set(key, [b]);
+  }
+
+  // Only slide floor-anchored stacks that have NO foreign upper box straddling on top of them
+  interface StackGroup {
+    boxes: PlacedBox[];
+    x: number;
+    z: number;
+    dx: number;
+    dz: number;
+    maxY: number;
+    minY: number;
+    hasBag: boolean;
+  }
+
+  const allStacks: StackGroup[] = [];
+  for (const list of stackMap.values()) {
+    let minY = Infinity;
+    let maxY = 0;
+    let hasBag = false;
+    for (const b of list) {
+      if (b.y < minY) minY = b.y;
+      if (b.y + b.dy > maxY) maxY = b.y + b.dy;
+      if (b.cargoType === "bag") hasBag = true;
+    }
+    allStacks.push({
+      boxes: list,
+      x: list[0].x,
+      z: list[0].z,
+      dx: list[0].dx,
+      dz: list[0].dz,
+      minY,
+      maxY,
+      hasBag,
+    });
+  }
+
+  // Sort front-to-back? No — sort BACK-TO-FRONT (x ascending) so stacks closer to back wall
+  // compact first, then stacks in front of them can slide all the way up against them!
+  allStacks.sort((a, b) => a.x - b.x || a.z - b.z);
+
+  const boxSetOf = (s: StackGroup) => new Set(s.boxes);
+  let movedAny = false;
+
+  for (const st of allStacks) {
+    // Only slide floor-level stacks (y = 0) so we never destabilize upper stacks resting on a different base
+    if (st.minY > 1) continue;
+
+    const mySet = boxSetOf(st);
+
+    // Check if any foreign box rests on top of this stack (y >= st.maxY - 2.5 and overlaps XZ)
+    let hasForeignRider = false;
+    for (const o of boxes) {
+      if (mySet.has(o)) continue;
+      if (o.y >= st.maxY - 2.5 && o.y <= st.maxY + 5) {
+        const ox = Math.min(st.x + st.dx, o.x + o.dx) - Math.max(st.x, o.x);
+        const oz = Math.min(st.z + st.dz, o.z + o.dz) - Math.max(st.z, o.z);
+        if (ox > 1 && oz > 1) {
+          hasForeignRider = true;
+          break;
+        }
+      }
+    }
+    if (hasForeignRider) continue;
+
+    // Find tightest X we can push this stack back to without hitting any box behind it
+    let minAllowedX = 0;
+
+    // Respect back top corner castings if stack is tall and near left/right wall
+    if (avoidCornerCastings && st.maxY > innerH - cornerCasting.h) {
+      const nearLeft = st.z < cornerCasting.w;
+      const nearRight = st.z + st.dz > innerW - cornerCasting.w;
+      if (nearLeft || nearRight) {
+        minAllowedX = Math.max(minAllowedX, cornerCasting.l);
+      }
+    }
+
+    for (const o of boxes) {
+      if (mySet.has(o)) continue;
+      // Check Y and Z overlap
+      const overlapY = st.minY < o.y + o.dy - 0.5 && st.maxY > o.y + 0.5;
+      const overlapZ = st.z < o.z + o.dz - 0.5 && st.z + st.dz > o.z + 0.5;
+      if (!overlapY || !overlapZ) continue;
+
+      // Only boxes strictly behind this stack can block its backward slide
+      if (o.x + o.dx <= st.x + 1) {
+        const neededX = o.x + o.dx + gap;
+        if (neededX > minAllowedX) {
+          minAllowedX = neededX;
+        }
+      }
+    }
+
+    if (minAllowedX < st.x - 1) {
+      const delta = st.x - minAllowedX;
+      for (const b of st.boxes) {
+        b.x -= delta;
+      }
+      st.x = minAllowedX;
+      movedAny = true;
+    }
+  }
+
+  return movedAny;
+}

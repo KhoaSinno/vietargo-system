@@ -251,10 +251,21 @@ describe("solveContainerPlan", () => {
     const maxCartonZ = Math.max(...cartons.map((b) => b.z + b.dz));
     expect(maxCartonZ).toBeGreaterThanOrEqual(2200);
 
-    // No floor-level bag may be wedged deep inside the carton zone (x < cartonMaxX - 100)
-    const cartonMaxX = Math.max(...cartons.map((b) => b.x + b.dx));
-    const wedgedBags = bags.filter((b) => b.y === 0 && b.x + b.dx < cartonMaxX - 100);
-    expect(wedgedBags.length).toBe(0);
+    // No floor-level bag may sit behind any carton in the same Z lane
+    // (bags must always stay in front of the cartons behind them, never wedged behind cartons)
+    let bagsBehindCartonInSameLane = 0;
+    for (const bag of bags) {
+      if (bag.y > 1) continue;
+      for (const c of cartons) {
+        if (c.y > 1) continue;
+        const overlapZ = bag.z < c.z + c.dz - 1 && bag.z + bag.dz > c.z + 1;
+        if (overlapZ && bag.x + bag.dx < c.x + 1) {
+          bagsBehindCartonInSameLane++;
+          break;
+        }
+      }
+    }
+    expect(bagsBehindCartonInSameLane).toBe(0);
   });
 
   it("pickDistinctSkuColor never duplicates colors after deleting items", () => {

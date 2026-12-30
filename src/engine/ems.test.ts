@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  compactBoxesTowardBackWall,
   countOverlappingBoxes,
   hasValidBlockSupport,
   intersects3D,
@@ -86,5 +87,31 @@ describe("EMS 3D geometry primitives", () => {
 
     expect(countOverlappingBoxes([b1, b2])).toBe(0);
     expect(countOverlappingBoxes([b1, b3])).toBe(1);
+  });
+
+  it("pushes floor stacks tightly toward the back wall (-X) eliminating internal air gaps", () => {
+    const backBox: PlacedBox = {
+      index: 0, loadOrder: 1, skuId: "s1", skuName: "S1", color: "#000", cargoType: "carton",
+      x: 0, y: 0, z: 0, dx: 600, dy: 300, dz: 400, weightKg: 10, orientationLabel: "upright", blockId: 1,
+    };
+    const detachedFrontBox: PlacedBox = {
+      ...backBox,
+      index: 1,
+      x: 1200, // 600mm empty air gap behind it!
+      blockId: 2,
+    };
+
+    const moved = compactBoxesTowardBackWall(
+      [backBox, detachedFrontBox],
+      4,
+      2698,
+      2352,
+      { l: 178, w: 162, h: 162 },
+      true
+    );
+
+    expect(moved).toBe(true);
+    expect(detachedFrontBox.x).toBe(604); // pushed flush against backBox (600 + 4mm gap)
+    expect(countOverlappingBoxes([backBox, detachedFrontBox])).toBe(0);
   });
 });

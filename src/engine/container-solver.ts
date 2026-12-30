@@ -1,6 +1,7 @@
 import { CONTAINER_ORDER, CONTAINER_SPECS } from "./constants";
 import { validateCtuPlan } from "./ctu-validator";
 import {
+  compactBoxesTowardBackWall,
   hasValidBlockSupport,
   pruneDominatedEms,
   subtractCuboidFromEms,
@@ -766,6 +767,100 @@ function packPhaseIntoState(
   }
 }
 
+function syncBlocksAfterCompaction(state: PackSingleContainerState): void {
+  const minXByBlock = new Map<number, number>();
+  for (const b of state.boxes) {
+    const cur = minXByBlock.get(b.blockId);
+    if (cur === undefined || b.x < cur) {
+      minXByBlock.set(b.blockId, b.x);
+    }
+  }
+  for (const blk of state.blocks) {
+    const newX = minXByBlock.get(blk.blockId);
+    if (newX !== undefined) {
+      blk.x = newX;
+      blk.distFromBackWallMm = Math.round(newX);
+    }
+  }
+}
+
+function runCompactionAndTopUp(
+  state: PackSingleContainerState,
+  remainingMap: Map<string, number>,
+  skuById: Map<string, SkuInput>,
+  input: ContainerPlanInput,
+  allowedCargoType: CargoType | "any",
+  strategy: MultiStartStrategy
+): void {
+  const gap = Math.max(0, input.gapMm);
+  const moved1 = compactBoxesTowardBackWall(
+    state.boxes,
+    gap,
+    state.spec.innerH,
+    state.spec.innerW,
+    state.spec.cornerCasting,
+    input.avoidCornerCastings
+  );
+  if (!moved1) return;
+
+  // Second pass in case cascading stacks can tighten further
+  compactBoxesTowardBackWall(
+    state.boxes,
+    gap,
+    state.spec.innerH,
+    state.spec.innerW,
+    state.spec.cornerCasting,
+    input.avoidCornerCastings
+  );
+  syncBlocksAfterCompaction(state);
+
+  // Rebuild clean front EMS from compacted boxes and top-up any remaining items
+  const anyLeft = Array.from(remainingMap.values()).some((v) => v > 0);
+  if (!anyLeft) return;
+
+  const { deductL, deductW, deductH } = getCharcoalDeductions(input);
+  const usableL = Math.max(0, state.spec.innerL - Math.max(0, input.doorClearanceMm) - deductL);
+  const baseW = input.respectDoorFrame
+    ? Math.min(state.spec.innerW, state.spec.doorW + 12)
+    : state.spec.innerW;
+  const usableW = Math.max(0, baseW - deductW);
+  const usableH = Math.max(0, state.spec.innerH - deductH);
+
+  let maxUsedX = 0;
+  for (const b of state.boxes) {
+    if (b.x + b.dx > maxUsedX) maxUsedX = b.x + b.dx;
+  }
+
+  const frontStartX = maxUsedX + gap;
+  if (usableL - frontStartX >= 100) {
+    state.spaces = [
+      {
+        x: frontStartX,
+        y: 0,
+        z: 0,
+        l: usableL - frontStartX,
+        h: usableH,
+        w: usableW,
+      },
+    ];
+    packPhaseIntoState(state, remainingMap, skuById, input, allowedCargoType, false, strategy);
+
+    // Final tightening pass after top-up
+    if (
+      compactBoxesTowardBackWall(
+        state.boxes,
+        gap,
+        state.spec.innerH,
+        state.spec.innerW,
+        state.spec.cornerCasting,
+        input.avoidCornerCastings
+      )
+    ) {
+      syncBlocksAfterCompaction(state);
+    }
+  }
+}
+
 function packIntoContainerState(
   state: PackSingleContainerState,
   remainingMap: Map<string, number>,
@@ -792,7 +887,8 @@ function packIntoContainerState(
     packPhaseIntoState(state, remainingMap, skuById, input, "carton", false, strategy);
 
     // Clean zone boundary before Phase 2:
-    // Enforce clean "Thùng ở trong, Bao ở ngoài" boundary on the floor.
+    // Drop narrow side-wall slits beside cartons (< 700mm wide), while allowing bags
+    // to sit flush right against the carton front face (including wide shelves beside a partial last column).
     const gap = Math.max(0, input.gapMm);
     const cartonMaxX = state.boxes.reduce(
       (maxX, b) => (b.cargoType === "carton" ? Math.max(maxX, b.x + b.dx) : maxX),
@@ -803,14 +899,16 @@ function packIntoContainerState(
       const cleanedSpaces: FreeSpace[] = [];
       for (const sp of state.spaces) {
         if (sp.y === 0 && sp.x < cartonMaxX - 5) {
-          if (sp.x + sp.l > cartonMaxX + gap + 50) {
-            cleanedSpaces.push({
-              ...sp,
-              x: cartonMaxX + gap,
-              l: sp.x + sp.l - (cartonMaxX + gap),
-            });
+          if (sp.w < 700) {
+            if (sp.x + sp.l > cartonMaxX + gap + 50) {
+              cleanedSpaces.push({
+                ...sp,
+                x: cartonMaxX + gap,
+                l: sp.x + sp.l - (cartonMaxX + gap),
+              });
+            }
+            continue;
           }
-          continue;
         }
         cleanedSpaces.push(sp);
       }
@@ -819,9 +917,13 @@ function packIntoContainerState(
 
     // Phase 2: Pack soft bags cleanly in the outer zone (toward door) & on supported carton decks.
     packPhaseIntoState(state, remainingMap, skuById, input, "bag", false, strategy);
+
+    // Push-back compaction along -X to eliminate any internal air gaps between blocks/walls
+    runCompactionAndTopUp(state, remainingMap, skuById, input, "bag", strategy);
   } else {
     const preferFlatLayers = initialRemainingVolMm3 < containerVolMm3 * 0.65;
     packPhaseIntoState(state, remainingMap, skuById, input, "any", preferFlatLayers, strategy);
+    runCompactionAndTopUp(state, remainingMap, skuById, input, "any", strategy);
   }
 }
 
