@@ -680,45 +680,44 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
   return (
     <div className="space-y-3">
       <div className="relative overflow-hidden rounded-lg border border-[#d6dde6] bg-[#dde4ec]">
-        <div ref={mountRef} className="h-[360px] w-full sm:h-[420px]" />
+        <div ref={mountRef} className="h-[270px] w-full sm:h-[380px] md:h-[420px]" />
 
         <div
           ref={backLabelRef}
-          className="pointer-events-none absolute left-0 top-0 rounded bg-[#0d1b2a]/90 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white shadow-xs"
+          className="pointer-events-none absolute left-0 top-0 rounded bg-[#0d1b2a]/90 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-xs sm:text-[11px]"
         >
           VÁCH TRONG
         </div>
 
         <div
           ref={doorLabelRef}
-          className="pointer-events-none absolute left-0 top-0 rounded bg-[#8f3222]/90 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white shadow-xs"
+          className="pointer-events-none absolute left-0 top-0 rounded bg-[#8f3222]/90 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-xs sm:text-[11px]"
         >
           CỬA CONT
         </div>
 
         {container.cargoMode === "charcoal" && container.nylonDeductHMm > 0 && (
-          <div className="pointer-events-none absolute right-3 top-3 rounded bg-[#217d3d]/90 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
+          <div className="pointer-events-none absolute right-2 top-2 rounded bg-[#217d3d]/90 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs sm:right-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-[11px]">
             Hàng than · Trừ {Math.round(container.nylonDeductHMm / 10)} cm trần
-            (bọc nilon)
           </div>
         )}
 
         {container.doorGapMm > 80 && (
           <div
             ref={gapLabelRef}
-            className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded bg-[#f5c842] px-2.5 py-0.5 text-[11px] font-bold text-[#0d1b2a] shadow-xs"
+            className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded bg-[#f5c842] px-2 py-0.5 text-[10px] font-bold text-[#0d1b2a] shadow-xs sm:px-2.5 sm:text-[11px]"
           >
-            Hở {Math.round(container.doorGapMm)} mm, phải chặn hàng
+            Hở {Math.round(container.doorGapMm)} mm, cần chặn hàng
           </div>
         )}
       </div>
 
       {/* Playback Bar */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <button
           type="button"
           onClick={handleTogglePlay}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#f26b1d] px-4 py-1.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#d95b14]"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#f26b1d] px-4 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#d95b14] sm:text-sm"
         >
           {isPlaying ? (
             <Pause className="h-4 w-4" />
@@ -735,14 +734,14 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
             setVisibleCount(container.totalBoxes);
           }}
           title="Hiện toàn bộ"
-          className="inline-flex items-center rounded-full border border-[#d9d1c3] bg-white p-1.5 text-[#0d1b2a] hover:bg-stone-100"
+          className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full border border-[#d9d1c3] bg-white p-1.5 text-[#0d1b2a] hover:bg-stone-100"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
 
         <input
           type="range"
-          aria-label="Xếp tới kiện thứ mấy"
+          aria-label="Xếp tới đơn vị thứ mấy"
           min={0}
           max={container.totalBoxes}
           value={visibleCount}
@@ -750,21 +749,21 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
             setIsPlaying(false);
             setVisibleCount(Number(e.target.value));
           }}
-          className="h-2 min-w-[140px] flex-1 cursor-pointer accent-[#0d1b2a]"
+          className="h-2 min-w-[120px] flex-1 cursor-pointer accent-[#0d1b2a]"
         />
 
         <span className="text-xs font-semibold text-[#0d1b2a]">
-          đã xếp {visibleCount}/{container.totalBoxes} kiện
+          {visibleCount}/{container.totalBoxes}
         </span>
       </div>
 
       {/* 4 Quick Camera Presets */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
         {(
           [
             ["iso", "Nghiêng"],
             ["side", "Từ hông"],
-            ["door", "Từ cửa vô"],
+            ["door", "Từ cửa"],
             ["top", "Từ trên"],
           ] as [CameraPreset, string][]
         ).map(([id, label]) => (
@@ -772,7 +771,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
             key={id}
             type="button"
             onClick={() => applyCameraPreset(id)}
-            className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+            className={`min-h-[34px] rounded-full px-2.5 py-1 text-center text-xs font-semibold transition sm:px-3.5 ${
               activePreset === id
                 ? "bg-[#0d1b2a] text-white"
                 : "border border-[#cfd5dd] bg-white text-[#0d1b2a] hover:bg-stone-100"
@@ -783,19 +782,9 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
         ))}
       </div>
 
-      <p className="text-xs leading-relaxed text-slate-600">
-        Bấm <strong>Chạy</strong> để coi xếp từng kiện:{" "}
-        <strong>thùng xếp sát vách trong trước, bao xếp phía ngoài</strong>,
-        hàng dưới trước, lấn dần ra cửa. Bốn khối sắt xám ở góc trên là cục gù
-        nóc container.
-      </p>
-
       {container.doorGapMm > 80 && (
-        <div className="rounded-lg border border-[#ebd79c] bg-[#fef7e0] p-3.5 text-xs leading-relaxed text-[#3d2e08]">
-          Xếp xong, mặt hàng ngoài cùng còn cách cửa{" "}
-          <strong>{Math.round(container.doorGapMm)} mm</strong>. Phải chặn hàng
-          lại (túi khí cho khe vừa hoặc thanh gỗ/dây chằng cho khe rộng) để
-          tránh hàng xô đổ khi mở cửa.
+        <div className="rounded-lg border border-[#ebd79c] bg-[#fef7e0] p-3 text-xs leading-relaxed text-[#3d2e08]">
+          Còn hở cửa <strong>{Math.round(container.doorGapMm)} mm</strong> — nên chèn túi khí hoặc thanh chặn gỗ để tránh xô hàng khi mở cửa.
         </div>
       )}
     </div>

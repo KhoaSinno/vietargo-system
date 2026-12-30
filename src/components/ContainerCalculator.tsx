@@ -313,21 +313,84 @@ export function ContainerCalculator() {
       ? result.containers[activeContainerIdx]
       : (result?.containers[0] ?? null);
 
+  // Per-container breakdown: what went INTO activeContainer vs what did NOT fit into activeContainer
+  const activeContainerBreakdown = useMemo(() => {
+    if (!result || !activeContainer) {
+      return {
+        inCont: [],
+        notInCont: [],
+        totalInCont: 0,
+        totalNotInCont: 0,
+        totalOtherConts: 0,
+        totalUnplaced: 0,
+      };
+    }
+
+    const skuWeightMap = new Map<string, number>();
+    for (const item of items) {
+      skuWeightMap.set(item.id, item.weightKg || 0);
+    }
+
+    const rows = result.skuBreakdown.map((row) => {
+      const unitWeightKg = skuWeightMap.get(row.skuId) ?? 0;
+      const inThisEntry = activeContainer.skuSummary.find((s) => s.skuId === row.skuId);
+      const inThisCont = inThisEntry?.count ?? 0;
+      const weightInThisContKg = inThisCont * unitWeightKg;
+
+      const otherConts = result.containers
+        .filter((c) => c.index !== activeContainer.index)
+        .map((c) => {
+          const match = c.skuSummary.find((s) => s.skuId === row.skuId);
+          return match && match.count > 0
+            ? { index: c.index, shortName: c.spec.shortName, count: match.count }
+            : null;
+        })
+        .filter((x): x is { index: number; shortName: string; count: number } => x !== null);
+
+      const inOtherConts = otherConts.reduce((sum, c) => sum + c.count, 0);
+      const notInThisCont = Math.max(0, row.requestedQty - inThisCont);
+      const weightNotInThisContKg = notInThisCont * unitWeightKg;
+
+      return {
+        ...row,
+        unitWeightKg,
+        inThisCont,
+        weightInThisContKg,
+        otherConts,
+        inOtherConts,
+        notInThisCont,
+        weightNotInThisContKg,
+      };
+    });
+
+    const inCont = rows.filter((r) => r.inThisCont > 0);
+    const notInCont = rows.filter((r) => r.notInThisCont > 0);
+
+    return {
+      inCont,
+      notInCont,
+      totalInCont: inCont.reduce((s, r) => s + r.inThisCont, 0),
+      totalNotInCont: notInCont.reduce((s, r) => s + r.notInThisCont, 0),
+      totalOtherConts: notInCont.reduce((s, r) => s + r.inOtherConts, 0),
+      totalUnplaced: notInCont.reduce((s, r) => s + r.unplacedQty, 0),
+    };
+  }, [result, activeContainer, items]);
+
   return (
-    <div className="space-y-5 pb-14">
+    <div className="space-y-4 pb-12 sm:space-y-5 sm:pb-14">
       {/* Compact Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0d1b2a] sm:text-3xl">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <h1 className="text-xl font-extrabold tracking-tight text-[#0d1b2a] sm:text-3xl">
           Xếp hàng vô container
         </h1>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center justify-between gap-2 sm:justify-end">
           {/* Cargo Mode Segmented Toggle */}
-          <div className="inline-flex rounded-full border border-[#d6cfc2] bg-white p-0.5">
+          <div className="inline-flex flex-1 rounded-full border border-[#d6cfc2] bg-white p-0.5 sm:flex-initial">
             <button
               type="button"
               onClick={() => setCargoMode("charcoal")}
-              className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+              className={`flex-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:flex-initial sm:py-1 ${
                 cargoMode === "charcoal"
                   ? "bg-[#217d3d] text-white"
                   : "text-slate-600 hover:text-[#0d1b2a]"
@@ -338,7 +401,7 @@ export function ContainerCalculator() {
             <button
               type="button"
               onClick={() => setCargoMode("standard")}
-              className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+              className={`flex-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:flex-initial sm:py-1 ${
                 cargoMode === "standard"
                   ? "bg-[#0d1b2a] text-white"
                   : "text-slate-600 hover:text-[#0d1b2a]"
@@ -349,13 +412,13 @@ export function ContainerCalculator() {
           </div>
 
           {/* Unit Toggle */}
-          <div className="inline-flex rounded-full border border-[#d6cfc2] bg-white p-0.5 text-xs">
+          <div className="inline-flex shrink-0 rounded-full border border-[#d6cfc2] bg-white p-0.5 text-xs">
             {(["mm", "cm"] as const).map((u) => (
               <button
                 key={u}
                 type="button"
                 onClick={() => setUnit(u)}
-                className={`rounded-full px-2.5 py-1 font-bold transition ${
+                className={`rounded-full px-2.5 py-1.5 font-bold transition sm:py-1 ${
                   unit === u ? "bg-[#0d1b2a] text-white" : "text-slate-600"
                 }`}
               >
@@ -366,24 +429,24 @@ export function ContainerCalculator() {
         </div>
       </div>
 
-      {/* SECTION 1: FULL-WIDTH EXCEL-STYLE INPUT WORKBENCH */}
+      {/* SECTION 1: RESPONSIVE INPUT WORKBENCH (CARDS ON MOBILE, EXCEL TABLE ON DESKTOP) */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           runCalculation();
         }}
-        className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-4 shadow-2xs sm:p-5"
+        className="space-y-3.5 rounded-xl border border-[#e9e2d5] bg-white p-3.5 shadow-2xs sm:space-y-4 sm:p-5"
       >
-        {/* Presets Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-slate-500">Thêm nhanh:</span>
+        {/* Presets Bar (scrollable on mobile) */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            <span className="shrink-0 text-xs font-semibold text-slate-500">Thêm nhanh:</span>
             {VIETARGO_CHARCOAL_PRESETS.map((p) => (
               <button
                 key={p.label}
                 type="button"
                 onClick={() => handleAddPreset(p)}
-                className="rounded-full border border-[#cbe3d4] bg-[#eef7f1] px-2.5 py-1 text-xs font-semibold text-[#1f5c3a] transition hover:bg-[#217d3d] hover:text-white"
+                className="shrink-0 rounded-full border border-[#cbe3d4] bg-[#eef7f1] px-2.5 py-1.5 text-xs font-semibold text-[#1f5c3a] transition hover:bg-[#217d3d] hover:text-white sm:py-1"
               >
                 + {p.label}
               </button>
@@ -392,14 +455,265 @@ export function ContainerCalculator() {
           <button
             type="button"
             onClick={handleAddSku}
-            className="inline-flex items-center gap-1 rounded-full border border-[#0d1b2a] bg-white px-3 py-1 text-xs font-bold text-[#0d1b2a] hover:bg-stone-50"
+            className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-full border border-[#0d1b2a] bg-white px-3.5 py-1.5 text-xs font-bold text-[#0d1b2a] hover:bg-stone-50 sm:min-h-0 sm:py-1"
           >
             <Plus className="h-3.5 w-3.5" /> Thêm dòng
           </button>
         </div>
 
-        {/* Clean Horizontal SKU Table */}
-        <div className="overflow-x-auto">
+        {/* MOBILE SKU CARDS (< md) */}
+        <div className="space-y-3 md:hidden">
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className="space-y-2.5 rounded-xl border border-[#e9e2d5] bg-[#fffbf6]/70 p-3"
+            >
+              {/* Card Top: Color + Name + Type + Delete */}
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-4 w-4 shrink-0 rounded-sm"
+                  style={{ backgroundColor: item.color }}
+                />
+                <input
+                  type="text"
+                  value={item.name}
+                  onChange={(e) => updateSku(item.id, { name: e.target.value })}
+                  placeholder="Tên hàng"
+                  className="min-w-0 flex-1 rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-bold text-[#0d1b2a] focus:border-[#217d3d] focus:outline-none"
+                />
+                <select
+                  value={item.cargoType ?? "carton"}
+                  onChange={(e) => {
+                    const nextType = e.target.value as CargoType;
+                    updateSku(item.id, {
+                      cargoType: nextType,
+                      compressionPct: nextType === "bag" ? item.compressionPct || 8 : 0,
+                      bulgeMm: nextType === "bag" ? item.bulgeMm || 15 : 0,
+                    });
+                  }}
+                  className="rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm font-bold text-[#0d1b2a]"
+                >
+                  <option value="carton">Thùng</option>
+                  <option value="bag">Bao</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSku(item.id)}
+                  disabled={items.length <= 1}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-transparent text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
+                  title="Xoá dòng"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Dimensions 3-col */}
+              <div className="grid grid-cols-3 gap-2">
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                    Dài ({unit})
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={1}
+                    step="any"
+                    value={toDisplayDim(item.lengthMm)}
+                    onChange={(e) =>
+                      updateSku(item.id, { lengthMm: fromDisplayDim(e.target.value) })
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                    Rộng ({unit})
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={1}
+                    step="any"
+                    value={toDisplayDim(item.widthMm)}
+                    onChange={(e) =>
+                      updateSku(item.id, { widthMm: fromDisplayDim(e.target.value) })
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                    Cao ({unit})
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={1}
+                    step="any"
+                    value={toDisplayDim(item.heightMm)}
+                    onChange={(e) =>
+                      updateSku(item.id, { heightMm: fromDisplayDim(e.target.value) })
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
+                  />
+                </label>
+              </div>
+
+              {/* Quantity & Weight 2-col */}
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                    Số lượng
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    value={item.quantity}
+                    onChange={(e) =>
+                      updateSku(item.id, {
+                        quantity: Math.max(0, parseInt(e.target.value || "0", 10)),
+                      })
+                    }
+                    className="w-full rounded-lg border border-[#217d3d]/50 bg-white px-2.5 py-2 text-base font-extrabold text-[#0d1b2a]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                    Kg / đơn vị
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.1"
+                    value={item.weightKg}
+                    onChange={(e) =>
+                      updateSku(item.id, {
+                        weightKg: Math.max(0, parseFloat(e.target.value || "0")),
+                      })
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
+                  />
+                </label>
+              </div>
+
+              {/* Orientation & Max Stack */}
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                    Cách đặt
+                  </span>
+                  <select
+                    value={item.orientation}
+                    onChange={(e) =>
+                      updateSku(item.id, {
+                        orientation: e.target.value as OrientationMode,
+                      })
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2 py-2 text-sm text-[#0d1b2a]"
+                  >
+                    <option value="upright">Đứng thẳng</option>
+                    <option value="rotatable">Lật được</option>
+                    <option value="fixed">Cố định</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                    Chồng tối đa
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    placeholder="Không giới hạn"
+                    value={item.maxStack || ""}
+                    onChange={(e) =>
+                      updateSku(item.id, {
+                        maxStack: Math.max(0, parseInt(e.target.value || "0", 10)),
+                      })
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm text-[#0d1b2a]"
+                  />
+                </label>
+              </div>
+
+              {splitStrategy === "first-full-mix" && (
+                <label className="block">
+                  <span className="mb-0.5 block text-[11px] font-semibold text-amber-800">
+                    SL ưu tiên Cont đầu
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    placeholder="—"
+                    value={item.firstContainerQty || ""}
+                    onChange={(e) =>
+                      updateSku(item.id, {
+                        firstContainerQty: Math.max(
+                          0,
+                          parseInt(e.target.value || "0", 10)
+                        ),
+                      })
+                    }
+                    className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-sm"
+                  />
+                </label>
+              )}
+
+              {item.cargoType === "bag" && (
+                <div className="grid grid-cols-2 gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-950">
+                  <label className="block">
+                    <span className="mb-0.5 block text-[11px] font-semibold">
+                      Nén cao (%)
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={30}
+                      value={item.compressionPct ?? 0}
+                      onChange={(e) =>
+                        updateSku(item.id, {
+                          compressionPct: Math.min(
+                            30,
+                            Math.max(0, Number(e.target.value || 0))
+                          ),
+                        })
+                      }
+                      className="w-full rounded border border-amber-300 bg-white px-2 py-1.5 font-semibold"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-0.5 block text-[11px] font-semibold">
+                      Phình ngang (mm)
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={80}
+                      value={item.bulgeMm ?? 0}
+                      onChange={(e) =>
+                        updateSku(item.id, {
+                          bulgeMm: Math.min(
+                            80,
+                            Math.max(0, Number(e.target.value || 0))
+                          ),
+                        })
+                      }
+                      className="w-full rounded border border-amber-300 bg-white px-2 py-1.5 font-semibold"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* DESKTOP EXCEL-STYLE SKU TABLE (md+) */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[820px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-bold text-slate-600">
@@ -627,13 +941,13 @@ export function ContainerCalculator() {
           </table>
         </div>
 
-        {/* Bottom Single-Row Control Bar: Container Selector + Advanced Toggle + Calculate */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e9e2d5] pt-3.5">
+        {/* Bottom Control Bar: Container Selector + Advanced Toggle + Calculate */}
+        <div className="flex flex-col gap-3 border-t border-[#e9e2d5] pt-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={mode}
               onChange={(e) => setMode(e.target.value as "auto" | "manual")}
-              className="rounded-lg border border-[#d6cfc2] bg-[#fffbf6] px-2.5 py-1.5 text-xs font-bold text-[#0d1b2a]"
+              className="min-h-[36px] rounded-lg border border-[#d6cfc2] bg-[#fffbf6] px-2.5 py-1.5 text-xs font-bold text-[#0d1b2a]"
             >
               <option value="auto">Tự chọn cont</option>
               <option value="manual">Nhập số cont</option>
@@ -649,7 +963,7 @@ export function ContainerCalculator() {
                       key={typeId}
                       type="button"
                       onClick={() => toggleAllowedType(typeId)}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                      className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-bold transition sm:min-h-0 ${
                         checked
                           ? "bg-[#0d1b2a] text-white"
                           : "border border-[#d6cfc2] bg-white text-slate-600 hover:bg-stone-50"
@@ -661,12 +975,16 @@ export function ContainerCalculator() {
                 })}
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                 {CONTAINER_ORDER.map((typeId) => (
-                  <label key={typeId} className="inline-flex items-center gap-1 text-xs font-semibold">
-                    {CONTAINER_SPECS[typeId].shortName}:
+                  <label
+                    key={typeId}
+                    className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-[#e9e2d5] bg-[#fffbf6] px-2.5 py-1.5 text-xs font-semibold sm:border-0 sm:bg-transparent sm:p-0"
+                  >
+                    <span>{CONTAINER_SPECS[typeId].shortName}:</span>
                     <input
                       type="number"
+                      inputMode="numeric"
                       min={0}
                       max={20}
                       value={manualCounts[typeId]}
@@ -676,7 +994,7 @@ export function ContainerCalculator() {
                           [typeId]: Math.max(0, parseInt(e.target.value || "0", 10)),
                         }))
                       }
-                      className="w-12 rounded border border-[#d6cfc2] px-1.5 py-1 text-center font-bold"
+                      className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-1 text-center font-bold"
                     />
                   </label>
                 ))}
@@ -686,7 +1004,7 @@ export function ContainerCalculator() {
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition sm:min-h-0 ${
                 showAdvanced
                   ? "border-[#217d3d] bg-[#eef7f1] text-[#217d3d]"
                   : "border-[#d6cfc2] bg-white text-slate-600 hover:bg-stone-50"
@@ -696,15 +1014,15 @@ export function ContainerCalculator() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
             <div className="text-xs font-bold text-slate-700">
-              {fmtInt(liveTotals.qty)} đơn vị · {fmtInt(liveTotals.kg)} kg ·{" "}
+              Tổng: {fmtInt(liveTotals.qty)} đơn vị · {fmtInt(liveTotals.kg)} kg ·{" "}
               {fmt(liveTotals.volM3, 1)} m³
             </div>
             <button
               type="submit"
               disabled={isCalculating}
-              className="rounded-full bg-[#f26b1d] px-6 py-2 text-sm font-extrabold text-white shadow-xs transition hover:bg-[#d95b14] disabled:opacity-60"
+              className="w-full rounded-full bg-[#f26b1d] px-6 py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-[#d95b14] disabled:opacity-60 sm:w-auto sm:py-2"
             >
               {isCalculating ? "Đang tính..." : "Tính xếp hàng"}
             </button>
@@ -859,20 +1177,20 @@ export function ContainerCalculator() {
         )}
       </form>
 
-      {/* SECTION 2: COMPACT VERDICT + 4-TAB RESULT WORKSPACE */}
+      {/* SECTION 2: COMPACT VERDICT + CONTAINER SWITCHER + 4-TAB RESULT WORKSPACE */}
       {result && (
         <div className="space-y-4">
           {/* Compact Verdict Strip */}
           <section
-            className={`rounded-xl border-2 p-4 ${
+            className={`rounded-xl border-2 p-3.5 sm:p-4 ${
               result.allPlaced
                 ? "border-[#217d3d] bg-[#eef7f1]"
                 : "border-red-600 bg-red-50"
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-lg font-extrabold text-[#0d1b2a] sm:text-xl">
+                <h2 className="text-base font-extrabold text-[#0d1b2a] sm:text-xl">
                   {result.allPlaced
                     ? `Vào đủ ${fmtInt(result.totalPlacedBoxes)} đơn vị · Cần ${containerSummaryText}`
                     : `Chưa vào hết: xếp được ${fmtInt(result.totalPlacedBoxes)} / ${fmtInt(
@@ -880,118 +1198,172 @@ export function ContainerCalculator() {
                       )} đơn vị`}
                 </h2>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="rounded-md bg-white px-3 py-1.5 font-bold text-[#0d1b2a] shadow-2xs">
+              <div className="grid grid-cols-2 gap-1.5 text-xs sm:flex sm:flex-wrap sm:gap-2">
+                <span className="rounded-md bg-white px-2.5 py-1.5 font-bold text-[#0d1b2a] shadow-2xs sm:px-3">
                   Lấp đầy: <strong className="text-[#217d3d]">{fmt(result.overallFillPct, 1)}%</strong>
                 </span>
-                <span className="rounded-md bg-white px-3 py-1.5 font-bold text-[#0d1b2a] shadow-2xs">
+                <span className="rounded-md bg-white px-2.5 py-1.5 font-bold text-[#0d1b2a] shadow-2xs sm:px-3">
                   Nặng: <strong>{fmt(result.totalWeightKg / 1000, 2)} tấn</strong>
                 </span>
-                <span className="rounded-md bg-white px-3 py-1.5 font-bold text-[#0d1b2a] shadow-2xs">
+                <span className="rounded-md bg-white px-2.5 py-1.5 font-bold text-[#0d1b2a] shadow-2xs sm:px-3">
                   Hàng: <strong>{fmt(result.totalCargoVolumeM3, 2)} m³</strong>
                 </span>
-                <span className="rounded-md bg-white px-3 py-1.5 font-bold text-[#0d1b2a] shadow-2xs">
+                <span className="rounded-md bg-white px-2.5 py-1.5 font-bold text-[#0d1b2a] shadow-2xs sm:px-3">
                   Trống: <strong>{fmt(result.totalEmptyVolumeM3, 2)} m³</strong>
                 </span>
               </div>
             </div>
           </section>
 
-          {/* 4 Clean Result Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  ["3d", "Mô phỏng 3D & Chi tiết", Eye],
-                  ["warnings", `Cảnh báo (${result.warnings.length})`, AlertTriangle],
-                  ["2d", "Bản vẽ 2D & Phiếu xếp", Ruler],
-                  ["sales", "Gợi ý thêm hàng & So cont", PackagePlus],
-                ] as [ResultTab, string, React.ComponentType<{ className?: string }>][]
-              ).map(([id, label, Icon]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setResultTab(id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                    resultTab === id
-                      ? "bg-[#217d3d] text-white"
-                      : "border border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {result.containers.length > 1 && (
-              <div className="flex flex-wrap gap-1.5">
-                {result.containers.map((c, idx) => (
+          {/* Prominent Container Switcher Strip (when >= 2 containers) */}
+          {result.containers.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {result.containers.map((c, idx) => {
+                const isActive = idx === activeContainerIdx;
+                return (
                   <button
                     key={c.index}
                     type="button"
                     onClick={() => setActiveContainerIdx(idx)}
-                    className={`rounded-full px-3 py-1 text-xs font-bold ${
-                      idx === activeContainerIdx
-                        ? "bg-[#0d1b2a] text-white"
-                        : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
+                    className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition ${
+                      isActive
+                        ? "border-[#0d1b2a] bg-[#0d1b2a] text-white shadow-xs"
+                        : "border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
                     }`}
                   >
-                    Cont {c.index} · {c.spec.shortName}
+                    <div className="text-xs font-extrabold">
+                      Cont {c.index} · {c.spec.shortName}
+                    </div>
+                    <div
+                      className={`mt-0.5 text-[11px] font-medium ${
+                        isActive ? "text-stone-300" : "text-slate-500"
+                      }`}
+                    >
+                      {fmtInt(c.totalBoxes)} đv · {fmt(c.totalWeightKg / 1000, 1)}t ·{" "}
+                      {fmt(c.fillPct, 0)}%
+                    </div>
                   </button>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
+          )}
+
+          {/* 4 Clean Result Tabs (horizontal scroll on mobile) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {(
+              [
+                ["3d", "Mô phỏng 3D & Chi tiết", Eye],
+                ["warnings", `Cảnh báo (${result.warnings.length})`, AlertTriangle],
+                ["2d", "Bản vẽ 2D & Phiếu xếp", Ruler],
+                ["sales", "Thêm hàng & So cont", PackagePlus],
+              ] as [ResultTab, string, React.ComponentType<{ className?: string }>][]
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setResultTab(id)}
+                className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:px-4 ${
+                  resultTab === id
+                    ? "bg-[#217d3d] text-white"
+                    : "border border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            ))}
           </div>
 
-          {/* TAB 1: 3D VIEWER + PACKED/UNPLACED TABLE */}
+          {/* TAB 1: 3D VIEWER + PER-CONTAINER BREAKDOWN ("TRONG CONT X" VS "CHƯA VÀO CONT X") */}
           {resultTab === "3d" && activeContainer && (
-            <div className="space-y-5">
-              <section className="rounded-xl border border-[#e9e2d5] bg-white p-4 sm:p-5">
+            <div className="space-y-4 sm:space-y-5">
+              <section className="rounded-xl border border-[#e9e2d5] bg-white p-3.5 sm:p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[#0d1b2a]">
-                    Cont {activeContainer.index} · {activeContainer.spec.shortName} (lòng{" "}
-                    {fmtInt(activeContainer.spec.innerL)} × {fmtInt(activeContainer.spec.innerW)} ×{" "}
-                    {fmtInt(activeContainer.spec.innerH)} mm)
-                  </h3>
-                  <span className="text-xs text-slate-500">
-                    Tính xong trong {result.computeMs} ms
+                  <div>
+                    <h3 className="text-sm font-extrabold text-[#0d1b2a]">
+                      Cont {activeContainer.index} · {activeContainer.spec.shortName}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Lòng {fmtInt(activeContainer.spec.innerL)} ×{" "}
+                      {fmtInt(activeContainer.spec.innerW)} ×{" "}
+                      {fmtInt(activeContainer.spec.innerH)} mm · Lấp{" "}
+                      <strong className="text-[#217d3d]">
+                        {fmt(activeContainer.fillPct, 1)}%
+                      </strong>{" "}
+                      · {fmt(activeContainer.totalWeightKg / 1000, 2)} tấn · Trống{" "}
+                      {fmt(activeContainer.emptyVolumeM3, 2)} m³
+                    </p>
+                  </div>
+                  <span className="text-[11px] text-slate-400">
+                    {result.computeMs} ms
                   </span>
                 </div>
                 <Container3DViewer container={activeContainer} />
               </section>
 
-              {/* Packed vs Unplaced Breakdown */}
-              <section className="rounded-xl border border-[#e9e2d5] bg-white p-4 sm:p-5">
-                <h3 className="mb-3 text-sm font-bold text-[#0d1b2a]">
-                  Chi tiết đã xếp &amp; chưa xếp theo từng loại
-                </h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[560px] border-collapse text-left text-xs sm:text-sm">
-                    <thead>
-                      <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] text-xs font-semibold text-slate-600">
-                        <th className="px-2.5 py-2">Tên hàng</th>
-                        <th className="px-2.5 py-2">Loại</th>
-                        <th className="px-2.5 py-2">Kích thước</th>
-                        <th className="px-2.5 py-2 text-right">Yêu cầu</th>
-                        <th className="px-2.5 py-2 text-right">Đã xếp</th>
-                        <th className="px-2.5 py-2 text-right">Chưa xếp</th>
-                        <th className="px-2.5 py-2">Trạng thái</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-100">
-                      {result.skuBreakdown.map((row) => (
-                        <tr key={row.skuId} className={row.unplacedQty > 0 ? "bg-red-50/40" : ""}>
-                          <td className="px-2.5 py-2 font-semibold text-[#0d1b2a]">
+              {/* PER-CONTAINER BREAKDOWN: WHAT IS INSIDE CONT X vs WHAT DID NOT FIT IN CONT X */}
+              <section className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-3.5 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9e2d5] pb-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-[#0d1b2a] sm:text-base">
+                      Hàng trong Cont {activeContainer.index} ({activeContainer.spec.shortName})
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Đã vào:{" "}
+                      <strong className="text-[#217d3d]">
+                        {fmtInt(activeContainerBreakdown.totalInCont)} đơn vị
+                      </strong>{" "}
+                      ({fmt(activeContainer.totalWeightKg / 1000, 2)} tấn)
+                      {activeContainerBreakdown.totalNotInCont > 0 && (
+                        <>
+                          {" "}
+                          · Ngoài cont này:{" "}
+                          <strong
+                            className={
+                              activeContainerBreakdown.totalUnplaced > 0
+                                ? "text-red-600"
+                                : "text-amber-700"
+                            }
+                          >
+                            {fmtInt(activeContainerBreakdown.totalNotInCont)} đơn vị
+                          </strong>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  {activeContainerBreakdown.totalNotInCont === 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#eef7f1] px-3 py-1 text-xs font-bold text-[#217d3d]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Vào đủ 100% trong Cont {activeContainer.index}
+                    </span>
+                  )}
+                </div>
+
+                {/* PART A: ITEMS INSIDE THIS CONTAINER */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-extrabold uppercase tracking-wide text-[#217d3d]">
+                      1. Đã vào Cont {activeContainer.index} ({activeContainerBreakdown.inCont.length} mặt hàng ·{" "}
+                      {fmtInt(activeContainerBreakdown.totalInCont)} đơn vị)
+                    </h4>
+                  </div>
+
+                  {/* Mobile Cards (< md) */}
+                  <div className="space-y-2 md:hidden">
+                    {activeContainerBreakdown.inCont.map((row) => (
+                      <div
+                        key={row.skuId}
+                        className="rounded-lg border border-[#cbe3d4] bg-[#eef7f1]/40 p-3 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 font-bold text-[#0d1b2a]">
                             <span
-                              className="mr-2 inline-block h-3 w-3 rounded-xs align-middle"
+                              className="h-3 w-3 shrink-0 rounded-xs"
                               style={{ backgroundColor: row.color }}
                             />
-                            {row.skuName}
-                          </td>
-                          <td className="px-2.5 py-2">
+                            <span>{row.skuName}</span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                 row.cargoType === "bag"
                                   ? "bg-amber-100 text-amber-900"
                                   : "bg-sky-100 text-sky-900"
@@ -999,33 +1371,340 @@ export function ContainerCalculator() {
                             >
                               {row.cargoType === "bag" ? "Bao" : "Thùng"}
                             </span>
-                          </td>
-                          <td className="px-2.5 py-2 font-mono text-xs text-slate-600">
-                            {row.dimsLabel}
-                          </td>
-                          <td className="px-2.5 py-2 text-right font-medium">
-                            {fmtInt(row.requestedQty)}
-                          </td>
-                          <td className="px-2.5 py-2 text-right font-bold text-[#217d3d]">
-                            {fmtInt(row.packedQty)}
-                          </td>
-                          <td className="px-2.5 py-2 text-right">
-                            {row.unplacedQty > 0 ? (
-                              <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
-                                {fmtInt(row.unplacedQty)}
+                          </div>
+                          <span className="shrink-0 font-extrabold text-[#217d3d]">
+                            {fmtInt(row.inThisCont)} / {fmtInt(row.requestedQty)}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                          <span className="font-mono">{row.dimsLabel}</span>
+                          <span className="font-semibold text-[#0d1b2a]">
+                            {fmtInt(row.weightInThisContKg)} kg
+                          </span>
+                        </div>
+                        {(row.otherConts.length > 0 || row.unplacedQty > 0) && (
+                          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-[#cbe3d4]/70 pt-1.5 text-[11px]">
+                            {row.otherConts.map((oc) => (
+                              <button
+                                key={oc.index}
+                                type="button"
+                                onClick={() => setActiveContainerIdx(oc.index - 1)}
+                                className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900"
+                              >
+                                Cont {oc.index}: {fmtInt(oc.count)}
+                              </button>
+                            ))}
+                            {row.unplacedQty > 0 && (
+                              <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700">
+                                Chưa xếp: {fmtInt(row.unplacedQty)}
                               </span>
-                            ) : (
-                              <span className="text-slate-400">0</span>
                             )}
-                          </td>
-                          <td className="px-2.5 py-2 text-xs text-slate-600">
-                            {row.unplacedReason || "Vào đủ"}
-                          </td>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table (md+) */}
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] text-xs font-semibold text-slate-600">
+                          <th className="px-2.5 py-2">Tên hàng</th>
+                          <th className="px-2.5 py-2">Loại</th>
+                          <th className="px-2.5 py-2">Kích thước</th>
+                          <th className="px-2.5 py-2 text-right">SL trong Cont {activeContainer.index}</th>
+                          <th className="px-2.5 py-2 text-right">Tổng yêu cầu</th>
+                          <th className="px-2.5 py-2 text-right">Khối lượng</th>
+                          <th className="px-2.5 py-2">Phần còn lại</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-stone-100">
+                        {activeContainerBreakdown.inCont.map((row) => (
+                          <tr key={row.skuId} className="hover:bg-stone-50/50">
+                            <td className="px-2.5 py-2 font-semibold text-[#0d1b2a]">
+                              <span
+                                className="mr-2 inline-block h-3 w-3 rounded-xs align-middle"
+                                style={{ backgroundColor: row.color }}
+                              />
+                              {row.skuName}
+                            </td>
+                            <td className="px-2.5 py-2">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                  row.cargoType === "bag"
+                                    ? "bg-amber-100 text-amber-900"
+                                    : "bg-sky-100 text-sky-900"
+                                }`}
+                              >
+                                {row.cargoType === "bag" ? "Bao" : "Thùng"}
+                              </span>
+                            </td>
+                            <td className="px-2.5 py-2 font-mono text-xs text-slate-600">
+                              {row.dimsLabel}
+                            </td>
+                            <td className="px-2.5 py-2 text-right font-extrabold text-[#217d3d]">
+                              {fmtInt(row.inThisCont)}
+                            </td>
+                            <td className="px-2.5 py-2 text-right text-slate-600">
+                              {fmtInt(row.requestedQty)}
+                            </td>
+                            <td className="px-2.5 py-2 text-right font-medium text-[#0d1b2a]">
+                              {fmtInt(row.weightInThisContKg)} kg
+                            </td>
+                            <td className="px-2.5 py-2 text-xs">
+                              {row.notInThisCont === 0 ? (
+                                <span className="font-semibold text-[#217d3d]">Vào đủ</span>
+                              ) : (
+                                <div className="flex flex-wrap gap-1">
+                                  {row.otherConts.map((oc) => (
+                                    <button
+                                      key={oc.index}
+                                      type="button"
+                                      onClick={() => setActiveContainerIdx(oc.index - 1)}
+                                      className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-200"
+                                    >
+                                      Cont {oc.index}: {fmtInt(oc.count)}
+                                    </button>
+                                  ))}
+                                  {row.unplacedQty > 0 && (
+                                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">
+                                      Chưa xếp: {fmtInt(row.unplacedQty)}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
+
+                {/* PART B: ITEMS NOT IN THIS CONTAINER (OVERFLOWED TO OTHER CONTS OR UNPLACED) */}
+                {activeContainerBreakdown.notInCont.length > 0 && (
+                  <div className="space-y-2.5 border-t border-[#e9e2d5] pt-4">
+                    <h4 className="text-xs font-extrabold uppercase tracking-wide text-amber-800">
+                      2. Chưa vào Cont {activeContainer.index} ({activeContainerBreakdown.notInCont.length} mặt hàng ·{" "}
+                      {fmtInt(activeContainerBreakdown.totalNotInCont)} đơn vị)
+                    </h4>
+
+                    {/* Mobile Cards (< md) */}
+                    <div className="space-y-2 md:hidden">
+                      {activeContainerBreakdown.notInCont.map((row) => (
+                        <div
+                          key={row.skuId}
+                          className={`rounded-lg border p-3 text-xs ${
+                            row.unplacedQty > 0
+                              ? "border-red-200 bg-red-50/60"
+                              : "border-amber-200 bg-amber-50/50"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 font-bold text-[#0d1b2a]">
+                              <span
+                                className="h-3 w-3 shrink-0 rounded-xs"
+                                style={{ backgroundColor: row.color }}
+                              />
+                              <span>{row.skuName}</span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  row.cargoType === "bag"
+                                    ? "bg-amber-100 text-amber-900"
+                                    : "bg-sky-100 text-sky-900"
+                                }`}
+                              >
+                                {row.cargoType === "bag" ? "Bao" : "Thùng"}
+                              </span>
+                            </div>
+                            <span
+                              className={`shrink-0 font-extrabold ${
+                                row.unplacedQty > 0 ? "text-red-700" : "text-amber-800"
+                              }`}
+                            >
+                              {fmtInt(row.notInThisCont)} đv
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                            <span className="font-mono">{row.dimsLabel}</span>
+                            <span>{fmtInt(row.weightNotInThisContKg)} kg</span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            {row.otherConts.map((oc) => (
+                              <button
+                                key={oc.index}
+                                type="button"
+                                onClick={() => setActiveContainerIdx(oc.index - 1)}
+                                className="rounded-full bg-amber-200/80 px-2.5 py-0.5 font-bold text-amber-950"
+                              >
+                                → Đã xếp Cont {oc.index}: {fmtInt(oc.count)}
+                              </button>
+                            ))}
+                            {row.unplacedQty > 0 && (
+                              <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-bold text-red-700">
+                                Chưa xếp được: {fmtInt(row.unplacedQty)}
+                                {row.unplacedReason ? ` (${row.unplacedReason})` : ""}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table (md+) */}
+                    <div className="hidden overflow-x-auto md:block">
+                      <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                        <thead>
+                          <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] text-xs font-semibold text-slate-600">
+                            <th className="px-2.5 py-2">Tên hàng</th>
+                            <th className="px-2.5 py-2">Loại</th>
+                            <th className="px-2.5 py-2">Kích thước</th>
+                            <th className="px-2.5 py-2 text-right">Ngoài Cont {activeContainer.index}</th>
+                            <th className="px-2.5 py-2 text-right">Khối lượng</th>
+                            <th className="px-2.5 py-2">Phân bổ / Lý do</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100">
+                          {activeContainerBreakdown.notInCont.map((row) => (
+                            <tr
+                              key={row.skuId}
+                              className={row.unplacedQty > 0 ? "bg-red-50/40" : "bg-amber-50/30"}
+                            >
+                              <td className="px-2.5 py-2 font-semibold text-[#0d1b2a]">
+                                <span
+                                  className="mr-2 inline-block h-3 w-3 rounded-xs align-middle"
+                                  style={{ backgroundColor: row.color }}
+                                />
+                                {row.skuName}
+                              </td>
+                              <td className="px-2.5 py-2">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                    row.cargoType === "bag"
+                                      ? "bg-amber-100 text-amber-900"
+                                      : "bg-sky-100 text-sky-900"
+                                  }`}
+                                >
+                                  {row.cargoType === "bag" ? "Bao" : "Thùng"}
+                                </span>
+                              </td>
+                              <td className="px-2.5 py-2 font-mono text-xs text-slate-600">
+                                {row.dimsLabel}
+                              </td>
+                              <td
+                                className={`px-2.5 py-2 text-right font-extrabold ${
+                                  row.unplacedQty > 0 ? "text-red-700" : "text-amber-800"
+                                }`}
+                              >
+                                {fmtInt(row.notInThisCont)}
+                              </td>
+                              <td className="px-2.5 py-2 text-right text-slate-700">
+                                {fmtInt(row.weightNotInThisContKg)} kg
+                              </td>
+                              <td className="px-2.5 py-2 text-xs">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {row.otherConts.map((oc) => (
+                                    <button
+                                      key={oc.index}
+                                      type="button"
+                                      onClick={() => setActiveContainerIdx(oc.index - 1)}
+                                      className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-950 hover:bg-amber-200"
+                                    >
+                                      → Cont {oc.index}: {fmtInt(oc.count)}
+                                    </button>
+                                  ))}
+                                  {row.unplacedQty > 0 && (
+                                    <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
+                                      Chưa xếp: {fmtInt(row.unplacedQty)}
+                                      {row.unplacedReason ? ` · ${row.unplacedReason}` : ""}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* PART C: MULTI-CONTAINER DISTRIBUTION MATRIX (when >= 2 containers) */}
+                {result.containers.length > 1 && (
+                  <div className="space-y-2 border-t border-[#e9e2d5] pt-4">
+                    <h4 className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                      Tổng hợp phân bổ toàn đơn ({result.containers.length} cont)
+                    </h4>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[460px] border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-semibold text-slate-600">
+                            <th className="px-2 py-2">Tên hàng</th>
+                            <th className="px-2 py-2 text-right">Yêu cầu</th>
+                            {result.containers.map((c, idx) => (
+                              <th
+                                key={c.index}
+                                className={`cursor-pointer px-2 py-2 text-right ${
+                                  idx === activeContainerIdx
+                                    ? "bg-[#eef7f1] font-extrabold text-[#217d3d]"
+                                    : ""
+                                }`}
+                                onClick={() => setActiveContainerIdx(idx)}
+                              >
+                                Cont {c.index}
+                              </th>
+                            ))}
+                            <th className="px-2 py-2 text-right">Chưa xếp</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100">
+                          {result.skuBreakdown.map((row) => (
+                            <tr key={row.skuId}>
+                              <td className="px-2 py-2 font-semibold text-[#0d1b2a]">
+                                <span
+                                  className="mr-1.5 inline-block h-2.5 w-2.5 rounded-xs align-middle"
+                                  style={{ backgroundColor: row.color }}
+                                />
+                                {row.skuName}
+                              </td>
+                              <td className="px-2 py-2 text-right text-slate-600">
+                                {fmtInt(row.requestedQty)}
+                              </td>
+                              {result.containers.map((c, idx) => {
+                                const cnt =
+                                  c.skuSummary.find((s) => s.skuId === row.skuId)?.count ?? 0;
+                                return (
+                                  <td
+                                    key={c.index}
+                                    className={`px-2 py-2 text-right ${
+                                      idx === activeContainerIdx
+                                        ? "bg-[#eef7f1]/60 font-extrabold text-[#217d3d]"
+                                        : cnt > 0
+                                          ? "font-semibold text-[#0d1b2a]"
+                                          : "text-slate-300"
+                                    }`}
+                                  >
+                                    {cnt > 0 ? fmtInt(cnt) : "—"}
+                                  </td>
+                                );
+                              })}
+                              <td className="px-2 py-2 text-right">
+                                {row.unplacedQty > 0 ? (
+                                  <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700">
+                                    {fmtInt(row.unplacedQty)}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-300">0</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </section>
             </div>
           )}
