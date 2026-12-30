@@ -30,16 +30,21 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
 
   const navItems = [
     { href: "/admin", label: "Tổng quan", icon: LayoutDashboard, show: true },
-    { href: "/admin/shipments", label: "Hồ sơ CONT", icon: Package, show: true },
+    {
+      href: "/admin/shipments",
+      label: "Hồ sơ CONT",
+      icon: Package,
+      show: true,
+    },
     {
       href: "/admin/catalog",
-      label: "Danh mục & NCC",
+      label: "Danh mục",
       icon: Database,
       show: hasPermission(session.role, "catalog:manage"),
     },
     {
       href: "/admin/users",
-      label: "Tài khoản & Phân quyền",
+      label: "Tài khoản",
       icon: Users,
       show: hasPermission(session.role, "users:manage"),
     },
@@ -48,7 +53,9 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
   return (
     <aside className="rounded-xl border border-[#e9e2d5] bg-white p-4 print:hidden">
       <div className="mb-4 border-b border-[#e9e2d5] pb-3">
-        <div className="text-sm font-bold text-[#0d1b2a]">{session.fullName}</div>
+        <div className="text-sm font-bold text-[#0d1b2a]">
+          {session.fullName}
+        </div>
         <div className="text-xs text-slate-500">{session.email}</div>
         <span className="mt-1.5 inline-block rounded-full bg-[#eef7f1] px-2.5 py-0.5 text-[11px] font-bold text-[#217d3d]">
           {ROLE_LABELS_VI[session.role]}

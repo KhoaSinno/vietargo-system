@@ -8,7 +8,10 @@ import { Box, Layers, Menu, ShieldCheck, Ship, X } from "lucide-react";
 const WORDPRESS_NAV_LINKS = [
   { label: "Home", href: "https://vietargo.com/" },
   { label: "About Us", href: "https://vietargo.com/about-us/" },
-  { label: "Export & Logistics", href: "https://vietargo.com/export-logistics/" },
+  {
+    label: "Export & Logistics",
+    href: "https://vietargo.com/export-logistics/",
+  },
   { label: "Products", href: "https://vietargo.com/products/" },
   { label: "News", href: "https://vietargo.com/news/" },
   { label: "Contact Us", href: "https://vietargo.com/contact-us/" },
@@ -62,7 +65,7 @@ export function SiteHeader() {
 
           {/* Right: Language indicator (like vietargo.com) + Mobile WP menu button */}
           <div className="flex items-center gap-2.5">
-            <div className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90 sm:inline-flex">
+            {/* <div className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90 sm:inline-flex">
               <a
                 href="https://vietargo.com/"
                 className="hover:text-amber-200"
@@ -72,7 +75,7 @@ export function SiteHeader() {
               </a>
               <span className="opacity-40">|</span>
               <span className="text-amber-200">VN</span>
-            </div>
+            </div> */}
 
             <button
               type="button"
@@ -80,7 +83,11 @@ export function SiteHeader() {
               aria-label="Mở menu VietArgo"
               className="inline-flex items-center justify-center rounded-lg border border-white/25 p-1.5 text-white hover:bg-white/10 lg:hidden"
             >
-              {wpMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {wpMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
             </button>
           </div>
         </div>

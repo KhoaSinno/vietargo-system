@@ -17,6 +17,8 @@ import {
   Upload,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { DateInputVN } from "@/components/ui/DateInputVN";
+import { CleanNumberInput, CurrencyInput } from "@/components/ui/NumericInputs";
 import {
   calculateShipmentCosting,
   type ChargeBasisType,
@@ -674,21 +676,11 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-600">ETD (Ngày tàu chạy)</label>
-              <input
-                type="date"
-                value={etd}
-                onChange={(e) => setEtd(e.target.value)}
-                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
-              />
+              <DateInputVN value={etd} onChange={setEtd} />
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-600">ETA (Ngày dự kiến đến)</label>
-              <input
-                type="date"
-                value={eta}
-                onChange={(e) => setEta(e.target.value)}
-                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
-              />
+              <DateInputVN value={eta} onChange={setEta} />
             </div>
           </div>
 
@@ -802,31 +794,27 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                         />
                       </td>
                       <td className="px-2 py-1.5 text-right">
-                        <input
-                          type="number"
+                        <CleanNumberInput
                           value={fc.quantityKg}
-                          onChange={(e) =>
+                          allowDecimal
+                          onChange={(val) =>
                             setFactoryCosts((prev) =>
-                              prev.map((r, i) =>
-                                i === idx ? { ...r, quantityKg: Number(e.target.value || 0) } : r
-                              )
+                              prev.map((r, i) => (i === idx ? { ...r, quantityKg: val } : r))
                             )
                           }
-                          className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                          className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
                         />
                       </td>
                       <td className="px-2 py-1.5 text-right">
-                        <input
-                          type="number"
+                        <CurrencyInput
                           value={fc.unitPrice}
-                          onChange={(e) =>
+                          currency={fc.currency}
+                          onChange={(val) =>
                             setFactoryCosts((prev) =>
-                              prev.map((r, i) =>
-                                i === idx ? { ...r, unitPrice: Number(e.target.value || 0) } : r
-                              )
+                              prev.map((r, i) => (i === idx ? { ...r, unitPrice: val } : r))
                             )
                           }
-                          className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                          className="w-28 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
                         />
                       </td>
                       <td className="px-2 py-1.5">
@@ -846,19 +834,13 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                         </select>
                       </td>
                       <td className="px-2 py-1.5 text-right">
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          step="0.5"
+                        <CleanNumberInput
                           value={fc.manualTax}
-                          onChange={(e) =>
+                          allowDecimal
+                          max={100}
+                          onChange={(val) =>
                             setFactoryCosts((prev) =>
-                              prev.map((r, i) =>
-                                i === idx
-                                  ? { ...r, manualTax: Math.min(100, Math.max(0, Number(e.target.value || 0))) }
-                                  : r
-                              )
+                              prev.map((r, i) => (i === idx ? { ...r, manualTax: val } : r))
                             )
                           }
                           className="w-16 rounded border border-[#d6cfc2] px-2 py-1 text-right"
@@ -1247,17 +1229,15 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                         </select>
                       </td>
                       <td className="px-2 py-1.5 text-right">
-                        <input
-                          type="number"
+                        <CurrencyInput
                           value={row.rateAmount}
-                          onChange={(e) =>
+                          currency={row.currency}
+                          onChange={(val) =>
                             setLocalCharges((prev) =>
-                              prev.map((r, i) =>
-                                i === idx ? { ...r, rateAmount: Number(e.target.value || 0) } : r
-                              )
+                              prev.map((r, i) => (i === idx ? { ...r, rateAmount: val } : r))
                             )
                           }
-                          className="w-24 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-right font-mono"
+                          className="w-28 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-right font-mono"
                         />
                       </td>
                       <td className="px-2 py-1.5">
@@ -1460,17 +1440,15 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-600">Ngày đóng hàng</label>
-                  <input
-                    type="date"
+                  <DateInputVN
                     value={c.loadingDate}
-                    onChange={(e) =>
+                    onChange={(iso) =>
                       setContainers((prev) =>
                         prev.map((item, idx) =>
-                          idx === contIdx ? { ...item, loadingDate: e.target.value } : item
+                          idx === contIdx ? { ...item, loadingDate: iso } : item
                         )
                       )
                     }
-                    className="w-full rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
                   />
                 </div>
               </div>

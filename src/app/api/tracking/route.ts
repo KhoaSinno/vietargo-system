@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fetchLiveCarrierTracking, isLiveCarrierApiConfigured } from "@/lib/carrier-tracking";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit";
 
@@ -58,8 +59,16 @@ export async function GET(request: Request) {
   });
 
   if (!shipment) {
+    // Fallback to live carrier API (JSONCargo / Maersk DCSA) so tracking renders in-app
+    const live = await fetchLiveCarrierTracking(q);
+    if (live) {
+      return NextResponse.json({ tracking: live });
+    }
     return NextResponse.json(
-      { error: "Không tìm thấy lô hàng khớp với mã tra cứu." },
+      {
+        error: "Không tìm thấy lô hàng khớp với mã tra cứu.",
+        liveApiConfigured: isLiveCarrierApiConfigured(),
+      },
       { status: 404 }
     );
   }

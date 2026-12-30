@@ -12,6 +12,7 @@ import {
   Ship,
 } from "lucide-react";
 import { VIETNAM_SHIPPING_LINES } from "@/lib/shipping-lines-data";
+import { formatIsoToVN } from "@/components/ui/DateInputVN";
 
 const COMMON_VN_POLS = ["Cát Lái (HCM)", "Hải Phòng", "Cái Mép", "Đà Nẵng"];
 const COMMON_PODS = ["Dammam", "Jeddah", "Jebel Ali", "Kattupalli", "Busan", "Tokyo"];
@@ -307,11 +308,15 @@ export function TrackingPortal() {
                 </div>
                 <div className="rounded-lg bg-[#fffbf6] p-3">
                   <div className="text-[11px] text-slate-500">ETD (Khởi hành)</div>
-                  <div className="text-sm font-bold text-[#217d3d]">{tracking.etd || "—"}</div>
+                  <div className="text-sm font-bold text-[#217d3d]">
+                    {tracking.etd ? formatIsoToVN(tracking.etd) : "—"}
+                  </div>
                 </div>
                 <div className="rounded-lg bg-[#fffbf6] p-3">
                   <div className="text-[11px] text-slate-500">ETA (Dự kiến đến)</div>
-                  <div className="text-sm font-bold text-[#0d1b2a]">{tracking.eta || "—"}</div>
+                  <div className="text-sm font-bold text-[#0d1b2a]">
+                    {tracking.eta ? formatIsoToVN(tracking.eta) : "—"}
+                  </div>
                 </div>
               </div>
 
@@ -503,9 +508,9 @@ export function TrackingPortal() {
                         {s.vesselName} {s.voyageNo ? `/ ${s.voyageNo}` : ""}
                       </td>
                       <td className="px-3 py-3 font-mono text-xs font-bold text-[#217d3d]">
-                        {s.etd}
+                        {formatIsoToVN(s.etd)}
                       </td>
-                      <td className="px-3 py-3 font-mono text-xs">{s.eta}</td>
+                      <td className="px-3 py-3 font-mono text-xs">{formatIsoToVN(s.eta)}</td>
                       <td className="px-3 py-3 text-center font-bold">
                         {s.transitDays} ngày
                       </td>

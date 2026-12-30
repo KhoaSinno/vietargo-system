@@ -38,6 +38,7 @@ import type {
 import type { WorkerRequest, WorkerResponse } from "@/engine/worker";
 import { ViewerSkeleton } from "@/components/viewer3d/ViewerSkeleton";
 import { Container2DViews } from "@/components/diagrams2d/Container2DViews";
+import { CleanNumberInput } from "@/components/ui/NumericInputs";
 
 const Container3DViewer = dynamic(
   () => import("@/components/viewer3d/Container3DViewer").then((m) => m.Container3DViewer),
@@ -581,14 +582,12 @@ export function ContainerCalculator() {
                   <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
                     Dài ({unit})
                   </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
+                  <CleanNumberInput
+                    allowDecimal={unit === "cm"}
                     min={1}
-                    step="any"
                     value={toDisplayDim(item.lengthMm)}
-                    onChange={(e) =>
-                      updateSku(item.id, { lengthMm: fromDisplayDim(e.target.value) })
+                    onChange={(val) =>
+                      updateSku(item.id, { lengthMm: fromDisplayDim(String(val)) })
                     }
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
@@ -597,14 +596,12 @@ export function ContainerCalculator() {
                   <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
                     Rộng ({unit})
                   </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
+                  <CleanNumberInput
+                    allowDecimal={unit === "cm"}
                     min={1}
-                    step="any"
                     value={toDisplayDim(item.widthMm)}
-                    onChange={(e) =>
-                      updateSku(item.id, { widthMm: fromDisplayDim(e.target.value) })
+                    onChange={(val) =>
+                      updateSku(item.id, { widthMm: fromDisplayDim(String(val)) })
                     }
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
@@ -613,14 +610,12 @@ export function ContainerCalculator() {
                   <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
                     Cao ({unit})
                   </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
+                  <CleanNumberInput
+                    allowDecimal={unit === "cm"}
                     min={1}
-                    step="any"
                     value={toDisplayDim(item.heightMm)}
-                    onChange={(e) =>
-                      updateSku(item.id, { heightMm: fromDisplayDim(e.target.value) })
+                    onChange={(val) =>
+                      updateSku(item.id, { heightMm: fromDisplayDim(String(val)) })
                     }
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
@@ -633,16 +628,10 @@ export function ContainerCalculator() {
                   <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
                     Số lượng
                   </span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
+                  <CleanNumberInput
                     min={0}
                     value={item.quantity}
-                    onChange={(e) =>
-                      updateSku(item.id, {
-                        quantity: Math.max(0, parseInt(e.target.value || "0", 10)),
-                      })
-                    }
+                    onChange={(val) => updateSku(item.id, { quantity: val })}
                     className="w-full rounded-lg border border-[#217d3d]/50 bg-white px-2.5 py-2 text-base font-extrabold text-[#0d1b2a]"
                   />
                 </label>
@@ -650,17 +639,11 @@ export function ContainerCalculator() {
                   <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">
                     Kg / đơn vị
                   </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
+                  <CleanNumberInput
+                    allowDecimal
                     min={0}
-                    step="0.1"
                     value={item.weightKg}
-                    onChange={(e) =>
-                      updateSku(item.id, {
-                        weightKg: Math.max(0, parseFloat(e.target.value || "0")),
-                      })
-                    }
+                    onChange={(val) => updateSku(item.id, { weightKg: val })}
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
                 </label>
@@ -839,65 +822,52 @@ export function ContainerCalculator() {
                       </select>
                     </td>
                     <td className="px-1.5 py-2">
-                      <input
-                        type="number"
+                      <CleanNumberInput
+                        allowDecimal={unit === "cm"}
                         min={1}
-                        step="any"
                         value={toDisplayDim(item.lengthMm)}
-                        onChange={(e) =>
-                          updateSku(item.id, { lengthMm: fromDisplayDim(e.target.value) })
+                        onChange={(val) =>
+                          updateSku(item.id, { lengthMm: fromDisplayDim(String(val)) })
                         }
                         className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
                       />
                     </td>
                     <td className="px-1.5 py-2">
-                      <input
-                        type="number"
+                      <CleanNumberInput
+                        allowDecimal={unit === "cm"}
                         min={1}
-                        step="any"
                         value={toDisplayDim(item.widthMm)}
-                        onChange={(e) =>
-                          updateSku(item.id, { widthMm: fromDisplayDim(e.target.value) })
+                        onChange={(val) =>
+                          updateSku(item.id, { widthMm: fromDisplayDim(String(val)) })
                         }
                         className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
                       />
                     </td>
                     <td className="px-1.5 py-2">
-                      <input
-                        type="number"
+                      <CleanNumberInput
+                        allowDecimal={unit === "cm"}
                         min={1}
-                        step="any"
                         value={toDisplayDim(item.heightMm)}
-                        onChange={(e) =>
-                          updateSku(item.id, { heightMm: fromDisplayDim(e.target.value) })
+                        onChange={(val) =>
+                          updateSku(item.id, { heightMm: fromDisplayDim(String(val)) })
                         }
                         className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
                       />
                     </td>
                     <td className="px-1.5 py-2">
-                      <input
-                        type="number"
+                      <CleanNumberInput
                         min={0}
                         value={item.quantity}
-                        onChange={(e) =>
-                          updateSku(item.id, {
-                            quantity: Math.max(0, parseInt(e.target.value || "0", 10)),
-                          })
-                        }
+                        onChange={(val) => updateSku(item.id, { quantity: val })}
                         className="w-20 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm font-bold text-[#0d1b2a]"
                       />
                     </td>
                     <td className="px-1.5 py-2">
-                      <input
-                        type="number"
+                      <CleanNumberInput
+                        allowDecimal
                         min={0}
-                        step="0.1"
                         value={item.weightKg}
-                        onChange={(e) =>
-                          updateSku(item.id, {
-                            weightKg: Math.max(0, parseFloat(e.target.value || "0")),
-                          })
-                        }
+                        onChange={(val) => updateSku(item.id, { weightKg: val })}
                         className="w-18 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
                       />
                     </td>

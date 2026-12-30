@@ -9,7 +9,10 @@ const STAGE_BADGES: Record<string, { label: string; cls: string }> = {
   PLANNING: { label: "GĐ 1 · Dự toán", cls: "bg-sky-100 text-sky-900" },
   LOADING: { label: "Đang đóng hàng", cls: "bg-amber-100 text-amber-900" },
   EXPORTED: { label: "GĐ 2 · Đã xuất", cls: "bg-[#eef7f1] text-[#217d3d]" },
-  IN_TRANSIT: { label: "Đang vận chuyển", cls: "bg-indigo-100 text-indigo-900" },
+  IN_TRANSIT: {
+    label: "Đang vận chuyển",
+    cls: "bg-indigo-100 text-indigo-900",
+  },
   DELIVERED: { label: "Đã giao hàng", cls: "bg-emerald-200 text-emerald-950" },
 };
 
@@ -22,7 +25,11 @@ export default async function AdminShipmentsPage() {
           shippingLine: { select: { name: true } },
           loadingLocation: { select: { name: true } },
           containers: {
-            select: { id: true, seqNo: true, _count: { select: { photos: true } } },
+            select: {
+              id: true,
+              seqNo: true,
+              _count: { select: { photos: true } },
+            },
           },
         },
       })
@@ -32,10 +39,9 @@ export default async function AdminShipmentsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#0d1b2a]">Hồ sơ Container (CONT)</h1>
-          <p className="text-sm text-slate-600">
-            Quản lý vòng đời xuất khẩu từ Giai đoạn 1 (Dự toán &amp; Xếp 3D) đến Giai đoạn 2 (Thực xuất, 6 ảnh &amp; Quyết toán FOB/CFR).
-          </p>
+          <h1 className="text-2xl font-extrabold text-[#0d1b2a]">
+            Hồ sơ Container
+          </h1>
         </div>
         <Link
           href="/admin/shipments/new"
@@ -49,9 +55,12 @@ export default async function AdminShipmentsPage() {
       {shipments.length === 0 ? (
         <div className="rounded-xl border border-[#e9e2d5] bg-white p-8 text-center">
           <Package className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-          <div className="text-sm font-bold text-[#0d1b2a]">Chưa có hồ sơ CONT nào</div>
+          <div className="text-sm font-bold text-[#0d1b2a]">
+            Chưa có hồ sơ CONT nào
+          </div>
           <p className="mt-1 text-xs text-slate-500">
-            Bấm &ldquo;Khởi tạo CONT mới&rdquo; để tạo lô hàng đầu tiên kèm sẵn 17 dòng chi phí nội địa Excel và tỷ giá USD/VND.
+            Bấm &ldquo;Khởi tạo CONT mới&rdquo; để tạo lô hàng đầu tiên kèm sẵn
+            17 dòng chi phí nội địa Excel và tỷ giá USD/VND.
           </p>
         </div>
       ) : (
@@ -73,16 +82,23 @@ export default async function AdminShipmentsPage() {
                   label: s.stage,
                   cls: "bg-stone-100 text-slate-700",
                 };
-                const totalPhotos = s.containers.reduce((acc, c) => acc + c._count.photos, 0);
+                const totalPhotos = s.containers.reduce(
+                  (acc, c) => acc + c._count.photos,
+                  0,
+                );
                 const expectedPhotos = s.containerCount * 6;
                 return (
                   <tr key={s.id} className="hover:bg-stone-50/70">
                     <td className="px-4 py-3">
                       <div className="font-bold text-[#0d1b2a]">{s.code}</div>
-                      <div className="text-xs text-slate-600">{s.buyerName}</div>
+                      <div className="text-xs text-slate-600">
+                        {s.buyerName}
+                      </div>
                     </td>
                     <td className="px-3 py-3">
-                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
+                      >
                         {badge.label}
                       </span>
                     </td>
