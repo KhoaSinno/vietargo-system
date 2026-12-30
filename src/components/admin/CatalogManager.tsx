@@ -50,6 +50,7 @@ export function CatalogManager() {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("shippingLines");
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -110,10 +111,12 @@ export function CatalogManager() {
     setMsg(null);
     const res = await apiFetch<{ synced: number; total: number }>(
       "/api/admin/catalog/seed-shipping-lines",
-      { method: "POST" }
+      { method: "POST" },
     );
     if (res.ok && res.data) {
-      setMsg(`Đã đồng bộ đủ ${res.data.synced} hãng tàu tại Việt Nam (tổng ${res.data.total} hãng).`);
+      setMsg(
+        `Đã đồng bộ đủ ${res.data.synced} hãng tàu tại Việt Nam (tổng ${res.data.total} hãng).`,
+      );
       await loadData(false);
       router.refresh();
     } else {
@@ -123,6 +126,7 @@ export function CatalogManager() {
 
   const postItem = async (payload: object, reset: () => void) => {
     setMsg(null);
+    setModalError(null);
     const res = await apiFetch("/api/admin/catalog", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -134,20 +138,37 @@ export function CatalogManager() {
       router.refresh();
       setMsg("Đã lưu thành công.");
     } else {
-      setMsg(res.error || "Lỗi khi lưu");
+      setModalError(res.error || "Lỗi khi lưu dữ liệu");
     }
   };
+
+  // Realtime modal validation rules
+  const lineNameErr = lineName.trim().length < 2 ? "Tên hãng tàu tối thiểu 2 ký tự" : null;
+  const lineScacErr =
+    lineScac.trim().length > 0 && !/^[A-Za-z]{4}$/.test(lineScac.trim())
+      ? "Mã SCAC gồm đúng 4 chữ cái (vd: MAEU)"
+      : null;
+  const supNameErr = supName.trim().length < 2 ? "Tên nhà cung cấp tối thiểu 2 ký tự" : null;
+  const supPhoneErr =
+    supPhone.trim().length > 0 && !/^[0-9+\-\s().]{8,18}$/.test(supPhone.trim())
+      ? "Số điện thoại chưa đúng định dạng"
+      : null;
+  const prodValid =
+    prodName.trim().length >= 2 &&
+    varName.trim().length >= 2 &&
+    dimL > 0 &&
+    dimW > 0 &&
+    dimH > 0 &&
+    netKg > 0;
+  const locNameErr = locName.trim().length < 2 ? "Tên kho tối thiểu 2 ký tự" : null;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-[#0d1b2a]">
-            Danh mục Master Data
+            Danh mục dữ liệu
           </h1>
-          <p className="text-sm text-slate-600">
-            Quản lý 19 hãng tàu VN, Nhà cung cấp lò than, Sản phẩm/Biến thể (Than &amp; Trái cây) và Địa điểm đóng hàng.
-          </p>
         </div>
       </div>
 
@@ -193,7 +214,9 @@ export function CatalogManager() {
           {tab === "shippingLines" && (
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-[#0d1b2a]">Danh sách Hãng tàu</h2>
+                <h2 className="text-base font-bold text-[#0d1b2a]">
+                  Danh sách Hãng tàu
+                </h2>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -201,7 +224,7 @@ export function CatalogManager() {
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#217d3d] bg-[#eef7f1] px-3.5 py-1.5 text-xs font-bold text-[#217d3d] hover:bg-[#217d3d] hover:text-white"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    Đồng bộ 19 hãng tàu VN
+                    Đồng bộ
                   </button>
                   <button
                     type="button"
@@ -215,42 +238,72 @@ export function CatalogManager() {
 
               <Modal
                 open={modalOpen && tab === "shippingLines"}
-                onClose={() => setModalOpen(false)}
+                onClose={() => {
+                  setModalError(null);
+                  setModalOpen(false);
+                }}
                 title="Thêm hãng tàu mới"
               >
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (lineNameErr || lineScacErr) return;
                     postItem(
-                      { entity: "shippingLine", name: lineName, scacCode: lineScac },
+                      {
+                        entity: "shippingLine",
+                        name: lineName.trim(),
+                        scacCode: lineScac.trim().toUpperCase(),
+                      },
                       () => {
                         setLineName("");
                         setLineScac("");
-                      }
+                      },
                     );
                   }}
+                  noValidate
                   className="space-y-3.5"
                 >
+                  {modalError && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
+                      {modalError}
+                    </div>
+                  )}
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600">Tên hãng tàu</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Tên hãng tàu
+                    </label>
                     <input
                       type="text"
-                      required
                       placeholder="VD: Maersk Line"
                       value={lineName}
                       onChange={(e) => setLineName(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                        lineName.length > 0 && lineNameErr
+                          ? "border-red-400 bg-red-50/40"
+                          : "border-[#d6cfc2] focus:border-[#217d3d]"
+                      }`}
                     />
+                    {lineName.length > 0 && lineNameErr && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">{lineNameErr}</p>
+                    )}
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600">Mã SCAC</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Mã SCAC (tuỳ chọn)
+                    </label>
                     <input
                       type="text"
                       placeholder="VD: MAEU"
+                      maxLength={4}
                       value={lineScac}
-                      onChange={(e) => setLineScac(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      onChange={(e) => setLineScac(e.target.value.toUpperCase())}
+                      className={`w-full rounded-lg border px-3 py-2 font-mono text-sm uppercase focus:outline-none ${
+                        lineScacErr ? "border-red-400 bg-red-50/40" : "border-[#d6cfc2] focus:border-[#217d3d]"
+                      }`}
                     />
+                    {lineScacErr && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">{lineScacErr}</p>
+                    )}
                   </div>
                   <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
                     <button
@@ -262,7 +315,8 @@ export function CatalogManager() {
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+                      disabled={Boolean(lineNameErr || lineScacErr)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Plus className="h-4 w-4" /> Lưu hãng tàu
                     </button>
@@ -283,7 +337,9 @@ export function CatalogManager() {
                   <tbody className="divide-y divide-stone-100">
                     {shippingLines.map((l, idx) => (
                       <tr key={l.id}>
-                        <td className="py-2 pr-3 text-xs text-slate-400">{idx + 1}</td>
+                        <td className="py-2 pr-3 text-xs text-slate-400">
+                          {idx + 1}
+                        </td>
                         <td className="px-3 py-2 font-semibold">{l.name}</td>
                         <td className="px-3 py-2 font-mono text-xs text-slate-600">
                           {l.scacCode || "—"}
@@ -303,7 +359,9 @@ export function CatalogManager() {
           {tab === "suppliers" && (
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-[#0d1b2a]">Nhà cung cấp (Lò than / Xưởng)</h2>
+                <h2 className="text-base font-bold text-[#0d1b2a]">
+                  Nhà cung cấp (Lò than / Xưởng)
+                </h2>
                 <button
                   type="button"
                   onClick={() => setModalOpen(true)}
@@ -322,18 +380,25 @@ export function CatalogManager() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     postItem(
-                      { entity: "supplier", name: supName, phone: supPhone, address: supAddress },
+                      {
+                        entity: "supplier",
+                        name: supName,
+                        phone: supPhone,
+                        address: supAddress,
+                      },
                       () => {
                         setSupName("");
                         setSupPhone("");
                         setSupAddress("");
-                      }
+                      },
                     );
                   }}
                   className="space-y-3.5"
                 >
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600">Tên nhà cung cấp</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Tên nhà cung cấp
+                    </label>
                     <input
                       type="text"
                       required
@@ -344,7 +409,9 @@ export function CatalogManager() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600">Số điện thoại</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Số điện thoại
+                    </label>
                     <input
                       type="text"
                       placeholder="09xx xxx xxx"
@@ -354,7 +421,9 @@ export function CatalogManager() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-600">Địa chỉ / Tỉnh</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Địa chỉ / Tỉnh
+                    </label>
                     <input
                       type="text"
                       placeholder="Hậu Giang / Bến Tre..."
@@ -373,7 +442,8 @@ export function CatalogManager() {
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+                      disabled={Boolean(supNameErr || supPhoneErr)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Plus className="h-4 w-4" /> Lưu NCC
                     </button>
@@ -393,8 +463,12 @@ export function CatalogManager() {
                   {suppliers.map((s) => (
                     <tr key={s.id}>
                       <td className="py-2 pr-3 font-semibold">{s.name}</td>
-                      <td className="px-3 py-2 text-slate-600">{s.phone || "—"}</td>
-                      <td className="py-2 pl-3 text-slate-600">{s.address || "—"}</td>
+                      <td className="px-3 py-2 text-slate-600">
+                        {s.phone || "—"}
+                      </td>
+                      <td className="py-2 pl-3 text-slate-600">
+                        {s.address || "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -407,7 +481,8 @@ export function CatalogManager() {
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
-                  Sản phẩm &amp; Biến thể (Than đòn / Sì ke / Than cục / Trái cây)
+                  Sản phẩm &amp; Biến thể (Than đòn / Sì ke / Than cục / Trái
+                  cây)
                 </h2>
                 <button
                   type="button"
@@ -442,14 +517,16 @@ export function CatalogManager() {
                         isDeformable,
                         bulgePct: isDeformable ? 3 : 0,
                       },
-                      () => setVarName("")
+                      () => setVarName(""),
                     );
                   }}
                   className="space-y-3.5"
                 >
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-600">Ngành hàng</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">
+                        Ngành hàng
+                      </label>
                       <select
                         value={catId}
                         onChange={(e) => setCatId(e.target.value)}
@@ -463,7 +540,9 @@ export function CatalogManager() {
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-600">Quy cách đóng gói</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">
+                        Quy cách đóng gói
+                      </label>
                       <select
                         value={pkgType}
                         onChange={(e) => {
@@ -480,7 +559,9 @@ export function CatalogManager() {
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-600">Nhóm sản phẩm</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">
+                        Nhóm sản phẩm
+                      </label>
                       <input
                         type="text"
                         required
@@ -491,7 +572,9 @@ export function CatalogManager() {
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-600">Tên biến thể</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">
+                        Tên biến thể
+                      </label>
                       <input
                         type="text"
                         required
@@ -504,7 +587,9 @@ export function CatalogManager() {
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-600">Dài (mm)</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">
+                        Dài (mm)
+                      </label>
                       <input
                         type="number"
                         value={dimL}
@@ -513,7 +598,9 @@ export function CatalogManager() {
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-600">Rộng (mm)</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">
+                        Rộng (mm)
+                      </label>
                       <input
                         type="number"
                         value={dimW}
@@ -522,7 +609,9 @@ export function CatalogManager() {
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-600">Cao (mm)</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">
+                        Cao (mm)
+                      </label>
                       <input
                         type="number"
                         value={dimH}
@@ -531,7 +620,9 @@ export function CatalogManager() {
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-600">Kg / đơn vị</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">
+                        Kg / đơn vị
+                      </label>
                       <input
                         type="number"
                         step="0.1"
@@ -551,7 +642,8 @@ export function CatalogManager() {
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+                      disabled={!prodValid}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Plus className="h-4 w-4" /> Lưu biến thể
                     </button>
@@ -561,25 +653,32 @@ export function CatalogManager() {
 
               <div className="space-y-3">
                 {categories.map((cat) => (
-                  <div key={cat.id} className="rounded-lg border border-[#e9e2d5] p-3">
+                  <div
+                    key={cat.id}
+                    className="rounded-lg border border-[#e9e2d5] p-3"
+                  >
                     <div className="text-xs font-bold uppercase tracking-wide text-[#217d3d]">
                       {cat.name} ({cat.commodityType})
                     </div>
                     {cat.products.length === 0 ? (
-                      <p className="mt-1 text-xs text-slate-400">Chưa có sản phẩm nào.</p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Chưa có sản phẩm nào.
+                      </p>
                     ) : (
                       <div className="mt-2 space-y-2">
                         {cat.products.map((p) => (
                           <div key={p.id}>
-                            <div className="text-sm font-bold text-[#0d1b2a]">{p.name}</div>
+                            <div className="text-sm font-bold text-[#0d1b2a]">
+                              {p.name}
+                            </div>
                             <div className="mt-1 flex flex-wrap gap-1.5">
                               {p.variants.map((v) => (
                                 <span
                                   key={v.id}
                                   className="rounded-md border border-[#e9e2d5] bg-[#fffbf6] px-2.5 py-1 text-xs"
                                 >
-                                  <strong>{v.name}</strong> · {v.lengthMm}×{v.widthMm}×{v.heightMm}mm ·{" "}
-                                  {v.netWeightKg}kg
+                                  <strong>{v.name}</strong> · {v.lengthMm}×
+                                  {v.widthMm}×{v.heightMm}mm · {v.netWeightKg}kg
                                 </span>
                               ))}
                             </div>
@@ -597,7 +696,9 @@ export function CatalogManager() {
           {tab === "locations" && (
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-[#0d1b2a]">Địa điểm đóng hàng (Kho / Bãi)</h2>
+                <h2 className="text-base font-bold text-[#0d1b2a]">
+                  Địa điểm đóng hàng (Kho / Bãi)
+                </h2>
                 <button
                   type="button"
                   onClick={() => setModalOpen(true)}
@@ -616,11 +717,15 @@ export function CatalogManager() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     postItem(
-                      { entity: "location", name: locName, province: locProvince },
+                      {
+                        entity: "location",
+                        name: locName,
+                        province: locProvince,
+                      },
                       () => {
                         setLocName("");
                         setLocProvince("");
-                      }
+                      },
                     );
                   }}
                   className="space-y-3.5"
@@ -660,7 +765,8 @@ export function CatalogManager() {
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+                      disabled={Boolean(locNameErr)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Plus className="h-4 w-4" /> Lưu địa điểm
                     </button>
@@ -670,9 +776,16 @@ export function CatalogManager() {
 
               <ul className="divide-y divide-stone-100 text-sm">
                 {locations.map((loc) => (
-                  <li key={loc.id} className="flex items-center justify-between py-2">
-                    <span className="font-semibold text-[#0d1b2a]">{loc.name}</span>
-                    <span className="text-xs text-slate-500">{loc.province || "—"}</span>
+                  <li
+                    key={loc.id}
+                    className="flex items-center justify-between py-2"
+                  >
+                    <span className="font-semibold text-[#0d1b2a]">
+                      {loc.name}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {loc.province || "—"}
+                    </span>
                   </li>
                 ))}
               </ul>

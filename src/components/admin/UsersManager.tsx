@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, UserCheck, UserX } from "lucide-react";
+import { CheckCircle2, Circle, Plus, UserCheck, UserX } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { ROLE_LABELS_VI, type AppRole } from "@/lib/rbac";
 import { Modal } from "@/components/ui/Modal";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface UserRow {
   id: string;
@@ -22,13 +24,34 @@ export function UsersManager() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Create modal + form
+  // Create modal + form + realtime validation
   const [createOpen, setCreateOpen] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppRole>("STAFF");
+  const [touched, setTouched] = useState({ fullName: false, email: false, password: false });
   const [submitting, setSubmitting] = useState(false);
+
+  const nameError =
+    fullName.trim().length < 2 ? "Họ và tên tối thiểu 2 ký tự" : null;
+  const emailError = !EMAIL_RE.test(email.trim())
+    ? "Email không đúng định dạng (vd: ten@vietargo.com)"
+    : null;
+  const pwChecks = {
+    minLen: password.length >= 10,
+    hasLetter: /[A-Za-z]/.test(password),
+    hasDigit: /[0-9]/.test(password),
+  };
+  const passwordError = !pwChecks.minLen
+    ? "Mật khẩu tối thiểu 10 ký tự"
+    : !pwChecks.hasLetter
+      ? "Mật khẩu phải có ít nhất 1 chữ cái"
+      : !pwChecks.hasDigit
+        ? "Mật khẩu phải có ít nhất 1 chữ số"
+        : null;
+  const isFormValid = !nameError && !emailError && !passwordError;
 
   const loadUsers = async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
@@ -51,15 +74,23 @@ export function UsersManager() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setTouched({ fullName: true, email: true, password: true });
+    if (!isFormValid) return;
+
     setSubmitting(true);
-    setError(null);
+    setModalError(null);
     try {
       const res = await apiFetch<{ user: UserRow }>("/api/admin/users", {
         method: "POST",
-        body: JSON.stringify({ email, fullName, password, role }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          fullName: fullName.trim(),
+          password,
+          role,
+        }),
       });
       if (!res.ok || !res.data) {
-        setError(res.error || "Không thể tạo tài khoản");
+        setModalError(res.error || "Không thể tạo tài khoản");
         return;
       }
       setUsers((prev) => [res.data!.user, ...prev]);
@@ -67,6 +98,8 @@ export function UsersManager() {
       setFullName("");
       setPassword("");
       setRole("STAFF");
+      setTouched({ fullName: false, email: false, password: false });
+      setModalError(null);
       setCreateOpen(false);
       router.refresh();
     } finally {
@@ -79,7 +112,9 @@ export function UsersManager() {
     const nextActive = !u.isActive;
     // Optimistic update with automatic rollback on failure
     setUsers((prev) =>
-      prev.map((row) => (row.id === u.id ? { ...row, isActive: nextActive } : row))
+      prev.map((row) =>
+        row.id === u.id ? { ...row, isActive: nextActive } : row,
+      ),
     );
     const res = await apiFetch<{ user: UserRow }>(`/api/admin/users/${u.id}`, {
       method: "PATCH",
@@ -87,12 +122,14 @@ export function UsersManager() {
     });
     if (res.ok && res.data) {
       setUsers((prev) =>
-        prev.map((row) => (row.id === u.id ? res.data!.user : row))
+        prev.map((row) => (row.id === u.id ? res.data!.user : row)),
       );
       router.refresh();
     } else {
       setUsers((prev) =>
-        prev.map((row) => (row.id === u.id ? { ...row, isActive: u.isActive } : row))
+        prev.map((row) =>
+          row.id === u.id ? { ...row, isActive: u.isActive } : row,
+        ),
       );
       setError(res.error || "Không thể cập nhật trạng thái");
     }
@@ -102,7 +139,7 @@ export function UsersManager() {
     setError(null);
     const prevRole = u.role;
     setUsers((prev) =>
-      prev.map((row) => (row.id === u.id ? { ...row, role: newRole } : row))
+      prev.map((row) => (row.id === u.id ? { ...row, role: newRole } : row)),
     );
     const res = await apiFetch<{ user: UserRow }>(`/api/admin/users/${u.id}`, {
       method: "PATCH",
@@ -110,12 +147,12 @@ export function UsersManager() {
     });
     if (res.ok && res.data) {
       setUsers((prev) =>
-        prev.map((row) => (row.id === u.id ? res.data!.user : row))
+        prev.map((row) => (row.id === u.id ? res.data!.user : row)),
       );
       router.refresh();
     } else {
       setUsers((prev) =>
-        prev.map((row) => (row.id === u.id ? { ...row, role: prevRole } : row))
+        prev.map((row) => (row.id === u.id ? { ...row, role: prevRole } : row)),
       );
       setError(res.error || "Không thể cập nhật quyền");
     }
@@ -126,7 +163,7 @@ export function UsersManager() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-[#0d1b2a]">
-            Quản lý Tài khoản &amp; Phân quyền
+            Quản lý Tài khoản
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Cấp và quản lý tài khoản Admin / Nhân viên vận hành.
@@ -135,7 +172,8 @@ export function UsersManager() {
         <button
           type="button"
           onClick={() => {
-            setError(null);
+            setModalError(null);
+            setTouched({ fullName: false, email: false, password: false });
             setCreateOpen(true);
           }}
           className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1a6531]"
@@ -158,45 +196,107 @@ export function UsersManager() {
         title="Thêm tài khoản mới"
         subtitle="Tạo tài khoản Admin hoặc Nhân viên truy cập hệ thống VietArgo CMS"
       >
-        <form onSubmit={handleCreate} className="space-y-3.5">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600">Họ và tên</label>
-            <input
-              type="text"
-              required
-              placeholder="VD: Nguyễn Văn A"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm focus:border-[#217d3d] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600">Email đăng nhập</label>
-            <input
-              type="email"
-              required
-              placeholder="email@vietargo.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm focus:border-[#217d3d] focus:outline-none"
-            />
-          </div>
+        <form onSubmit={handleCreate} noValidate className="space-y-3.5">
+          {modalError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
+              {modalError}
+            </div>
+          )}
+
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-600">
-              Mật khẩu (tối thiểu 8 ký tự)
+              Họ và tên
+            </label>
+            <input
+              type="text"
+              placeholder="VD: Nguyễn Văn A"
+              value={fullName}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                if (!touched.fullName) setTouched((t) => ({ ...t, fullName: true }));
+              }}
+              onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
+              className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                touched.fullName && nameError
+                  ? "border-red-400 bg-red-50/40 focus:border-red-500"
+                  : "border-[#d6cfc2] focus:border-[#217d3d]"
+              }`}
+            />
+            {touched.fullName && nameError && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">{nameError}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              Email đăng nhập
+            </label>
+            <input
+              type="email"
+              placeholder="email@vietargo.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (!touched.email) setTouched((t) => ({ ...t, email: true }));
+              }}
+              onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+              className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                touched.email && emailError
+                  ? "border-red-400 bg-red-50/40 focus:border-red-500"
+                  : "border-[#d6cfc2] focus:border-[#217d3d]"
+              }`}
+            />
+            {touched.email && emailError && (
+              <p className="mt-1 text-[11px] font-medium text-red-600">{emailError}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              Mật khẩu (tối thiểu 10 ký tự, gồm chữ &amp; số)
             </label>
             <input
               type="password"
-              required
-              minLength={8}
-              placeholder="••••••••"
+              placeholder="VD: VietArgo2026"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm focus:border-[#217d3d] focus:outline-none"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (!touched.password) setTouched((t) => ({ ...t, password: true }));
+              }}
+              onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+              className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                touched.password && passwordError
+                  ? "border-red-400 bg-red-50/40 focus:border-red-500"
+                  : "border-[#d6cfc2] focus:border-[#217d3d]"
+              }`}
             />
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+              {[
+                { ok: pwChecks.minLen, label: "≥ 10 ký tự" },
+                { ok: pwChecks.hasLetter, label: "Có chữ cái (A-Z)" },
+                { ok: pwChecks.hasDigit, label: "Có chữ số (0-9)" },
+              ].map((rule) => (
+                <span
+                  key={rule.label}
+                  className={`inline-flex items-center gap-1 font-semibold ${
+                    rule.ok ? "text-[#217d3d]" : "text-slate-400"
+                  }`}
+                >
+                  {rule.ok ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5" />
+                  )}
+                  {rule.label}
+                </span>
+              ))}
+            </div>
           </div>
+
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600">Vai trò</label>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              Vai trò
+            </label>
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as AppRole)}
@@ -206,6 +306,7 @@ export function UsersManager() {
               <option value="ADMIN">{ROLE_LABELS_VI.ADMIN}</option>
             </select>
           </div>
+
           <div className="flex items-center justify-end gap-2 border-t border-[#e9e2d5] pt-3.5">
             <button
               type="button"
@@ -216,8 +317,8 @@ export function UsersManager() {
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white hover:bg-[#1a6531] disabled:opacity-60"
+              disabled={submitting || !isFormValid}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white hover:bg-[#1a6531] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
               {submitting ? "Đang tạo..." : "Tạo tài khoản"}
@@ -231,7 +332,9 @@ export function UsersManager() {
         {loading ? (
           <p className="text-sm text-slate-500">Đang tải danh sách...</p>
         ) : users.length === 0 ? (
-          <p className="text-sm text-slate-500">Chưa có tài khoản nào trong cơ sở dữ liệu.</p>
+          <p className="text-sm text-slate-500">
+            Chưa có tài khoản nào trong cơ sở dữ liệu.
+          </p>
         ) : (
           <table className="w-full min-w-[600px] border-collapse text-left text-sm">
             <thead>
@@ -246,12 +349,16 @@ export function UsersManager() {
             <tbody className="divide-y divide-stone-100">
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td className="py-2.5 pr-3 font-semibold text-[#0d1b2a]">{u.fullName}</td>
+                  <td className="py-2.5 pr-3 font-semibold text-[#0d1b2a]">
+                    {u.fullName}
+                  </td>
                   <td className="px-3 py-2.5 text-slate-600">{u.email}</td>
                   <td className="px-3 py-2.5">
                     <select
                       value={u.role}
-                      onChange={(e) => handleRoleChange(u, e.target.value as AppRole)}
+                      onChange={(e) =>
+                        handleRoleChange(u, e.target.value as AppRole)
+                      }
                       className="rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs font-semibold"
                     >
                       <option value="STAFF">Nhân viên</option>

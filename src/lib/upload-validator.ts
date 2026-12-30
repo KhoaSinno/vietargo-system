@@ -50,12 +50,12 @@ export function detectImageMagicBytes(buf: Buffer): ValidImageMime | null {
 }
 
 /**
- * Full server-side image validation & sanitization:
+ * Full server-side image validation, EXIF stripping & WebP optimization:
  * 1. Enforces hard byte cap (10 MB).
  * 2. Validates magic bytes (rejects spoofed extensions / MIME).
- * 3. Fully decodes with sharp (limitInputPixels guards against pixel floods)
- *    and re-encodes, which drops trailing polyglot payloads and strips all
- *    EXIF GPS/device metadata while preserving visual orientation.
+ * 3. Fully decodes with sharp (limitInputPixels guards against pixel floods),
+ *    auto-rotates, caps dimensions at 1920x1920, and ALWAYS re-encodes to
+ *    optimized WebP (dropping EXIF GPS/device metadata & trailing polyglots).
  */
 export async function validateAndSanitizeImage(raw: Buffer): Promise<SanitizedImageResult> {
   if (raw.length === 0 || raw.length > MAX_IMAGE_UPLOAD_BYTES) {
@@ -67,26 +67,17 @@ export async function validateAndSanitizeImage(raw: Buffer): Promise<SanitizedIm
     throw new Error("Định dạng ảnh không hợp lệ. Chỉ chấp nhận JPEG, PNG, WEBP.");
   }
 
-  const pipeline = sharp(raw, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
-  let output: Buffer;
-  let ext: "jpg" | "png" | "webp";
-
-  if (detectedMime === "image/png") {
-    output = await pipeline.png({ compressionLevel: 8 }).toBuffer();
-    ext = "png";
-  } else if (detectedMime === "image/webp") {
-    output = await pipeline.webp({ quality: 84 }).toBuffer();
-    ext = "webp";
-  } else {
-    output = await pipeline.jpeg({ quality: 85, mozjpeg: true }).toBuffer();
-    ext = "jpg";
-  }
+  const output = await sharp(raw, { limitInputPixels: MAX_INPUT_PIXELS })
+    .rotate()
+    .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 82, effort: 4 })
+    .toBuffer();
 
   const meta = await sharp(output).metadata();
   return {
     buffer: output,
-    mime: detectedMime,
-    ext,
+    mime: "image/webp",
+    ext: "webp",
     width: meta.width ?? 0,
     height: meta.height ?? 0,
   };

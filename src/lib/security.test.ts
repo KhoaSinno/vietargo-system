@@ -157,7 +157,7 @@ describe("Phase 7 Security Hardening", () => {
       await expect(validateAndSanitizeImage(fakeJpg)).rejects.toThrow();
     });
 
-    it("accepts and re-encodes a valid PNG image cleanly", async () => {
+    it("accepts and optimizes a valid PNG image into WebP cleanly", async () => {
       const validPng = await sharp({
         create: {
           width: 16,
@@ -170,8 +170,8 @@ describe("Phase 7 Security Hardening", () => {
         .toBuffer();
 
       const sanitized = await validateAndSanitizeImage(validPng);
-      expect(sanitized.mime).toBe("image/png");
-      expect(sanitized.ext).toBe("png");
+      expect(sanitized.mime).toBe("image/webp");
+      expect(sanitized.ext).toBe("webp");
       expect(sanitized.width).toBe(16);
       expect(sanitized.height).toBe(16);
     });
