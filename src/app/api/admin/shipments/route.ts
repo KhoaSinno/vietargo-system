@@ -6,6 +6,7 @@ import { createDefaultLocalChargesTemplate } from "@/lib/costing";
 import { getLatestUsdVndRate } from "@/lib/fx-service";
 import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
+import { generateNextShipmentCode } from "@/lib/shipment-code";
 
 const createShipmentSchema = z.object({
   code: z.string().trim().min(3).max(40).optional(),
@@ -76,11 +77,17 @@ export async function POST(request: Request) {
     const d = parsed.data;
     const fxRate = d.estimatedFxRate || (await getLatestUsdVndRate()).rateVndPerUsd;
     const year = new Date().getFullYear();
-    const count = await prisma.shipment.count();
-    const code =
-      d.code && d.code.length > 0
-        ? d.code.toUpperCase()
-        : `VA-${year}-${String(count + 1).padStart(3, "0")}`;
+    let code = d.code && d.code.length > 0 ? d.code.toUpperCase() : "";
+    if (!code) {
+      const existingYearCodes = await prisma.shipment.findMany({
+        where: { code: { startsWith: `VA-${year}-` } },
+        select: { code: true },
+      });
+      code = generateNextShipmentCode(
+        existingYearCodes.map((r) => r.code),
+        year,
+      );
+    }
 
     let locName = "KHO - CÁT LÁI";
     if (d.loadingLocationId) {
@@ -144,7 +151,18 @@ export async function POST(request: Request) {
     revalidatePath("/admin");
     revalidatePath("/admin/shipments");
     return noStoreJson({ shipment: created }, 201);
-  } catch (err) {
+  } catch (err: unknown) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "Mã hồ sơ CONT này đã tồn tại. Vui lòng chọn mã khác." },
+        { status: 409 },
+      );
+    }
     console.error("[POST /api/admin/shipments]", err);
     return NextResponse.json({ error: "Không thể khởi tạo hồ sơ CONT" }, { status: 500 });
   }

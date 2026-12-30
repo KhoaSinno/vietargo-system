@@ -46,6 +46,7 @@ export interface BossReportDTO {
     cifTotalUsd: number;
     fobUsdPerMt: number | null;
     cfrUsdPerMt: number | null;
+    cifUsdPerMt: number | null;
     sellingIncoterm: string;
     sellingPriceUsd: number | null;
     estimatedProfitUsd: number | null;
@@ -297,6 +298,7 @@ export function buildBossReportDTO(s: ShipmentRecordForReport): BossReportDTO {
       cifTotalUsd: costing.cifTotalUsd,
       fobUsdPerMt: costing.fobUsdPerMt,
       cfrUsdPerMt: costing.cfrUsdPerMt,
+      cifUsdPerMt: costing.cifUsdPerMt,
       sellingIncoterm: s.sellingIncoterm,
       sellingPriceUsd: costing.sellingPriceUsd,
       estimatedProfitUsd: costing.estimatedProfitUsd,

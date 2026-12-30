@@ -233,50 +233,92 @@ export default async function PrintBossReportPage({
           </div>
         </div>
 
-        {/* Financial Summary */}
+        {/* Financial Summary (Full FOB / CFR / CIF Parity) */}
         <div className="print-avoid-break">
           <h2 className="mb-2 text-sm font-extrabold text-[#0d1b2a]">
             2. Tổng hợp Chi phí Xuất khẩu (FOB / CFR / CIF)
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 p-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 print:grid-cols-5">
+            <div className="rounded-lg border border-slate-200 p-2.5">
               <div className="text-[11px] font-semibold text-slate-500">
                 Giá xưởng + Bao bì
               </div>
-              <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#0d1b2a]">
-                {fmtVnd(f.factoryTotalVnd + f.packagingTotalVnd)} VNĐ
+              <div className="mt-0.5 font-mono text-xs font-extrabold tabular-nums text-[#0d1b2a] sm:text-sm">
+                {fmtVnd(f.factoryTotalVnd + f.packagingTotalVnd)} ₫
               </div>
             </div>
-            <div className="rounded-lg border border-slate-200 p-3">
+            <div className="rounded-lg border border-slate-200 p-2.5">
               <div className="text-[11px] font-semibold text-slate-500">
                 Chi phí nội địa (FOB)
               </div>
-              <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#0d1b2a]">
-                {fmtVnd(f.localFobChargesVnd)} VNĐ
+              <div className="mt-0.5 font-mono text-xs font-extrabold tabular-nums text-[#0d1b2a] sm:text-sm">
+                {fmtVnd(f.localFobChargesVnd)} ₫
               </div>
             </div>
-            <div className="rounded-lg border-2 border-[#217d3d] bg-[#eef7f1] p-3">
-              <div className="text-[11px] font-extrabold text-[#217d3d]">
+            <div
+              className={`rounded-lg p-2.5 ${
+                f.sellingIncoterm === "FOB"
+                  ? "border-2 border-[#217d3d] bg-[#eef7f1]"
+                  : "border border-slate-200"
+              }`}
+            >
+              <div
+                className={`text-[11px] font-extrabold ${
+                  f.sellingIncoterm === "FOB" ? "text-[#217d3d]" : "text-slate-500"
+                }`}
+              >
                 GIÁ FOB
               </div>
-              <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#0d1b2a]">
-                {fmtVnd(f.fobTotalVnd)} VNĐ
+              <div className="mt-0.5 font-mono text-xs font-extrabold tabular-nums text-[#0d1b2a] sm:text-sm">
+                {fmtVnd(f.fobTotalVnd)} ₫
               </div>
-              <div className="text-[11px] font-semibold text-[#217d3d]">
+              <div className="text-[10px] font-semibold text-[#217d3d]">
                 ${fmtUsd(f.fobTotalUsd)}
                 {f.fobUsdPerMt ? ` ($${fmtUsd(f.fobUsdPerMt)}/MT)` : ""}
               </div>
             </div>
-            <div className="rounded-lg border border-slate-200 p-3">
-              <div className="text-[11px] font-semibold text-slate-500">
+            <div
+              className={`rounded-lg p-2.5 ${
+                f.sellingIncoterm === "CFR"
+                  ? "border-2 border-[#217d3d] bg-[#eef7f1]"
+                  : "border border-slate-200"
+              }`}
+            >
+              <div
+                className={`text-[11px] font-extrabold ${
+                  f.sellingIncoterm === "CFR" ? "text-[#217d3d]" : "text-slate-500"
+                }`}
+              >
                 GIÁ CFR (FOB + O.F)
               </div>
-              <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#0d1b2a]">
-                {fmtVnd(f.cfrTotalVnd)} VNĐ
+              <div className="mt-0.5 font-mono text-xs font-extrabold tabular-nums text-[#0d1b2a] sm:text-sm">
+                {fmtVnd(f.cfrTotalVnd)} ₫
               </div>
-              <div className="text-[11px] font-semibold text-slate-600">
+              <div className="text-[10px] font-semibold text-slate-600">
                 ${fmtUsd(f.cfrTotalUsd)}
                 {f.cfrUsdPerMt ? ` ($${fmtUsd(f.cfrUsdPerMt)}/MT)` : ""}
+              </div>
+            </div>
+            <div
+              className={`rounded-lg p-2.5 ${
+                f.sellingIncoterm === "CIF"
+                  ? "border-2 border-[#217d3d] bg-[#eef7f1]"
+                  : "border border-slate-200"
+              }`}
+            >
+              <div
+                className={`text-[11px] font-extrabold ${
+                  f.sellingIncoterm === "CIF" ? "text-[#217d3d]" : "text-slate-500"
+                }`}
+              >
+                GIÁ CIF (CFR + BH)
+              </div>
+              <div className="mt-0.5 font-mono text-xs font-extrabold tabular-nums text-[#0d1b2a] sm:text-sm">
+                {fmtVnd(f.cifTotalVnd)} ₫
+              </div>
+              <div className="text-[10px] font-semibold text-slate-600">
+                ${fmtUsd(f.cifTotalUsd)}
+                {f.cifUsdPerMt ? ` ($${fmtUsd(f.cifUsdPerMt)}/MT)` : ""}
               </div>
             </div>
           </div>
@@ -284,13 +326,17 @@ export default async function PrintBossReportPage({
           {f.estimatedProfitUsd !== null && f.sellingPriceUsd !== null && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#cbe3d4] bg-[#eef7f1]/70 px-3.5 py-2.5 text-xs">
               <div>
-                <span className="text-slate-600">Giá bán hợp đồng:</span>{" "}
+                <span className="text-slate-600">
+                  Giá bán hợp đồng ({f.sellingIncoterm}):
+                </span>{" "}
                 <strong className="font-mono text-[#0d1b2a]">
                   ${fmtUsd(f.sellingPriceUsd)}
                 </strong>
               </div>
               <div>
-                <span className="text-slate-600">Lãi gộp ước tính:</span>{" "}
+                <span className="text-slate-600">
+                  Lãi gộp ước tính ({f.sellingIncoterm}):
+                </span>{" "}
                 <strong
                   className={`font-mono text-sm ${
                     f.estimatedProfitUsd >= 0

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Circle, Plus, UserCheck, UserX } from "lucide-react";
+import { CheckCircle2, Circle, KeyRound, Plus, UserCheck, UserX } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { ROLE_LABELS_VI, type AppRole } from "@/lib/rbac";
 import { Modal } from "@/components/ui/Modal";
@@ -23,6 +23,21 @@ export function UsersManager() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Reset password modal
+  const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetSubmitting, setResetSubmitting] = useState(false);
+
+  const resetPwChecks = {
+    minLen: resetPassword.length >= 10,
+    hasLetter: /[A-Za-z]/.test(resetPassword),
+    hasDigit: /[0-9]/.test(resetPassword),
+  };
+  const isResetPwValid =
+    resetPwChecks.minLen && resetPwChecks.hasLetter && resetPwChecks.hasDigit;
 
   // Create modal + form + realtime validation
   const [createOpen, setCreateOpen] = useState(false);
@@ -158,6 +173,33 @@ export function UsersManager() {
     }
   };
 
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget || !isResetPwValid) return;
+    setResetSubmitting(true);
+    setResetError(null);
+    try {
+      const res = await apiFetch<{ user: UserRow }>(
+        `/api/admin/users/${resetTarget.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ password: resetPassword }),
+        },
+      );
+      if (!res.ok) {
+        setResetError(res.error || "Không thể đặt lại mật khẩu");
+        return;
+      }
+      setToast(
+        `Đã đặt lại mật khẩu và đăng xuất các phiên cũ của ${resetTarget.fullName}.`,
+      );
+      setResetTarget(null);
+      setResetPassword("");
+    } finally {
+      setResetSubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -183,6 +225,11 @@ export function UsersManager() {
         </button>
       </div>
 
+      {toast && (
+        <div className="rounded-lg border border-[#cbe3d4] bg-[#eef7f1] px-4 py-3 text-xs font-semibold text-[#1f5c3a]">
+          {toast}
+        </div>
+      )}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
           {error}
@@ -372,13 +419,26 @@ export function UsersManager() {
                       <option value="STAFF">Nhân viên</option>
                       <option value="ADMIN">Admin</option>
                     </select>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleActive(u)}
-                      className="rounded-lg border border-[#d6cfc2] bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
-                    >
-                      {u.isActive ? "Khóa" : "Mở khóa"}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetTarget(u);
+                          setResetPassword("");
+                          setResetError(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                      >
+                        <KeyRound className="h-3 w-3" /> Đổi MK
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(u)}
+                        className="rounded-lg border border-[#d6cfc2] bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                      >
+                        {u.isActive ? "Khóa" : "Mở khóa"}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -427,13 +487,26 @@ export function UsersManager() {
                         )}
                       </td>
                       <td className="whitespace-nowrap py-2.5 pl-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleActive(u)}
-                          className="rounded-lg border border-[#d6cfc2] px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
-                        >
-                          {u.isActive ? "Khóa" : "Mở khóa"}
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetTarget(u);
+                              setResetPassword("");
+                              setResetError(null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#d6cfc2] px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                          >
+                            <KeyRound className="h-3 w-3" /> Đổi MK
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleActive(u)}
+                            className="rounded-lg border border-[#d6cfc2] px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                          >
+                            {u.isActive ? "Khóa" : "Mở khóa"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -443,6 +516,72 @@ export function UsersManager() {
           </>
         )}
       </div>
+
+      {/* Reset Password Modal */}
+      <Modal
+        open={Boolean(resetTarget)}
+        onClose={() => !resetSubmitting && setResetTarget(null)}
+        title={`Đặt lại mật khẩu · ${resetTarget?.fullName || ""}`}
+        subtitle="Mật khẩu mới sẽ tự động đăng xuất các phiên đăng nhập cũ của tài khoản này"
+      >
+        <form onSubmit={handleResetPassword} noValidate className="space-y-3.5">
+          {resetError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
+              {resetError}
+            </div>
+          )}
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              Mật khẩu mới
+            </label>
+            <input
+              type="password"
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              placeholder="VD: VietArgo2026"
+              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm focus:border-[#217d3d] focus:outline-none"
+            />
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+              {[
+                { ok: resetPwChecks.minLen, label: "≥ 10 ký tự" },
+                { ok: resetPwChecks.hasLetter, label: "Có chữ cái (A-Z)" },
+                { ok: resetPwChecks.hasDigit, label: "Có chữ số (0-9)" },
+              ].map((rule) => (
+                <span
+                  key={rule.label}
+                  className={`inline-flex items-center gap-1 font-semibold ${
+                    rule.ok ? "text-[#217d3d]" : "text-slate-400"
+                  }`}
+                >
+                  {rule.ok ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5" />
+                  )}
+                  {rule.label}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+            <button
+              type="button"
+              disabled={resetSubmitting}
+              onClick={() => setResetTarget(null)}
+              className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={resetSubmitting || !isResetPwValid}
+              className="rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white hover:bg-[#1a6531] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {resetSubmitting ? "Đang lưu..." : "Xác nhận đổi MK"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

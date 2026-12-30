@@ -1,7 +1,7 @@
 # Phase 8.1 — 3D-to-CONT Bridge, Tab 4 Polish, Password Reset UI & Live Tracking Runbook
 
 > **Module Goal:** Close the remaining Priority-2 (P2) workflow and UX loops so VietArgo's public 3D tools, Admin CONT workspace, User Management, and Live Carrier Tracking operate as one seamless end-to-end platform.  
-> **Status:** Planned (Depends on Phase 8).
+> **Status:** Done (Verified with `tsc --noEmit`, Vitest, and `next build`).
 
 ---
 

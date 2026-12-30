@@ -2085,32 +2085,67 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                   <span className="text-xs font-bold text-slate-700">
                     Sản lượng thực đóng (phục vụ Báo cáo Sếp &amp; Packing List)
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setContainers((prev) =>
-                        prev.map((item, idx) =>
-                          idx === contIdx
-                            ? {
-                                ...item,
-                                loadItems: [
-                                  ...item.loadItems,
-                                  {
-                                    skuLabel: `Loại ${item.loadItems.length + 1}`,
-                                    plannedQty: 0,
-                                    actualQty: 0,
-                                    unitNetWeightKg: 10,
-                                  },
-                                ],
-                              }
-                            : item,
-                        ),
-                      )
-                    }
-                    className="inline-flex items-center gap-1 rounded-full border border-[#0d1b2a] px-2.5 py-0.5 text-[11px] font-bold"
-                  >
-                    <Plus className="h-3 w-3" /> Thêm loại hàng
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {canViewCosts && factoryCosts.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setContainers((prev) =>
+                            prev.map((item, idx) => {
+                              if (idx !== contIdx) return item;
+                              const existingNames = new Set(
+                                item.loadItems.map((li) => li.skuLabel.toLowerCase()),
+                              );
+                              const added = factoryCosts
+                                .filter(
+                                  (fc) =>
+                                    fc.productName.trim().length > 0 &&
+                                    !existingNames.has(fc.productName.trim().toLowerCase()),
+                                )
+                                .map((fc) => ({
+                                  skuLabel: fc.productName.trim(),
+                                  plannedQty: Math.round(fc.quantityKg / 10),
+                                  actualQty: 0,
+                                  unitNetWeightKg: 10,
+                                }));
+                              return added.length > 0
+                                ? { ...item, loadItems: [...item.loadItems, ...added] }
+                                : item;
+                            }),
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-full border border-[#217d3d] bg-[#eef7f1] px-2.5 py-0.5 text-[11px] font-bold text-[#1f5c3a] hover:bg-[#217d3d] hover:text-white"
+                      >
+                        Lấy từ Giá xưởng
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setContainers((prev) =>
+                          prev.map((item, idx) =>
+                            idx === contIdx
+                              ? {
+                                  ...item,
+                                  loadItems: [
+                                    ...item.loadItems,
+                                    {
+                                      skuLabel: `Loại ${item.loadItems.length + 1}`,
+                                      plannedQty: 0,
+                                      actualQty: 0,
+                                      unitNetWeightKg: 10,
+                                    },
+                                  ],
+                                }
+                              : item,
+                          ),
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-full border border-[#0d1b2a] px-2.5 py-0.5 text-[11px] font-bold"
+                    >
+                      <Plus className="h-3 w-3" /> Thêm loại hàng
+                    </button>
+                  </div>
                 </div>
 
                 {c.loadItems.length > 0 && (
@@ -2158,91 +2193,64 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                             />
                           </td>
                           <td className="px-2 py-1 text-right">
-                            <input
-                              type="number"
+                            <CleanNumberInput
                               value={li.plannedQty}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 setContainers((prev) =>
                                   prev.map((item, idx) =>
                                     idx === contIdx
                                       ? {
                                           ...item,
-                                          loadItems: item.loadItems.map(
-                                            (x, j) =>
-                                              j === liIdx
-                                                ? {
-                                                    ...x,
-                                                    plannedQty: Number(
-                                                      e.target.value || 0,
-                                                    ),
-                                                  }
-                                                : x,
+                                          loadItems: item.loadItems.map((x, j) =>
+                                            j === liIdx ? { ...x, plannedQty: val } : x,
                                           ),
                                         }
                                       : item,
                                   ),
                                 )
                               }
-                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
                             />
                           </td>
                           <td className="px-2 py-1 text-right">
-                            <input
-                              type="number"
+                            <CleanNumberInput
                               value={li.actualQty}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 setContainers((prev) =>
                                   prev.map((item, idx) =>
                                     idx === contIdx
                                       ? {
                                           ...item,
-                                          loadItems: item.loadItems.map(
-                                            (x, j) =>
-                                              j === liIdx
-                                                ? {
-                                                    ...x,
-                                                    actualQty: Number(
-                                                      e.target.value || 0,
-                                                    ),
-                                                  }
-                                                : x,
+                                          loadItems: item.loadItems.map((x, j) =>
+                                            j === liIdx ? { ...x, actualQty: val } : x,
                                           ),
                                         }
                                       : item,
                                   ),
                                 )
                               }
-                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-bold"
+                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono font-bold"
                             />
                           </td>
                           <td className="px-2 py-1 text-right">
-                            <input
-                              type="number"
-                              step="0.1"
+                            <CleanNumberInput
                               value={li.unitNetWeightKg}
-                              onChange={(e) =>
+                              allowDecimal
+                              onChange={(val) =>
                                 setContainers((prev) =>
                                   prev.map((item, idx) =>
                                     idx === contIdx
                                       ? {
                                           ...item,
-                                          loadItems: item.loadItems.map(
-                                            (x, j) =>
-                                              j === liIdx
-                                                ? {
-                                                    ...x,
-                                                    unitNetWeightKg: Number(
-                                                      e.target.value || 0,
-                                                    ),
-                                                  }
-                                                : x,
+                                          loadItems: item.loadItems.map((x, j) =>
+                                            j === liIdx ? { ...x, unitNetWeightKg: val } : x,
                                           ),
                                         }
                                       : item,
                                   ),
                                 )
                               }
-                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
                             />
                           </td>
                           <td className="px-2 py-1 text-right font-bold text-[#217d3d]">

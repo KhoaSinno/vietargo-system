@@ -134,36 +134,82 @@ export async function PATCH(
       );
     }
 
-    const updated = await prisma.shipment.update({
-      where: { id },
-      data: {
-        buyerName: canEditCommercial ? d.buyerName : undefined,
-        stage: d.stage,
-        charcoalNylonWrap: d.charcoalNylonWrap,
-        containerCount: canEditCommercial ? d.containerCount : undefined,
-        containerType: canEditCommercial ? d.containerType : undefined,
-        bookingNumber: d.bookingNumber,
-        billOfLading: d.billOfLading,
-        shippingLineId: d.shippingLineId,
-        forwarderAgent: d.forwarderAgent,
-        polPort: d.polPort,
-        podPort: d.podPort,
-        loadingLocationId: d.loadingLocationId,
-        plannedExportDate:
-          d.plannedExportDate !== undefined
-            ? d.plannedExportDate
-              ? new Date(d.plannedExportDate)
-              : null
-            : undefined,
-        actualExportDate:
-          d.actualExportDate !== undefined
-            ? d.actualExportDate
-              ? new Date(d.actualExportDate)
-              : null
-            : undefined,
-        etd: d.etd !== undefined ? (d.etd ? new Date(d.etd) : null) : undefined,
-        eta: d.eta !== undefined ? (d.eta ? new Date(d.eta) : null) : undefined,
-      },
+    // Guard before shrinking containerCount: never silently delete containers with photos or actualQty > 0
+    if (canEditCommercial && d.containerCount !== undefined) {
+      const trailingConts = await prisma.shipmentContainer.findMany({
+        where: { shipmentId: id, seqNo: { gt: d.containerCount } },
+        include: {
+          photos: { select: { id: true } },
+          loadItems: { select: { actualQty: true } },
+        },
+      });
+      const nonEmpty = trailingConts.find(
+        (c) => c.photos.length > 0 || c.loadItems.some((li) => li.actualQty > 0),
+      );
+      if (nonEmpty) {
+        return NextResponse.json(
+          {
+            error: `Không thể giảm xuống ${d.containerCount} cont vì Container #${nonEmpty.seqNo} đã có ảnh chụp hoặc sản lượng thực đóng.`,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const ship = await tx.shipment.update({
+        where: { id },
+        data: {
+          buyerName: canEditCommercial ? d.buyerName : undefined,
+          stage: d.stage,
+          charcoalNylonWrap: d.charcoalNylonWrap,
+          containerCount: canEditCommercial ? d.containerCount : undefined,
+          containerType: canEditCommercial ? d.containerType : undefined,
+          bookingNumber: d.bookingNumber,
+          billOfLading: d.billOfLading,
+          shippingLineId: d.shippingLineId,
+          forwarderAgent: d.forwarderAgent,
+          polPort: d.polPort,
+          podPort: d.podPort,
+          loadingLocationId: d.loadingLocationId,
+          plannedExportDate:
+            d.plannedExportDate !== undefined
+              ? d.plannedExportDate
+                ? new Date(d.plannedExportDate)
+                : null
+              : undefined,
+          actualExportDate:
+            d.actualExportDate !== undefined
+              ? d.actualExportDate
+                ? new Date(d.actualExportDate)
+                : null
+              : undefined,
+          etd: d.etd !== undefined ? (d.etd ? new Date(d.etd) : null) : undefined,
+          eta: d.eta !== undefined ? (d.eta ? new Date(d.eta) : null) : undefined,
+        },
+      });
+
+      if (canEditCommercial && d.containerCount !== undefined) {
+        // Remove empty trailing containers when count decreased
+        await tx.shipmentContainer.deleteMany({
+          where: { shipmentId: id, seqNo: { gt: d.containerCount } },
+        });
+        // Create missing containers when count increased
+        const existingConts = await tx.shipmentContainer.findMany({
+          where: { shipmentId: id },
+          select: { seqNo: true },
+        });
+        const existingSet = new Set(existingConts.map((c) => c.seqNo));
+        for (let seq = 1; seq <= d.containerCount; seq++) {
+          if (!existingSet.has(seq)) {
+            await tx.shipmentContainer.create({
+              data: { shipmentId: id, seqNo: seq },
+            });
+          }
+        }
+      }
+
+      return ship;
     });
 
     await logSecurityEvent({
@@ -174,24 +220,8 @@ export async function PATCH(
       targetType: "Shipment",
       targetId: id,
       request,
-      metadata: { stage: d.stage },
+      metadata: { stage: d.stage, containerCount: d.containerCount },
     });
-
-    // If containerCount increased, auto-add missing ShipmentContainer slots
-    if (d.containerCount) {
-      const existingConts = await prisma.shipmentContainer.findMany({
-        where: { shipmentId: id },
-        select: { seqNo: true },
-      });
-      const existingSet = new Set(existingConts.map((c) => c.seqNo));
-      for (let seq = 1; seq <= d.containerCount; seq++) {
-        if (!existingSet.has(seq)) {
-          await prisma.shipmentContainer.create({
-            data: { shipmentId: id, seqNo: seq },
-          });
-        }
-      }
-    }
 
     revalidatePath("/admin");
     revalidatePath("/admin/shipments");
@@ -200,5 +230,48 @@ export async function PATCH(
   } catch (err) {
     console.error("[PATCH /api/admin/shipments/:id]", err);
     return NextResponse.json({ error: "Không thể cập nhật hồ sơ CONT" }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  if (auth.errorResponse) return auth.errorResponse;
+
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json({ error: "DATABASE_URL chưa được cấu hình" }, { status: 503 });
+  }
+
+  try {
+    const { id } = await context.params;
+    const existing = await prisma.shipment.findUnique({
+      where: { id },
+      select: { id: true, code: true, buyerName: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy hồ sơ CONT" }, { status: 404 });
+    }
+
+    await prisma.shipment.delete({ where: { id } });
+
+    await logSecurityEvent({
+      action: "SHIPMENT_DELETED",
+      actorId: auth.session.userId,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      targetType: "Shipment",
+      targetId: existing.id,
+      request,
+      metadata: { code: existing.code, buyerName: existing.buyerName },
+    });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/shipments");
+    return noStoreJson({ ok: true, deletedCode: existing.code });
+  } catch (err) {
+    console.error("[DELETE /api/admin/shipments/:id]", err);
+    return NextResponse.json({ error: "Không thể xóa hồ sơ CONT" }, { status: 500 });
   }
 }

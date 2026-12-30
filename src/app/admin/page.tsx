@@ -18,7 +18,7 @@ export default async function AdminDashboardPage() {
     try {
       const [shipments, users, products, suppliers] = await Promise.all([
         prisma.shipment.count(),
-        prisma.user.count(),
+        prisma.user.count({ where: { role: { not: "SUPER_ADMIN" } } }),
         prisma.product.count(),
         prisma.supplier.count(),
       ]);
@@ -108,10 +108,10 @@ export default async function AdminDashboardPage() {
           <Package className="mt-0.5 h-5 w-5 text-[#f26b1d]" />
           <div>
             <div className="text-sm font-bold text-[#0d1b2a]">
-              Hồ sơ CONT (Phase 3)
+              Hồ sơ CONT
             </div>
             <p className="mt-0.5 text-xs text-slate-600">
-              Khởi tạo CONT GĐ 1, cập nhật thực xuất GĐ 2, chi phí FOB/CFR & 6
+              Khởi tạo CONT GĐ 1, cập nhật thực xuất GĐ 2, chi phí FOB/CFR/CIF &amp; 6
               ảnh.
             </p>
           </div>
@@ -128,15 +128,11 @@ export default async function AdminDashboardPage() {
                 Quản lý Tài khoản
               </div>
               <p className="mt-0.5 text-xs text-slate-600">
-                Cấp tài khoản Super Admin, Admin và Nhân viên vận hành.
+                Cấp và quản lý tài khoản Admin và Nhân viên vận hành.
               </p>
             </div>
           </Link>
         )}
-      </div>
-
-      <div className="flex items-center gap-2 rounded-lg border border-[#cbe3d4] bg-[#eef7f1] px-4 py-3 text-xs text-[#1f5c3a]">
-        <ShieldCheck className="h-4 w-4 shrink-0" />
       </div>
     </div>
   );

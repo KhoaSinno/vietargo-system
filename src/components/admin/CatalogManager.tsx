@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Package, Plus, RefreshCw, Ship, Truck } from "lucide-react";
+import { MapPin, Package, Pencil, Plus, RefreshCw, Ship, Trash2, Truck } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
 
@@ -50,9 +50,11 @@ export function CatalogManager() {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("shippingLines");
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
   const [shippingLines, setShippingLines] = useState<ShippingLineRow[]>([]);
@@ -126,19 +128,42 @@ export function CatalogManager() {
 
   const postItem = async (payload: object, reset: () => void) => {
     setMsg(null);
+    setErrorMsg(null);
     setModalError(null);
     const res = await apiFetch("/api/admin/catalog", {
-      method: "POST",
-      body: JSON.stringify(payload),
+      method: editingId ? "PATCH" : "POST",
+      body: JSON.stringify(editingId ? { ...payload, id: editingId } : payload),
     });
     if (res.ok) {
       reset();
+      setEditingId(null);
       setModalOpen(false);
       await loadData(false);
       router.refresh();
-      setMsg("Đã lưu thành công.");
+      setMsg(editingId ? "Đã cập nhật thành công." : "Đã lưu thành công.");
     } else {
       setModalError(res.error || "Lỗi khi lưu dữ liệu");
+    }
+  };
+
+  const deleteItem = async (
+    entity: "supplier" | "shippingLine" | "location" | "productVariant",
+    id: string,
+    label: string,
+  ) => {
+    if (!window.confirm(`Xác nhận xóa "${label}"?`)) return;
+    setMsg(null);
+    setErrorMsg(null);
+    const res = await apiFetch("/api/admin/catalog", {
+      method: "DELETE",
+      body: JSON.stringify({ entity, id }),
+    });
+    if (res.ok) {
+      await loadData(false);
+      router.refresh();
+      setMsg(`Đã xóa "${label}".`);
+    } else {
+      setErrorMsg(res.error || "Không thể xóa mục này");
     }
   };
 
@@ -175,6 +200,11 @@ export function CatalogManager() {
       {msg && (
         <div className="rounded-lg border border-[#cbe3d4] bg-[#eef7f1] px-4 py-2.5 text-xs font-semibold text-[#1f5c3a]">
           {msg}
+        </div>
+      )}
+      {errorMsg && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-800">
+          {errorMsg}
         </div>
       )}
 
@@ -228,7 +258,13 @@ export function CatalogManager() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setModalOpen(true)}
+                    onClick={() => {
+                      setEditingId(null);
+                      setLineName("");
+                      setLineScac("");
+                      setModalError(null);
+                      setModalOpen(true);
+                    }}
                     className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
                   >
                     <Plus className="h-4 w-4" /> Thêm hãng tàu
@@ -239,10 +275,11 @@ export function CatalogManager() {
               <Modal
                 open={modalOpen && tab === "shippingLines"}
                 onClose={() => {
+                  setEditingId(null);
                   setModalError(null);
                   setModalOpen(false);
                 }}
-                title="Thêm hãng tàu mới"
+                title={editingId ? "Cập nhật hãng tàu" : "Thêm hãng tàu mới"}
               >
                 <form
                   onSubmit={(e) => {
@@ -335,9 +372,33 @@ export function CatalogManager() {
                       <span className="font-bold text-[#0d1b2a]">
                         {idx + 1}. {l.name}
                       </span>
-                      <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-600">
-                        {l.scacCode || "—"}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-600">
+                          {l.scacCode || "—"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(l.id);
+                            setLineName(l.name);
+                            setLineScac(l.scacCode || "");
+                            setModalError(null);
+                            setModalOpen(true);
+                          }}
+                          className="rounded border border-[#d6cfc2] bg-white p-1 text-slate-600 hover:text-[#217d3d]"
+                          aria-label="Sửa hãng tàu"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteItem("shippingLine", l.id, l.name)}
+                          className="rounded border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50"
+                          aria-label="Xóa hãng tàu"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
                     {l.trackingUrl && (
                       <div className="mt-1 truncate text-[11px] text-slate-500">
@@ -356,7 +417,8 @@ export function CatalogManager() {
                       <th className="py-2 pr-3">#</th>
                       <th className="px-3 py-2">Tên hãng tàu</th>
                       <th className="px-3 py-2">SCAC</th>
-                      <th className="py-2 pl-3">Link Tracking</th>
+                      <th className="px-3 py-2">Link Tracking</th>
+                      <th className="py-2 pl-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
@@ -369,8 +431,34 @@ export function CatalogManager() {
                         <td className="px-3 py-2 font-mono text-xs text-slate-600">
                           {l.scacCode || "—"}
                         </td>
-                        <td className="max-w-[260px] truncate py-2 pl-3 text-xs text-slate-500">
+                        <td className="max-w-[260px] truncate px-3 py-2 text-xs text-slate-500">
                           {l.trackingUrl || "—"}
+                        </td>
+                        <td className="whitespace-nowrap py-2 pl-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(l.id);
+                                setLineName(l.name);
+                                setLineScac(l.scacCode || "");
+                                setModalError(null);
+                                setModalOpen(true);
+                              }}
+                              className="rounded border border-[#d6cfc2] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
+                              title="Sửa"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteItem("shippingLine", l.id, l.name)}
+                              className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50"
+                              title="Xóa"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -389,7 +477,14 @@ export function CatalogManager() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setModalOpen(true)}
+                  onClick={() => {
+                    setEditingId(null);
+                    setSupName("");
+                    setSupPhone("");
+                    setSupAddress("");
+                    setModalError(null);
+                    setModalOpen(true);
+                  }}
                   className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
                 >
                   <Plus className="h-4 w-4" /> Thêm NCC
@@ -398,8 +493,11 @@ export function CatalogManager() {
 
               <Modal
                 open={modalOpen && tab === "suppliers"}
-                onClose={() => setModalOpen(false)}
-                title="Thêm nhà cung cấp mới"
+                onClose={() => {
+                  setEditingId(null);
+                  setModalOpen(false);
+                }}
+                title={editingId ? "Cập nhật nhà cung cấp" : "Thêm nhà cung cấp mới"}
               >
                 <form
                   onSubmit={(e) => {
@@ -483,7 +581,32 @@ export function CatalogManager() {
                     key={s.id}
                     className="rounded-lg border border-[#e9e2d5] bg-[#fffbf6]/60 p-3 text-xs"
                   >
-                    <div className="font-bold text-[#0d1b2a]">{s.name}</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#0d1b2a]">{s.name}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(s.id);
+                            setSupName(s.name);
+                            setSupPhone(s.phone || "");
+                            setSupAddress(s.address || "");
+                            setModalError(null);
+                            setModalOpen(true);
+                          }}
+                          className="rounded border border-[#d6cfc2] bg-white p-1 text-slate-600"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteItem("supplier", s.id, s.name)}
+                          className="rounded border border-red-200 bg-white p-1 text-red-600"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
                     <div className="mt-1 flex flex-wrap justify-between gap-2 text-slate-600">
                       <span>{s.phone || "—"}</span>
                       <span>{s.address || "—"}</span>
@@ -499,7 +622,8 @@ export function CatalogManager() {
                     <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
                       <th className="py-2 pr-3">Tên NCC</th>
                       <th className="px-3 py-2">Điện thoại</th>
-                      <th className="py-2 pl-3">Địa chỉ</th>
+                      <th className="px-3 py-2">Địa chỉ</th>
+                      <th className="py-2 pl-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
@@ -509,8 +633,35 @@ export function CatalogManager() {
                         <td className="px-3 py-2 text-slate-600">
                           {s.phone || "—"}
                         </td>
-                        <td className="py-2 pl-3 text-slate-600">
+                        <td className="px-3 py-2 text-slate-600">
                           {s.address || "—"}
+                        </td>
+                        <td className="whitespace-nowrap py-2 pl-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(s.id);
+                                setSupName(s.name);
+                                setSupPhone(s.phone || "");
+                                setSupAddress(s.address || "");
+                                setModalError(null);
+                                setModalOpen(true);
+                              }}
+                              className="rounded border border-[#d6cfc2] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
+                              title="Sửa"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteItem("supplier", s.id, s.name)}
+                              className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50"
+                              title="Xóa"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -719,10 +870,43 @@ export function CatalogManager() {
                               {p.variants.map((v) => (
                                 <span
                                   key={v.id}
-                                  className="rounded-md border border-[#e9e2d5] bg-[#fffbf6] px-2.5 py-1 text-xs"
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-[#e9e2d5] bg-[#fffbf6] px-2.5 py-1 text-xs"
                                 >
-                                  <strong>{v.name}</strong> · {v.lengthMm}×
-                                  {v.widthMm}×{v.heightMm}mm · {v.netWeightKg}kg
+                                  <span>
+                                    <strong>{v.name}</strong> · {v.lengthMm}×
+                                    {v.widthMm}×{v.heightMm}mm · {v.netWeightKg}kg
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingId(v.id);
+                                      setCatId(cat.id);
+                                      setProdName(p.name);
+                                      setVarName(v.name);
+                                      setPkgType(v.packagingType);
+                                      setDimL(v.lengthMm);
+                                      setDimW(v.widthMm);
+                                      setDimH(v.heightMm);
+                                      setNetKg(Number(v.netWeightKg));
+                                      setIsDeformable(v.isDeformable);
+                                      setModalError(null);
+                                      setModalOpen(true);
+                                    }}
+                                    className="text-slate-400 hover:text-[#217d3d]"
+                                    title="Sửa biến thể"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      deleteItem("productVariant", v.id, v.name)
+                                    }
+                                    className="text-slate-400 hover:text-red-600"
+                                    title="Xóa biến thể"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
                                 </span>
                               ))}
                             </div>
@@ -822,14 +1006,42 @@ export function CatalogManager() {
                 {locations.map((loc) => (
                   <li
                     key={loc.id}
-                    className="flex items-center justify-between py-2"
+                    className="flex items-center justify-between gap-2 py-2.5"
                   >
-                    <span className="font-semibold text-[#0d1b2a]">
-                      {loc.name}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      {loc.province || "—"}
-                    </span>
+                    <div>
+                      <span className="font-semibold text-[#0d1b2a]">
+                        {loc.name}
+                      </span>
+                      {loc.province && (
+                        <span className="ml-2 text-xs text-slate-500">
+                          · {loc.province}
+                        </span>
+                      )}
+                    </div>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(loc.id);
+                          setLocName(loc.name);
+                          setLocProvince(loc.province || "");
+                          setModalError(null);
+                          setModalOpen(true);
+                        }}
+                        className="rounded border border-[#d6cfc2] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
+                        title="Sửa kho"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteItem("location", loc.id, loc.name)}
+                        className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50"
+                        title="Xóa kho"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

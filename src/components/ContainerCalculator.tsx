@@ -1,6 +1,7 @@
 "use client";
 
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   AlertTriangle,
@@ -11,10 +12,13 @@ import {
   PackagePlus,
   Plus,
   Ruler,
+  Save,
   SlidersHorizontal,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { apiFetch } from "@/lib/api-client";
 import {
   CONTAINER_ORDER,
   CONTAINER_SPECS,
@@ -115,6 +119,99 @@ export function ContainerCalculator() {
   const [isDirty, setIsDirty] = useState<boolean>(false);
   const [activeContainerIdx, setActiveContainerIdx] = useState<number>(0);
   const [resultTab, setResultTab] = useState<ResultTab>("3d");
+
+  // Authenticated 3D-to-CONT save bridge (hidden for public visitors)
+  const [isAuthed, setIsAuthed] = useState(false);
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [activeShipments, setActiveShipments] = useState<
+    { id: string; code: string; buyerName: string; stage: string }[]
+  >([]);
+  const [selectedShipmentId, setSelectedShipmentId] = useState("");
+  const [syncPlannedItems, setSyncPlannedItems] = useState(true);
+  const [savingToCont, setSavingToCont] = useState(false);
+  const [saveContMsg, setSaveContMsg] = useState<{ type: "ok" | "err"; text: string; shipmentId?: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data?.user) setIsAuthed(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const openSaveToContModal = async () => {
+    setSaveContMsg(null);
+    setSaveModalOpen(true);
+    const res = await apiFetch<{
+      shipments: { id: string; code: string; buyerName: string; stage: string }[];
+    }>("/api/admin/shipments");
+    if (res.ok && res.data?.shipments) {
+      setActiveShipments(res.data.shipments);
+      if (!selectedShipmentId && res.data.shipments[0]?.id) {
+        setSelectedShipmentId(res.data.shipments[0].id);
+      }
+    }
+  };
+
+  const handleSaveToCont = async () => {
+    if (!selectedShipmentId || !result) return;
+    setSavingToCont(true);
+    setSaveContMsg(null);
+    try {
+      const weightBySku = new Map(items.map((it) => [it.id, it.weightKg]));
+      const plannedContainers = result.containers.map((c, idx) => ({
+        seqNo: idx + 1,
+        items: c.skuSummary.map((s) => ({
+          skuLabel: s.skuName,
+          plannedQty: s.count,
+          unitNetWeightKg: weightBySku.get(s.skuId) ?? 10,
+        })),
+      }));
+
+      const res = await apiFetch(`/api/admin/shipments/${selectedShipmentId}/packing`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          cargoMode,
+          containerType: result.containers[0]?.spec.id || "40HC",
+          containerCount: Math.max(1, result.containers.length),
+          syncPlannedItems,
+          plannedContainers,
+          packingPlanJson: {
+            savedAt: new Date().toISOString(),
+            cargoMode,
+            shipmentMode: effectiveShipmentMode,
+            totalPlacedBoxes: result.totalPlacedBoxes,
+            totalWeightKg: result.totalWeightKg,
+            overallFillPct: result.overallFillPct,
+            containers: result.containers.map((c, idx) => ({
+              seqNo: idx + 1,
+              containerType: c.spec.id,
+              fillPct: c.fillPct,
+              totalBoxes: c.totalBoxes,
+              totalWeightKg: c.totalWeightKg,
+              skuSummary: c.skuSummary,
+            })),
+          },
+        }),
+      });
+      if (!res.ok) {
+        setSaveContMsg({ type: "err", text: res.error || "Không thể lưu phương án 3D" });
+        return;
+      }
+      setSaveContMsg({
+        type: "ok",
+        text: "Đã lưu phương án 3D và đồng bộ số lượng dự kiến vào hồ sơ CONT.",
+        shipmentId: selectedShipmentId,
+      });
+    } finally {
+      setSavingToCont(false);
+    }
+  };
 
   // Web Worker setup with safe onerror fallback
   const workerRef = useRef<Worker | null>(null);
@@ -537,8 +634,107 @@ export function ContainerCalculator() {
               </button>
             ))}
           </div>
+
+          {isAuthed && result && (
+            <button
+              type="button"
+              onClick={openSaveToContModal}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#1a6531]"
+            >
+              <Save className="h-3.5 w-3.5" />
+              Lưu vào Hồ sơ CONT
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Authenticated Save 3D Plan to CONT Modal */}
+      <Modal
+        open={saveModalOpen}
+        onClose={() => setSaveModalOpen(false)}
+        title="Lưu phương án 3D vào Hồ sơ CONT"
+        subtitle="Gắn kết quả xếp container 3D và đồng bộ sản lượng dự kiến sang Tab 4 của hồ sơ"
+      >
+        <div className="space-y-3.5 text-xs">
+          {saveContMsg && (
+            <div
+              className={`rounded-lg border px-3 py-2 font-semibold ${
+                saveContMsg.type === "ok"
+                  ? "border-[#cbe3d4] bg-[#eef7f1] text-[#1f5c3a]"
+                  : "border-red-200 bg-red-50 text-red-800"
+              }`}
+            >
+              {saveContMsg.text}
+              {saveContMsg.shipmentId && (
+                <Link
+                  href={`/admin/shipments/${saveContMsg.shipmentId}`}
+                  className="ml-2 underline"
+                >
+                  Mở hồ sơ ngay →
+                </Link>
+              )}
+            </div>
+          )}
+
+          {activeShipments.length === 0 ? (
+            <p className="text-slate-500">
+              Chưa có hồ sơ CONT nào. Bạn có thể{" "}
+              <Link href="/admin/shipments/new" className="font-bold text-[#217d3d] underline">
+                khởi tạo CONT mới
+              </Link>{" "}
+              trước.
+            </p>
+          ) : (
+            <>
+              <div>
+                <label className="mb-1 block font-bold text-slate-600">
+                  Chọn hồ sơ CONT
+                </label>
+                <select
+                  value={selectedShipmentId}
+                  onChange={(e) => setSelectedShipmentId(e.target.value)}
+                  className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm font-semibold"
+                >
+                  {activeShipments.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.code} · {s.buyerName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={syncPlannedItems}
+                  onChange={(e) => setSyncPlannedItems(e.target.checked)}
+                  className="h-4 w-4 accent-[#217d3d]"
+                />
+                Đồng bộ số lượng Dự kiến (3D) vào Tab 4 (giữ nguyên số Thực đóng nếu đã nhập)
+              </label>
+
+              <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setSaveModalOpen(false)}
+                  className="rounded-full border border-[#d6cfc2] px-4 py-2 font-bold text-slate-600"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  disabled={savingToCont || !selectedShipmentId}
+                  onClick={handleSaveToCont}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 font-bold text-white hover:bg-[#1a6531] disabled:opacity-50"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingToCont ? "Đang lưu..." : "Lưu phương án 3D"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
 
       {/* LCL Consolidation Summary Card (shown when Hàng thường + LCL) */}
       {effectiveShipmentMode === "lcl" && (
