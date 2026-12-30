@@ -1,5 +1,11 @@
 import { CONTAINER_ORDER, CONTAINER_SPECS } from "./constants";
 import { validateCtuPlan } from "./ctu-validator";
+import {
+  hasValidBlockSupport,
+  pruneDominatedEms,
+  subtractCuboidFromEms,
+  type Cuboid,
+} from "./ems";
 import type {
   CargoMode,
   CargoType,
@@ -17,13 +23,120 @@ import type {
   VoidInfo,
 } from "./types";
 
-interface FreeSpace {
-  x: number;
-  y: number;
-  z: number;
-  l: number;
-  h: number;
-  w: number;
+type FreeSpace = Cuboid;
+
+interface MultiStartStrategy {
+  id: string;
+  label: string;
+  skuSort: "weight-desc" | "volume-desc" | "footprint-desc" | "qty-desc" | "height-desc" | "tightest-width";
+  spaceSort: "x-y-z" | "x-z-y" | "y-x-z";
+  widthWeight: number;
+  heightWeight: number;
+  spaceMode: "ems" | "wall";
+  flushSideCap?: boolean;
+  forceFlatLayers?: boolean;
+}
+
+const MULTI_START_STRATEGIES: MultiStartStrategy[] = [
+  {
+    id: "ems-weight-wall",
+    label: "EMS · Nặng trước · Sát vách",
+    skuSort: "weight-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.72,
+    heightWeight: 0.28,
+    spaceMode: "ems",
+    flushSideCap: true,
+  },
+  {
+    id: "wall-weight",
+    label: "Wall · Nặng trước · Sát vách",
+    skuSort: "weight-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.72,
+    heightWeight: 0.28,
+    spaceMode: "wall",
+  },
+  {
+    id: "ems-volume-wall",
+    label: "EMS · Thể tích lớn · Sát vách",
+    skuSort: "volume-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.72,
+    heightWeight: 0.28,
+    spaceMode: "ems",
+    flushSideCap: true,
+  },
+  {
+    id: "wall-volume",
+    label: "Wall · Thể tích lớn · Ép ngang",
+    skuSort: "volume-desc",
+    spaceSort: "x-z-y",
+    widthWeight: 0.78,
+    heightWeight: 0.22,
+    spaceMode: "wall",
+  },
+  {
+    id: "ems-tightest-width",
+    label: "EMS · Khít bề ngang nhất",
+    skuSort: "tightest-width",
+    spaceSort: "x-y-z",
+    widthWeight: 0.85,
+    heightWeight: 0.15,
+    spaceMode: "ems",
+    flushSideCap: true,
+  },
+  {
+    id: "wall-tightest-width",
+    label: "Wall · Khít bề ngang nhất",
+    skuSort: "tightest-width",
+    spaceSort: "x-y-z",
+    widthWeight: 0.85,
+    heightWeight: 0.15,
+    spaceMode: "wall",
+  },
+  {
+    id: "wall-qty",
+    label: "Wall · SL lớn · Sát vách",
+    skuSort: "qty-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.65,
+    heightWeight: 0.35,
+    spaceMode: "wall",
+  },
+  {
+    id: "ems-height-balanced",
+    label: "EMS · Cao trước · Cân bằng",
+    skuSort: "height-desc",
+    spaceSort: "y-x-z",
+    widthWeight: 0.6,
+    heightWeight: 0.4,
+    spaceMode: "ems",
+    flushSideCap: true,
+  },
+  {
+    id: "wall-height",
+    label: "Wall · Cao trước · Sát vách",
+    skuSort: "height-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.7,
+    heightWeight: 0.3,
+    spaceMode: "wall",
+  },
+  {
+    id: "ems-footprint-tight",
+    label: "EMS · Đáy lớn · Ép ngang",
+    skuSort: "footprint-desc",
+    spaceSort: "x-z-y",
+    widthWeight: 0.8,
+    heightWeight: 0.2,
+    spaceMode: "ems",
+    flushSideCap: true,
+  },
+];
+
+function nowMs(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
 interface OrientationOption {
@@ -174,93 +287,19 @@ function createEmptyContainerState(
   };
 }
 
-function mergeAdjacentSpaces(spaces: FreeSpace[], gap: number): FreeSpace[] {
-  const valid = spaces.filter((s) => s.l > 10 && s.h > 10 && s.w > 10);
-  const tol = 2;
-  let merged = true;
-  let guard = 0;
-
-  while (merged && guard < 100) {
-    merged = false;
-    guard++;
-    for (let i = 0; i < valid.length; i++) {
-      for (let j = i + 1; j < valid.length; j++) {
-        const a = valid[i];
-        const b = valid[j];
-
-        // Merge along X if (y, h, z, w) match and X-intervals touch/overlap
-        if (
-          Math.abs(a.y - b.y) <= tol &&
-          Math.abs(a.h - b.h) <= tol &&
-          Math.abs(a.z - b.z) <= tol &&
-          Math.abs(a.w - b.w) <= tol
-        ) {
-          const aEnd = a.x + a.l;
-          const bEnd = b.x + b.l;
-          if (a.x <= bEnd + gap + tol && b.x <= aEnd + gap + tol) {
-            const newX = Math.min(a.x, b.x);
-            const newEnd = Math.max(aEnd, bEnd);
-            valid[i] = { ...a, x: newX, l: newEnd - newX };
-            valid.splice(j, 1);
-            merged = true;
-            break;
-          }
-        }
-
-        // Merge along Z if (x, l, y, h) match and Z-intervals touch/overlap
-        if (
-          Math.abs(a.x - b.x) <= tol &&
-          Math.abs(a.l - b.l) <= tol &&
-          Math.abs(a.y - b.y) <= tol &&
-          Math.abs(a.h - b.h) <= tol
-        ) {
-          const aEnd = a.z + a.w;
-          const bEnd = b.z + b.w;
-          if (a.z <= bEnd + gap + tol && b.z <= aEnd + gap + tol) {
-            const newZ = Math.min(a.z, b.z);
-            const newEnd = Math.max(aEnd, bEnd);
-            valid[i] = { ...a, z: newZ, w: newEnd - newZ };
-            valid.splice(j, 1);
-            merged = true;
-            break;
-          }
-        }
-      }
-      if (merged) break;
-    }
-  }
-
-  // Remove any space fully contained in another space
-  return valid.filter((s, idx) => {
-    for (let k = 0; k < valid.length; k++) {
-      if (k === idx) continue;
-      const o = valid[k];
-      if (
-        s.x >= o.x - tol &&
-        s.y >= o.y - tol &&
-        s.z >= o.z - tol &&
-        s.x + s.l <= o.x + o.l + tol &&
-        s.y + s.h <= o.y + o.h + tol &&
-        s.z + s.w <= o.z + o.w + tol
-      ) {
-        return false;
-      }
-    }
-    return true;
-  });
-}
-
 function packPhaseIntoState(
   state: PackSingleContainerState,
   remainingMap: Map<string, number>,
   skuById: Map<string, SkuInput>,
   input: ContainerPlanInput,
   allowedCargoType: CargoType | "any",
-  preferFlatLayers: boolean
+  preferFlatLayers: boolean,
+  strategy: MultiStartStrategy = MULTI_START_STRATEGIES[0]
 ): void {
   const gap = Math.max(0, input.gapMm);
   const gapV = Math.max(0, input.gapVMm);
   const maxPayload = input.checkPayload ? state.spec.maxPayloadKg : Infinity;
+  const useFlat = strategy.forceFlatLayers ?? preferFlatLayers;
 
   const skuOrder = Array.from(remainingMap.keys())
     .filter((id) => {
@@ -272,16 +311,43 @@ function packPhaseIntoState(
     .sort((a, b) => {
       const sa = skuById.get(a)!;
       const sb = skuById.get(b)!;
-      if (sb.weightKg !== sa.weightKg) return sb.weightKg - sa.weightKg;
       const volA = sa.lengthMm * sa.widthMm * sa.heightMm;
       const volB = sb.lengthMm * sb.widthMm * sb.heightMm;
+      const areaA = sa.lengthMm * sa.widthMm;
+      const areaB = sb.lengthMm * sb.widthMm;
+      const qtyA = remainingMap.get(a) || 0;
+      const qtyB = remainingMap.get(b) || 0;
+
+      if (strategy.skuSort === "volume-desc") {
+        return volB - volA || sb.weightKg - sa.weightKg;
+      }
+      if (strategy.skuSort === "footprint-desc") {
+        return areaB - areaA || sb.weightKg - sa.weightKg;
+      }
+      if (strategy.skuSort === "qty-desc") {
+        return qtyB * volB - qtyA * volA;
+      }
+      if (strategy.skuSort === "height-desc") {
+        return sb.heightMm - sa.heightMm || volB - volA;
+      }
+      // default: weight-desc
+      if (sb.weightKg !== sa.weightKg) return sb.weightKg - sa.weightKg;
       return volB - volA;
     });
 
   if (skuOrder.length === 0) return;
 
+  // Minimum SKU dimension for EMS pruning
+  let minSkuDimMm = Infinity;
+  for (const id of skuOrder) {
+    const s = skuById.get(id)!;
+    const { L, W, H } = getEffectiveSkuDims(s);
+    minSkuDimMm = Math.min(minSkuDimMm, L, W, H);
+  }
+  const emsMinDim = Number.isFinite(minSkuDimMm) ? Math.max(20, Math.min(minSkuDimMm, 150)) : 20;
+
   let safetyGuard = 0;
-  while (state.spaces.length > 0 && safetyGuard < 2000) {
+  while (state.spaces.length > 0 && safetyGuard < 1500) {
     safetyGuard++;
 
     let anyRemaining = false;
@@ -293,9 +359,18 @@ function packPhaseIntoState(
     }
     if (!anyRemaining) break;
 
-    state.spaces = mergeAdjacentSpaces(state.spaces, gap);
-
     state.spaces.sort((a, b) => {
+      if (strategy.spaceSort === "x-z-y") {
+        if (a.x !== b.x) return a.x - b.x;
+        if (a.z !== b.z) return a.z - b.z;
+        return a.y - b.y;
+      }
+      if (strategy.spaceSort === "y-x-z") {
+        if (a.y !== b.y) return a.y - b.y;
+        if (a.x !== b.x) return a.x - b.x;
+        return a.z - b.z;
+      }
+      // default: x-y-z
       if (a.x !== b.x) return a.x - b.x;
       if (a.y !== b.y) return a.y - b.y;
       return a.z - b.z;
@@ -305,7 +380,7 @@ function packPhaseIntoState(
 
     for (let sIdx = 0; sIdx < state.spaces.length; sIdx++) {
       const space = state.spaces[sIdx];
-      if (space.l <= 0 || space.h <= 0 || space.w <= 0) {
+      if (space.l < emsMinDim || space.h < emsMinDim || space.w < emsMinDim) {
         state.spaces.splice(sIdx, 1);
         sIdx--;
         continue;
@@ -328,6 +403,7 @@ function packPhaseIntoState(
         const rem = remainingMap.get(skuId) || 0;
         if (rem <= 0) continue;
         const sku = skuById.get(skuId)!;
+        const cargoType: CargoType = sku.cargoType ?? "carton";
 
         const maxByWeight =
           sku.weightKg > 0
@@ -352,7 +428,29 @@ function packPhaseIntoState(
             continue;
           }
 
-          const maxNx = Math.floor((space.l + gap) / (orient.dx + gap));
+          const maxNxRaw = Math.floor((space.l + gap) / (orient.dx + gap));
+          let maxNx = maxNxRaw;
+          // Flush Side-Wall Cap for EMS: when filling a side strip (z > 0) beside an existing
+          // wall on the floor, avoid protruding past that wall into the full-width front zone.
+          if (strategy.flushSideCap && space.z > 1 && space.y <= 1 && state.blocks.length > 0) {
+            let flushEndX = 0;
+            for (let bi = 0; bi < state.blocks.length; bi++) {
+              const pb = state.blocks[bi];
+              if (pb.y <= 1 && pb.z < space.z && pb.x <= space.x + 10) {
+                const pbEndX = pb.x + pb.nx * pb.dx + Math.max(0, pb.nx - 1) * gap;
+                if (pbEndX > space.x + orient.dx && pbEndX > flushEndX) {
+                  flushEndX = pbEndX;
+                }
+              }
+            }
+            if (flushEndX > space.x + orient.dx) {
+              const flushL = flushEndX - space.x;
+              const flushNx = Math.floor((flushL + gap) / (orient.dx + gap));
+              if (flushNx > 0) {
+                maxNx = Math.min(maxNxRaw, flushNx);
+              }
+            }
+          }
           const maxNz = Math.floor((space.w + gap) / (orient.dz + gap));
           let maxNy = Math.floor((effectiveH + gapV) / (orient.dy + gapV));
 
@@ -394,6 +492,7 @@ function packPhaseIntoState(
             sku.orientation !== "fixed" &&
             orient.dx !== orient.dz &&
             space.w >= 1200 &&
+            space.y <= 1 &&
             maxQty >= maxNy * (maxNz + 1)
           ) {
             for (let tryNz = maxNz - 1; tryNz >= Math.max(2, maxNz - 2); tryNz--) {
@@ -416,14 +515,11 @@ function packPhaseIntoState(
             let nz = targetNz;
 
             const layerCap = maxNx * targetNz;
-            // When reserving a side strip for rotated columns of this SKU, size nx using the
-            // combined wall capacity so the main block stays compact (back-to-front) instead of
-            // stretching thin down the entire container length.
             const effectiveWallCols = sideCols > 0 ? targetNz + sideCols : targetNz;
             const wallCap = maxNy * effectiveWallCols;
 
             if (nx * ny * effectiveWallCols > maxQty) {
-              if (preferFlatLayers) {
+              if (useFlat) {
                 if (maxQty >= layerCap) {
                   ny = Math.floor(maxQty / layerCap);
                   nx = maxNx;
@@ -462,6 +558,39 @@ function packPhaseIntoState(
             let spanH = ny * orient.dy + Math.max(0, ny - 1) * gapV;
             let spanW = nz * orient.dz + Math.max(0, nz - 1) * gap;
 
+            // Gravity / Bottom-support guard for elevated EMS (y > 0):
+            // Verify EVERY bottom-layer box is >= 85% supported and cartons never rest on bags.
+            if (space.y > 1) {
+              while (
+                nx > 0 &&
+                !hasValidBlockSupport(
+                  space.x,
+                  space.y,
+                  space.z,
+                  orient.dx,
+                  orient.dz,
+                  nx,
+                  nz,
+                  cargoType,
+                  state.blocks,
+                  gap,
+                  gapV
+                )
+              ) {
+                if (nx >= nz && nx > 1) {
+                  nx--;
+                  spanL = nx * orient.dx + Math.max(0, nx - 1) * gap;
+                } else if (nz > 1) {
+                  nz--;
+                  spanW = nz * orient.dz + Math.max(0, nz - 1) * gap;
+                } else {
+                  nx = 0;
+                  break;
+                }
+              }
+              if (nx <= 0 || nz <= 0) continue;
+            }
+
             while (
               ny > 0 &&
               hitsCornerCasting(
@@ -487,11 +616,15 @@ function packPhaseIntoState(
             const blockVol = count * orient.dx * orient.dy * orient.dz;
             const effectiveWidthEfficiency = Math.min(1, (spanW + sideBonusW) / Math.max(1, space.w));
             const heightEfficiency = spanH / Math.max(1, space.h);
-            const wallDensity = effectiveWidthEfficiency * 0.72 + heightEfficiency * 0.28;
-            // Weight combined footprint so reserving a rotated side strip is rewarded fairly
+            const wallDensity =
+              effectiveWidthEfficiency * strategy.widthWeight +
+              heightEfficiency * strategy.heightWeight;
             const footprintMultiplier =
               sideBonusW > 0 ? Math.min(1.25, (spanW + sideBonusW) / Math.max(1, spanW)) : 1;
-            const score = blockVol * footprintMultiplier * (0.3 + 0.7 * wallDensity * wallDensity);
+            const score =
+              strategy.skuSort === "tightest-width"
+                ? Math.pow(wallDensity, 3) * footprintMultiplier * (0.5 + 0.5 * (blockVol / (space.l * space.h * space.w)))
+                : blockVol * footprintMultiplier * (0.3 + 0.7 * wallDensity * wallDensity);
 
             if (!bestCandidate || score > bestCandidate.score) {
               bestCandidate = {
@@ -571,46 +704,58 @@ function packPhaseIntoState(
       state.weightKg += count * sku.weightKg;
       remainingMap.set(sku.id, (remainingMap.get(sku.id) || 0) - count);
 
-      state.spaces.splice(sIdx, 1);
-
-      const usedLWithGap = spanL + gap;
-      const usedWWithGap = spanW + gap;
-      const usedHWithGap = spanH + gapV;
-
-      // 1. Space directly ON TOP of this block
-      if (space.h - usedHWithGap > 10) {
-        state.spaces.push({
-          x: space.x,
-          y: space.y + usedHWithGap,
-          z: space.z,
-          l: spanL,
-          h: space.h - usedHWithGap,
-          w: spanW,
-        });
-      }
-
-      // 2. Space BESIDE this block along Z
-      if (space.w - usedWWithGap > 10) {
-        state.spaces.push({
+      if (strategy.spaceMode === "ems") {
+        // True EMS 6-plane subtraction + dominated-space pruning
+        const placedCuboid: Cuboid = {
           x: space.x,
           y: space.y,
-          z: space.z + usedWWithGap,
-          l: spanL,
-          h: space.h,
-          w: space.w - usedWWithGap,
-        });
-      }
-
-      // 3. Space IN FRONT of this block along X (toward door)
-      if (space.l - usedLWithGap > 10) {
-        state.spaces.push({
-          x: space.x + usedLWithGap,
-          y: space.y,
           z: space.z,
-          l: space.l - usedLWithGap,
-          h: space.h,
-          w: space.w,
-        });
+          l: spanL + gap,
+          h: spanH + gapV,
+          w: spanW + gap,
+        };
+        state.spaces = pruneDominatedEms(
+          subtractCuboidFromEms(state.spaces, placedCuboid, emsMinDim),
+          emsMinDim,
+          120
+        );
+      } else {
+        // Wall-Building guillotine split (keeps side strips flush with wall length)
+        state.spaces.splice(sIdx, 1);
+        const usedLWithGap = spanL + gap;
+        const usedWWithGap = spanW + gap;
+        const usedHWithGap = spanH + gapV;
+
+        if (space.h - usedHWithGap >= emsMinDim) {
+          state.spaces.push({
+            x: space.x,
+            y: space.y + usedHWithGap,
+            z: space.z,
+            l: spanL,
+            h: space.h - usedHWithGap,
+            w: spanW,
+          });
+        }
+        if (space.w - usedWWithGap >= emsMinDim) {
+          state.spaces.push({
+            x: space.x,
+            y: space.y,
+            z: space.z + usedWWithGap,
+            l: spanL,
+            h: space.h,
+            w: space.w - usedWWithGap,
+          });
+        }
+        if (space.l - usedLWithGap >= emsMinDim) {
+          state.spaces.push({
+            x: space.x + usedLWithGap,
+            y: space.y,
+            z: space.z,
+            l: space.l - usedLWithGap,
+            h: space.h,
+            w: space.w,
+          });
+        }
       }
 
       placedInPass = true;
@@ -625,7 +770,8 @@ function packIntoContainerState(
   state: PackSingleContainerState,
   remainingMap: Map<string, number>,
   skuById: Map<string, SkuInput>,
-  input: ContainerPlanInput
+  input: ContainerPlanInput,
+  strategy: MultiStartStrategy = MULTI_START_STRATEGIES[0]
 ): void {
   const hasCartons = Array.from(remainingMap.entries()).some(
     ([id, q]) => q > 0 && (skuById.get(id)?.cargoType ?? "carton") === "carton"
@@ -643,10 +789,10 @@ function packIntoContainerState(
   if (hasCartons && hasBags) {
     // Mixed Load Rule ("Thùng ở trong, Bao ở ngoài"):
     // Phase 1: Pack rigid cartons tightly wall-to-wall from back wall (x = 0).
-    packPhaseIntoState(state, remainingMap, skuById, input, "carton", false);
+    packPhaseIntoState(state, remainingMap, skuById, input, "carton", false, strategy);
 
     // Clean zone boundary before Phase 2:
-    // Prevent soft PP bags from being wedged into narrow side slits beside cartons at the back wall.
+    // Enforce clean "Thùng ở trong, Bao ở ngoài" boundary on the floor.
     const gap = Math.max(0, input.gapMm);
     const cartonMaxX = state.boxes.reduce(
       (maxX, b) => (b.cargoType === "carton" ? Math.max(maxX, b.x + b.dx) : maxX),
@@ -657,8 +803,6 @@ function packIntoContainerState(
       const cleanedSpaces: FreeSpace[] = [];
       for (const sp of state.spaces) {
         if (sp.y === 0 && sp.x < cartonMaxX - 5) {
-          // Enforce clean "Thùng ở trong, Bao ở ngoài" boundary on the floor:
-          // Never wedge soft bags into side strips inside the carton zone.
           if (sp.x + sp.l > cartonMaxX + gap + 50) {
             cleanedSpaces.push({
               ...sp,
@@ -670,15 +814,103 @@ function packIntoContainerState(
         }
         cleanedSpaces.push(sp);
       }
-      state.spaces = mergeAdjacentSpaces(cleanedSpaces, gap);
+      state.spaces = pruneDominatedEms(cleanedSpaces, 20, 120);
     }
 
-    // Phase 2: Pack soft bags cleanly in the outer zone (toward door) & on wide flat decks.
-    packPhaseIntoState(state, remainingMap, skuById, input, "bag", false);
+    // Phase 2: Pack soft bags cleanly in the outer zone (toward door) & on supported carton decks.
+    packPhaseIntoState(state, remainingMap, skuById, input, "bag", false, strategy);
   } else {
     const preferFlatLayers = initialRemainingVolMm3 < containerVolMm3 * 0.65;
-    packPhaseIntoState(state, remainingMap, skuById, input, "any", preferFlatLayers);
+    packPhaseIntoState(state, remainingMap, skuById, input, "any", preferFlatLayers, strategy);
   }
+}
+
+function scoreContainerState(state: PackSingleContainerState): number {
+  let volMm3 = 0;
+  let sumWX = 0;
+  let sumWZ = 0;
+  let totalW = 0;
+
+  for (let i = 0; i < state.boxes.length; i++) {
+    const b = state.boxes[i];
+    volMm3 += b.dx * b.dy * b.dz;
+    const w = b.weightKg > 0 ? b.weightKg : 1;
+    totalW += w;
+    sumWX += w * (b.x + b.dx / 2);
+    sumWZ += w * (b.z + b.dz / 2);
+  }
+
+  const containerVolMm3 = state.spec.innerL * state.spec.innerW * state.spec.innerH;
+  const fillRatio = containerVolMm3 > 0 ? volMm3 / containerVolMm3 : 0;
+
+  let cogPenalty = 0;
+  if (totalW > 0) {
+    const cogXPct = (sumWX / totalW / state.spec.innerL) * 100;
+    const cogZPct = (sumWZ / totalW / state.spec.innerW) * 100;
+    cogPenalty = Math.abs(cogXPct - 50) * 0.0002 + Math.abs(cogZPct - 50) * 0.0004;
+  }
+
+  // Primary: fillRatio (1000x), Secondary: box count (0.01x), Tertiary: CoG & fewer cohesive blocks
+  const blockPenalty = state.blocks.length * 0.002;
+  return fillRatio * 1000 + state.boxes.length * 0.001 - cogPenalty - blockPenalty;
+}
+
+function packIntoContainerOptimal(
+  spec: ContainerSpec,
+  remainingMap: Map<string, number>,
+  skuById: Map<string, SkuInput>,
+  input: ContainerPlanInput,
+  useMultiStart: boolean,
+  budgetMs = 200
+): {
+  state: PackSingleContainerState;
+  remainingMap: Map<string, number>;
+  strategiesTried: number;
+  winningStrategy: string;
+} {
+  if (!useMultiStart) {
+    const state = createEmptyContainerState(spec, input);
+    const remClone = new Map(remainingMap);
+    packIntoContainerState(state, remClone, skuById, input, MULTI_START_STRATEGIES[0]);
+    return {
+      state,
+      remainingMap: remClone,
+      strategiesTried: 1,
+      winningStrategy: MULTI_START_STRATEGIES[0].id,
+    };
+  }
+
+  const startMs = nowMs();
+  let bestState: PackSingleContainerState | null = null;
+  let bestRem: Map<string, number> | null = null;
+  let bestScore = -Infinity;
+  let winningStrategy = MULTI_START_STRATEGIES[0].id;
+  let strategiesTried = 0;
+
+  for (let i = 0; i < MULTI_START_STRATEGIES.length; i++) {
+    if (i > 0 && nowMs() - startMs >= budgetMs) break;
+
+    const strat = MULTI_START_STRATEGIES[i];
+    const candidateState = createEmptyContainerState(spec, input);
+    const candidateRem = new Map(remainingMap);
+    packIntoContainerState(candidateState, candidateRem, skuById, input, strat);
+    strategiesTried++;
+
+    const score = scoreContainerState(candidateState);
+    if (!bestState || score > bestScore) {
+      bestScore = score;
+      bestState = candidateState;
+      bestRem = candidateRem;
+      winningStrategy = strat.id;
+    }
+  }
+
+  return {
+    state: bestState ?? createEmptyContainerState(spec, input),
+    remainingMap: bestRem ?? new Map(remainingMap),
+    strategiesTried,
+    winningStrategy,
+  };
 }
 
 function finalizeContainer(
@@ -812,10 +1044,13 @@ function finalizeContainer(
 
 function packSequence(
   specs: ContainerSpec[],
-  input: ContainerPlanInput
+  input: ContainerPlanInput,
+  useMultiStart = true
 ): {
   states: PackSingleContainerState[];
   remainingMap: Map<string, number>;
+  strategiesTried: number;
+  winningStrategy: string;
 } {
   const skuById = new Map<string, SkuInput>();
   const remainingMap = new Map<string, number>();
@@ -827,12 +1062,15 @@ function packSequence(
   }
 
   const states: PackSingleContainerState[] = [];
+  let totalStrategiesTried = 0;
+  let lastWinningStrategy = MULTI_START_STRATEGIES[0].id;
+  const perContBudgetMs = Math.max(80, Math.floor(220 / Math.max(1, specs.length)));
 
   for (let i = 0; i < specs.length; i++) {
     const spec = specs[i];
-    const state = createEmptyContainerState(spec, input);
 
     if (input.splitStrategy === "first-full-mix" && i === 0) {
+      const state = createEmptyContainerState(spec, input);
       const firstBatch = new Map<string, number>();
       for (const item of input.items) {
         const rem = remainingMap.get(item.id) || 0;
@@ -852,6 +1090,8 @@ function packSequence(
         }
       }
       packIntoContainerState(state, remainingMap, skuById, input);
+      states.push(state);
+      totalStrategiesTried += 1;
     } else if (input.splitStrategy === "all-balanced" && specs.length > 1) {
       const remainingContainers = specs.length - i;
       const sliceBatch = new Map<string, number>();
@@ -862,30 +1102,60 @@ function packSequence(
           remainingMap.set(id, rem - share);
         }
       }
-      packIntoContainerState(state, sliceBatch, skuById, input);
-      for (const [id, left] of sliceBatch.entries()) {
+      const opt = packIntoContainerOptimal(
+        spec,
+        sliceBatch,
+        skuById,
+        input,
+        useMultiStart,
+        perContBudgetMs
+      );
+      for (const [id, left] of opt.remainingMap.entries()) {
         if (left > 0) remainingMap.set(id, (remainingMap.get(id) || 0) + left);
       }
+      states.push(opt.state);
+      totalStrategiesTried += opt.strategiesTried;
+      lastWinningStrategy = opt.winningStrategy;
     } else {
-      packIntoContainerState(state, remainingMap, skuById, input);
+      const opt = packIntoContainerOptimal(
+        spec,
+        remainingMap,
+        skuById,
+        input,
+        useMultiStart,
+        perContBudgetMs
+      );
+      states.push(opt.state);
+      remainingMap.clear();
+      for (const [id, left] of opt.remainingMap.entries()) {
+        remainingMap.set(id, left);
+      }
+      totalStrategiesTried += opt.strategiesTried;
+      lastWinningStrategy = opt.winningStrategy;
     }
-
-    states.push(state);
 
     const anyLeft = Array.from(remainingMap.values()).some((v) => v > 0);
     if (!anyLeft) break;
   }
 
-  return { states, remainingMap };
+  return {
+    states,
+    remainingMap,
+    strategiesTried: totalStrategiesTried,
+    winningStrategy: lastWinningStrategy,
+  };
 }
 
 function packSingleTypeUntilDone(
   typeId: ContainerTypeId,
   input: ContainerPlanInput,
-  maxContainers = 20
+  maxContainers = 20,
+  useMultiStart = false
 ): {
   states: PackSingleContainerState[];
   remainingMap: Map<string, number>;
+  strategiesTried: number;
+  winningStrategy: string;
 } {
   const spec = CONTAINER_SPECS[typeId];
   const skuById = new Map<string, SkuInput>();
@@ -898,25 +1168,47 @@ function packSingleTypeUntilDone(
   }
 
   const states: PackSingleContainerState[] = [];
+  let totalStrategiesTried = 0;
+  let lastWinningStrategy = MULTI_START_STRATEGIES[0].id;
+
   for (let i = 0; i < maxContainers; i++) {
     const anyLeft = Array.from(remainingMap.values()).some((v) => v > 0);
     if (!anyLeft) break;
 
-    const state = createEmptyContainerState(spec, input);
     const beforeTotal = Array.from(remainingMap.values()).reduce((s, v) => s + v, 0);
-    packIntoContainerState(state, remainingMap, skuById, input);
-    const afterTotal = Array.from(remainingMap.values()).reduce((s, v) => s + v, 0);
+    const opt = packIntoContainerOptimal(
+      spec,
+      remainingMap,
+      skuById,
+      input,
+      useMultiStart,
+      120
+    );
+    const afterTotal = Array.from(opt.remainingMap.values()).reduce((s, v) => s + v, 0);
 
     if (afterTotal === beforeTotal) break;
-    states.push(state);
+    states.push(opt.state);
+    remainingMap.clear();
+    for (const [id, left] of opt.remainingMap.entries()) {
+      remainingMap.set(id, left);
+    }
+    totalStrategiesTried += opt.strategiesTried;
+    lastWinningStrategy = opt.winningStrategy;
   }
 
-  return { states, remainingMap };
+  return {
+    states,
+    remainingMap,
+    strategiesTried: totalStrategiesTried,
+    winningStrategy: lastWinningStrategy,
+  };
 }
 
 function selectAutoContainers(input: ContainerPlanInput): {
   states: PackSingleContainerState[];
   remainingMap: Map<string, number>;
+  strategiesTried: number;
+  winningStrategy: string;
 } {
   const allowed: ContainerTypeId[] =
     input.allowedTypes.length > 0 ? input.allowedTypes : ["40HC"];
@@ -924,6 +1216,8 @@ function selectAutoContainers(input: ContainerPlanInput): {
   let best: {
     states: PackSingleContainerState[];
     remainingMap: Map<string, number>;
+    strategiesTried: number;
+    winningStrategy: string;
     unplacedCount: number;
     count: number;
     totalVol: number;
@@ -932,6 +1226,8 @@ function selectAutoContainers(input: ContainerPlanInput): {
   const evaluateCandidate = (res: {
     states: PackSingleContainerState[];
     remainingMap: Map<string, number>;
+    strategiesTried: number;
+    winningStrategy: string;
   }) => {
     const unplacedCount = Array.from(res.remainingMap.values()).reduce((s, v) => s + v, 0);
     const count = res.states.length;
@@ -951,7 +1247,7 @@ function selectAutoContainers(input: ContainerPlanInput): {
   };
 
   for (const typeId of allowed) {
-    const res = packSingleTypeUntilDone(typeId, input);
+    const res = packSingleTypeUntilDone(typeId, input, 20, true);
     evaluateCandidate(res);
 
     if (res.states.length >= 2 && typeId !== "20DC" && allowed.includes("20DC")) {
@@ -959,11 +1255,18 @@ function selectAutoContainers(input: ContainerPlanInput): {
         ...Array(res.states.length - 1).fill(CONTAINER_SPECS[typeId]),
         CONTAINER_SPECS["20DC"],
       ];
-      evaluateCandidate(packSequence(mixedSpecs, input));
+      evaluateCandidate(packSequence(mixedSpecs, input, true));
     }
   }
 
-  return best ?? { states: [], remainingMap: new Map() };
+  return (
+    best ?? {
+      states: [],
+      remainingMap: new Map(),
+      strategiesTried: 0,
+      winningStrategy: MULTI_START_STRATEGIES[0].id,
+    }
+  );
 }
 
 function computeExtraFit(
@@ -981,7 +1284,7 @@ function computeExtraFit(
       cargoMode: lastState.cargoMode,
       nylonDeductHMm: lastState.nylonDeductHMm,
       spaces: lastState.spaces.map((s) => ({ ...s })),
-      blocks: [],
+      blocks: lastState.blocks.map((b) => ({ ...b })),
       boxes: [],
       weightKg: lastState.weightKg,
       nextBlockId: 10000,
@@ -1024,10 +1327,12 @@ function diagnoseUnplacedReason(
 }
 
 export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResult {
-  const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const t0 = nowMs();
 
   let states: PackSingleContainerState[];
   let remainingMap: Map<string, number>;
+  let strategiesTried = 1;
+  let winningStrategy = MULTI_START_STRATEGIES[0].id;
 
   if (input.mode === "manual") {
     const manualSpecs: ContainerSpec[] = [];
@@ -1037,13 +1342,17 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
         manualSpecs.push(CONTAINER_SPECS[typeId]);
       }
     }
-    const res = packSequence(manualSpecs, input);
+    const res = packSequence(manualSpecs, input, true);
     states = res.states;
     remainingMap = res.remainingMap;
+    strategiesTried = res.strategiesTried;
+    winningStrategy = res.winningStrategy;
   } else {
     const res = selectAutoContainers(input);
     states = res.states;
     remainingMap = res.remainingMap;
+    strategiesTried = res.strategiesTried;
+    winningStrategy = res.winningStrategy;
   }
 
   const containers = states.map((st, idx) => finalizeContainer(st, idx + 1));
@@ -1099,7 +1408,7 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
   const totalEmptyVolumeM3 = Math.max(0, totalContainerVolumeM3 - totalCargoVolumeM3);
 
   const singleTypeComparisons: SingleTypeComparison[] = CONTAINER_ORDER.map((typeId) => {
-    const res = packSingleTypeUntilDone(typeId, input);
+    const res = packSingleTypeUntilDone(typeId, input, 20, false);
     const unp = Array.from(res.remainingMap.values()).reduce((s, v) => s + v, 0);
     const cVol = res.states.reduce(
       (s, st) => s + (st.spec.innerL * st.spec.innerW * st.spec.innerH) / 1e9,
@@ -1136,7 +1445,7 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
     );
   }
 
-  const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const t1 = nowMs();
 
   return {
     containers,
@@ -1155,5 +1464,9 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
     extraFitInLastContainer,
     singleTypeComparisons,
     computeMs: Math.round(t1 - t0),
+    solverMeta: {
+      strategiesTried,
+      winningStrategy,
+    },
   };
 }

@@ -205,6 +205,10 @@ export interface ContainerPlanResult {
   extraFitInLastContainer: ExtraFitItem[];
   singleTypeComparisons: SingleTypeComparison[];
   computeMs: number;
+  solverMeta?: {
+    strategiesTried: number;
+    winningStrategy: string;
+  };
 }
 
 export interface PalletSpec {
