@@ -1220,6 +1220,10 @@ export function ContainerCalculator() {
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {result.containers.map((c, idx) => {
                 const isActive = idx === activeContainerIdx;
+                const remainingPayloadT = Math.max(
+                  0,
+                  (c.spec.maxPayloadKg - c.totalWeightKg) / 1000
+                );
                 return (
                   <button
                     key={c.index}
@@ -1231,16 +1235,33 @@ export function ContainerCalculator() {
                         : "border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
                     }`}
                   >
-                    <div className="text-xs font-extrabold">
-                      Cont {c.index} · {c.spec.shortName}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold">
+                        Cont {c.index} · {c.spec.shortName}
+                      </span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          isActive
+                            ? "bg-white/15 text-emerald-300"
+                            : "bg-[#eef7f1] text-[#217d3d]"
+                        }`}
+                      >
+                        {fmt(c.fillPct, 0)}%
+                      </span>
                     </div>
                     <div
                       className={`mt-0.5 text-[11px] font-medium ${
-                        isActive ? "text-stone-300" : "text-slate-500"
+                        isActive ? "text-stone-200" : "text-slate-600"
                       }`}
                     >
-                      {fmtInt(c.totalBoxes)} đv · {fmt(c.totalWeightKg / 1000, 1)}t ·{" "}
-                      {fmt(c.fillPct, 0)}%
+                      Chứa: {fmtInt(c.totalBoxes)} đv · {fmt(c.totalWeightKg / 1000, 1)}t
+                    </div>
+                    <div
+                      className={`text-[10px] ${
+                        isActive ? "text-amber-300" : "text-amber-700"
+                      }`}
+                    >
+                      Còn trống: {fmt(c.emptyVolumeM3, 1)} m³ · dư tải {fmt(remainingPayloadT, 1)}t
                     </div>
                   </button>
                 );
@@ -1286,18 +1307,105 @@ export function ContainerCalculator() {
                     <p className="text-[11px] text-slate-500">
                       Lòng {fmtInt(activeContainer.spec.innerL)} ×{" "}
                       {fmtInt(activeContainer.spec.innerW)} ×{" "}
-                      {fmtInt(activeContainer.spec.innerH)} mm · Lấp{" "}
-                      <strong className="text-[#217d3d]">
-                        {fmt(activeContainer.fillPct, 1)}%
-                      </strong>{" "}
-                      · {fmt(activeContainer.totalWeightKg / 1000, 2)} tấn · Trống{" "}
-                      {fmt(activeContainer.emptyVolumeM3, 2)} m³
+                      {fmtInt(activeContainer.spec.innerH)} mm · Tải tối đa{" "}
+                      {fmt(activeContainer.spec.maxPayloadKg / 1000, 1)} tấn
                     </p>
                   </div>
                   <span className="text-[11px] text-slate-400">
                     {result.computeMs} ms
                   </span>
                 </div>
+
+                {/* 4-KPI Per-Container Strip: Contains vs Remaining Capacity vs Overflow */}
+                <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="rounded-lg border border-[#cbe3d4] bg-[#eef7f1]/70 px-3 py-2">
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      Đang chứa (Cont {activeContainer.index})
+                    </div>
+                    <div className="text-sm font-extrabold text-[#217d3d]">
+                      {fmtInt(activeContainer.totalBoxes)} đv
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      {fmt(activeContainer.totalWeightKg / 1000, 2)} tấn · {fmt(activeContainer.fillPct, 1)}%
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2">
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      Thể tích còn thừa
+                    </div>
+                    <div className="text-sm font-extrabold text-amber-800">
+                      {fmt(activeContainer.emptyVolumeM3, 2)} m³
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      Trống {fmt(Math.max(0, 100 - activeContainer.fillPct), 1)}% lòng cont
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2">
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      Tải trọng còn dư
+                    </div>
+                    <div className="text-sm font-extrabold text-sky-800">
+                      {fmt(
+                        Math.max(
+                          0,
+                          (activeContainer.spec.maxPayloadKg - activeContainer.totalWeightKg) /
+                            1000
+                        ),
+                        2
+                      )}{" "}
+                      tấn
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      Còn hở cửa {fmtInt(activeContainer.doorGapMm)} mm
+                    </div>
+                  </div>
+
+                  <div
+                    className={`rounded-lg border px-3 py-2 ${
+                      activeContainerBreakdown.totalUnplaced > 0
+                        ? "border-red-200 bg-red-50/70"
+                        : activeContainerBreakdown.totalNotInCont > 0
+                          ? "border-orange-200 bg-orange-50/70"
+                          : "border-stone-200 bg-stone-50"
+                    }`}
+                  >
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      Hàng thừa ngoài Cont {activeContainer.index}
+                    </div>
+                    <div
+                      className={`text-sm font-extrabold ${
+                        activeContainerBreakdown.totalUnplaced > 0
+                          ? "text-red-700"
+                          : activeContainerBreakdown.totalNotInCont > 0
+                            ? "text-orange-800"
+                            : "text-slate-500"
+                      }`}
+                    >
+                      {fmtInt(activeContainerBreakdown.totalNotInCont)} đv
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      {activeContainerBreakdown.totalNotInCont === 0
+                        ? "Không thừa hàng"
+                        : `${
+                            activeContainerBreakdown.totalOtherConts > 0
+                              ? `${fmtInt(activeContainerBreakdown.totalOtherConts)} ở cont khác`
+                              : ""
+                          }${
+                            activeContainerBreakdown.totalOtherConts > 0 &&
+                            activeContainerBreakdown.totalUnplaced > 0
+                              ? " · "
+                              : ""
+                          }${
+                            activeContainerBreakdown.totalUnplaced > 0
+                              ? `${fmtInt(activeContainerBreakdown.totalUnplaced)} chưa xếp`
+                              : ""
+                          }`}
+                    </div>
+                  </div>
+                </div>
+
                 <Container3DViewer container={activeContainer} />
               </section>
 
