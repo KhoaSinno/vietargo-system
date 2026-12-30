@@ -13,9 +13,11 @@
 | **Phase 0** | *(Baseline Completed)* | Next.js 15 + Tailwind v4 + Three.js + Web Worker baseline for `/xep-container` & `/xep-pallet` (100% parity with XNK Academy, verified with Vitest & Chrome DevTools). | Done |
 | **Phase 1** | [phase_1_core_foundation_db_storage_rbac.md](./phase_1_core_foundation_db_storage_rbac.md) | PostgreSQL 16 + Prisma `6.19.3` full schema, 3-Tier RBAC (`SUPER_ADMIN`, `ADMIN`, `STAFF`), HttpOnly JWT Auth, Cloudflare R2 presigned upload, VietArgo brand theme (`#217d3d`). | Done |
 | **Phase 2** | [phase_2_3d_packing_charcoal_engine.md](./phase_2_3d_packing_charcoal_engine.md) | Charcoal export 3D rules: `-20 cm` nylon wrap mode vs Standard, two-phase zoning (`Cartons inside` / `PP Bags outside`), bag bulge/compression tolerance, top corner castings, Packed vs. Unplaced table, Save-to-CONT. | Done |
+| **Phase 2.1** | [phase_2_1_ems_multistart_packing_solver.md](./phase_2_1_ems_multistart_packing_solver.md) | Upgrade 3D packing engine to **True Empty Maximal Spaces (EMS)** + **Time-Budgeted Multi-Start Block Search** (`<= 250 ms` Web Worker budget), 85%+ bottom-support gravity guard, zero-overlap verification, and multi-SKU fill optimization. | Planned |
 | **Phase 3** | [phase_3_admin_cont_lifecycle_costing_fx.md](./phase_3_admin_cont_lifecycle_costing_fx.md) | Admin CONT 2-Stage Lifecycle (Stage 1 Planning -> Stage 2 Actual Export 1–2 months later), Cost of Goods (`"Giá xưởng"` variants/multi-supplier + optional `"Giá bao bì"`), 17-row Local Charges & `O.F` Excel engine (Green fixed vs Per-Cont, 0%/8% VAT), Dual-Snapshot USD/VND FX API, FOB / CFR / CIF calculator. | Done |
 | **Phase 4** | [phase_4_reporting_tracking_seo.md](./phase_4_reporting_tracking_seo.md) | Boss Report (Excel/PDF multi-cont Net Weight table + 6-photo pages), Buyer Packing List Report (zero cost leakage), White-label `/tracking` portal (Booking/B/L/Cont lookup + Point-to-Point Vessel Schedule Finder across 19 Vietnam shipping lines), WordPress `vietargo.com` subdomain & SEO JSON-LD bridge. | Done |
 | **Phase 5** | [phase_5_devops_dokploy_cicd_domain.md](./phase_5_devops_dokploy_cicd_domain.md) | Production `Dockerfile` (Next.js standalone), `/api/health`, GitHub Actions CI/CD -> Dokploy Webhook auto-deploy, PostgreSQL 16 + backups, subdomain DNS (`app.vietargo.com`) & Traefik Let's Encrypt SSL. | Done |
+| **Phase 6** | [phase_6_performance_and_reactivity.md](./phase_6_performance_and_reactivity.md) | Performance & Zero-F5 Reactivity: On-Demand WebGL rendering (0% idle GPU) + disposal, Three.js dynamic code-splitting, memoized inputs + `startTransition`, `force-dynamic` + `revalidatePath` + `apiFetch(no-store)` + Optimistic UI, route skeletons, and Prisma 6 composite indexes. | Planned |
 
 ---
 
@@ -28,6 +30,8 @@ flowchart LR
     P1 --> P3["Phase 3<br/>Admin CONT Lifecycle · Costing · FX"]
     P2 --> P3
     P3 --> P4["Phase 4<br/>Boss/Buyer Reports · Tracking · SEO"]
+    P4 --> P5["Phase 5<br/>Dokploy Docker · CI/CD · SSL"]
+    P5 --> P6["Phase 6<br/>Performance · On-Demand 3D · Zero-F5"]
 ```
 
 ---
