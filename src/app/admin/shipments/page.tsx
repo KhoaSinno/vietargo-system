@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, Camera, Package, Plus } from "lucide-react";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
+import { SeedDemoShipmentsButton } from "@/components/admin/SeedDemoShipmentsButton";
 
 export const dynamic = "force-dynamic";
 
@@ -43,13 +44,16 @@ export default async function AdminShipmentsPage() {
             Hồ sơ Container
           </h1>
         </div>
-        <Link
-          href="/admin/shipments/new"
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1a6531]"
-        >
-          <Plus className="h-4 w-4" />
-          Khởi tạo CONT mới (GĐ 1)
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <SeedDemoShipmentsButton />
+          <Link
+            href="/admin/shipments/new"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1a6531]"
+          >
+            <Plus className="h-4 w-4" />
+            Khởi tạo CONT mới (GĐ 1)
+          </Link>
+        </div>
       </div>
 
       {shipments.length === 0 ? (

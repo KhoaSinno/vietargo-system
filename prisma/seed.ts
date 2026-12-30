@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { PrismaClient, UserRole, CommodityType } from "@prisma/client";
+import { seedDemoShipments } from "../src/lib/demo-shipments";
 
 const prisma = new PrismaClient();
 
@@ -166,7 +167,12 @@ async function main() {
     },
   });
 
-  console.log(`Seed completed. Super Admin: ${email}`);
+  // Seed 3 realistic demo shipments (including exact Excel local charges from image.png)
+  const demoRes = await seedDemoShipments(prisma);
+
+  console.log(
+    `Seed completed. Super Admin: ${email}. Demo shipments created: ${demoRes.createdCodes.join(", ") || "none"} (skipped: ${demoRes.skippedCodes.join(", ") || "none"}).`,
+  );
 }
 
 main()
