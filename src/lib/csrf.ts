@@ -9,16 +9,35 @@
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+function getExpectedOrigin(request: Request): string | null {
+  try {
+    const url = new URL(request.url);
+    const forwardedProto = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim();
+    const forwardedHost =
+      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+      request.headers.get("host")?.trim();
+
+    if (forwardedHost) {
+      const proto = forwardedProto || url.protocol.replace(":", "") || "https";
+      return `${proto}://${forwardedHost}`;
+    }
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
 export function verifySameOrigin(request: Request): boolean {
   const method = request.method.toUpperCase();
   if (SAFE_METHODS.has(method)) {
     return true;
   }
 
-  let expectedOrigin: string;
-  try {
-    expectedOrigin = new URL(request.url).origin;
-  } catch {
+  const expectedOrigin = getExpectedOrigin(request);
+  if (!expectedOrigin) {
     return false;
   }
 

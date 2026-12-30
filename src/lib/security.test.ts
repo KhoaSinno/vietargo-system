@@ -27,6 +27,20 @@ describe("Phase 7 Security Hardening", () => {
       expect(verifySameOrigin(req)).toBe(true);
     });
 
+    it("allows same-origin POST requests behind HTTPS reverse proxy (Dokploy/Traefik)", () => {
+      const req = new Request("http://0.0.0.0:3000/api/auth/login", {
+        method: "POST",
+        headers: {
+          host: "app.vietargo.com",
+          "x-forwarded-proto": "https",
+          "x-forwarded-host": "app.vietargo.com",
+          origin: "https://app.vietargo.com",
+          "sec-fetch-site": "same-origin",
+        },
+      });
+      expect(verifySameOrigin(req)).toBe(true);
+    });
+
     it("rejects sibling-subdomain (same-site) POST requests from vietargo.com", () => {
       const req = new Request("https://app.vietargo.com/api/admin/shipments", {
         method: "POST",
