@@ -25,12 +25,12 @@ export default function RootLayout({
       <body className="min-h-screen antialiased">
         <SiteHeader />
 
-        <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-8">
+        <main className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6">
           {children}
         </main>
 
         <footer className="mt-12 border-t border-[#e9e2d5] bg-white py-6 text-center text-xs text-slate-500 print:hidden">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
+          <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
             <div>
               © {new Date().getFullYear()}{" "}
               <a

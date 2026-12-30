@@ -324,7 +324,32 @@ export function CatalogManager() {
                 </form>
               </Modal>
 
-              <div className="overflow-x-auto">
+              {/* Mobile Cards: Hãng tàu */}
+              <div className="space-y-2 md:hidden">
+                {shippingLines.map((l, idx) => (
+                  <div
+                    key={l.id}
+                    className="rounded-lg border border-[#e9e2d5] bg-[#fffbf6]/60 p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#0d1b2a]">
+                        {idx + 1}. {l.name}
+                      </span>
+                      <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-600">
+                        {l.scacCode || "—"}
+                      </span>
+                    </div>
+                    {l.trackingUrl && (
+                      <div className="mt-1 truncate text-[11px] text-slate-500">
+                        {l.trackingUrl}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table: Hãng tàu */}
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
@@ -344,7 +369,7 @@ export function CatalogManager() {
                         <td className="px-3 py-2 font-mono text-xs text-slate-600">
                           {l.scacCode || "—"}
                         </td>
-                        <td className="py-2 pl-3 text-xs text-slate-500 truncate max-w-[260px]">
+                        <td className="max-w-[260px] truncate py-2 pl-3 text-xs text-slate-500">
                           {l.trackingUrl || "—"}
                         </td>
                       </tr>
@@ -451,28 +476,47 @@ export function CatalogManager() {
                 </form>
               </Modal>
 
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
-                    <th className="py-2 pr-3">Tên NCC</th>
-                    <th className="px-3 py-2">Điện thoại</th>
-                    <th className="py-2 pl-3">Địa chỉ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {suppliers.map((s) => (
-                    <tr key={s.id}>
-                      <td className="py-2 pr-3 font-semibold">{s.name}</td>
-                      <td className="px-3 py-2 text-slate-600">
-                        {s.phone || "—"}
-                      </td>
-                      <td className="py-2 pl-3 text-slate-600">
-                        {s.address || "—"}
-                      </td>
+              {/* Mobile Cards: Nhà cung cấp */}
+              <div className="space-y-2 md:hidden">
+                {suppliers.map((s) => (
+                  <div
+                    key={s.id}
+                    className="rounded-lg border border-[#e9e2d5] bg-[#fffbf6]/60 p-3 text-xs"
+                  >
+                    <div className="font-bold text-[#0d1b2a]">{s.name}</div>
+                    <div className="mt-1 flex flex-wrap justify-between gap-2 text-slate-600">
+                      <span>{s.phone || "—"}</span>
+                      <span>{s.address || "—"}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table: Nhà cung cấp */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
+                      <th className="py-2 pr-3">Tên NCC</th>
+                      <th className="px-3 py-2">Điện thoại</th>
+                      <th className="py-2 pl-3">Địa chỉ</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {suppliers.map((s) => (
+                      <tr key={s.id}>
+                        <td className="py-2 pr-3 font-semibold">{s.name}</td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {s.phone || "—"}
+                        </td>
+                        <td className="py-2 pl-3 text-slate-600">
+                          {s.address || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 

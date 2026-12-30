@@ -32,7 +32,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-30 shadow-xs print:hidden">
       {/* Row 1: Exact vietargo.com WordPress Main Header (#217d3d) */}
       <div className="bg-[#217d3d] text-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3 py-2.5 sm:px-6 sm:py-3">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-3 py-2.5 sm:px-6 sm:py-3">
           {/* Official White Horizontal VietArgo Logo -> links seamlessly back to vietargo.com */}
           <a
             href="https://vietargo.com/"
@@ -113,7 +113,7 @@ export function SiteHeader() {
 
       {/* Row 2: App Tools Sub-Bar (seamless extension for 3D Tools, Tracking & CMS) */}
       <div className="border-b border-[#e9e2d5] bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:px-6">
           <nav
             aria-label="VietArgo Logistics Tools"
             className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:gap-2 sm:overflow-visible sm:pb-0"

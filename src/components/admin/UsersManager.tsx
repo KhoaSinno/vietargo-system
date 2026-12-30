@@ -327,8 +327,8 @@ export function UsersManager() {
         </form>
       </Modal>
 
-      {/* Users Table */}
-      <div className="overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white p-5">
+      {/* Users List (Mobile Cards + Desktop Table) */}
+      <div className="rounded-xl border border-[#e9e2d5] bg-white p-4 sm:p-5">
         {loading ? (
           <p className="text-sm text-slate-500">Đang tải danh sách...</p>
         ) : users.length === 0 ? (
@@ -336,24 +336,32 @@ export function UsersManager() {
             Chưa có tài khoản nào trong cơ sở dữ liệu.
           </p>
         ) : (
-          <table className="w-full min-w-[600px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
-                <th className="py-2 pr-3">Họ tên</th>
-                <th className="px-3 py-2">Email</th>
-                <th className="px-3 py-2">Vai trò</th>
-                <th className="px-3 py-2">Trạng thái</th>
-                <th className="py-2 pl-3 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">
+          <>
+            {/* Mobile Cards (< md) */}
+            <div className="space-y-2.5 md:hidden">
               {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="py-2.5 pr-3 font-semibold text-[#0d1b2a]">
-                    {u.fullName}
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-600">{u.email}</td>
-                  <td className="px-3 py-2.5">
+                <div
+                  key={u.id}
+                  className="space-y-2.5 rounded-lg border border-[#e9e2d5] bg-[#fffbf6]/60 p-3 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-[#0d1b2a]">
+                        {u.fullName}
+                      </div>
+                      <div className="truncate text-slate-500">{u.email}</div>
+                    </div>
+                    {u.isActive ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#eef7f1] px-2 py-0.5 text-[11px] font-bold text-[#217d3d]">
+                        <UserCheck className="h-3 w-3" /> Hoạt động
+                      </span>
+                    ) : (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">
+                        <UserX className="h-3 w-3" /> Đã khóa
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-[#e9e2d5] pt-2">
                     <select
                       value={u.role}
                       onChange={(e) =>
@@ -364,31 +372,75 @@ export function UsersManager() {
                       <option value="STAFF">Nhân viên</option>
                       <option value="ADMIN">Admin</option>
                     </select>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    {u.isActive ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#eef7f1] px-2.5 py-0.5 text-xs font-bold text-[#217d3d]">
-                        <UserCheck className="h-3 w-3" /> Hoạt động
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700">
-                        <UserX className="h-3 w-3" /> Đã khóa
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2.5 pl-3 text-right">
                     <button
                       type="button"
                       onClick={() => handleToggleActive(u)}
-                      className="rounded-lg border border-[#d6cfc2] px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                      className="rounded-lg border border-[#d6cfc2] bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
                     >
                       {u.isActive ? "Khóa" : "Mở khóa"}
                     </button>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
+                    <th className="py-2 pr-3">Họ tên</th>
+                    <th className="px-3 py-2">Email</th>
+                    <th className="px-3 py-2">Vai trò</th>
+                    <th className="px-3 py-2">Trạng thái</th>
+                    <th className="py-2 pl-3 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {users.map((u) => (
+                    <tr key={u.id}>
+                      <td className="py-2.5 pr-3 font-semibold text-[#0d1b2a]">
+                        {u.fullName}
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-600">{u.email}</td>
+                      <td className="px-3 py-2.5">
+                        <select
+                          value={u.role}
+                          onChange={(e) =>
+                            handleRoleChange(u, e.target.value as AppRole)
+                          }
+                          className="rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs font-semibold"
+                        >
+                          <option value="STAFF">Nhân viên</option>
+                          <option value="ADMIN">Admin</option>
+                        </select>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5">
+                        {u.isActive ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#eef7f1] px-2.5 py-0.5 text-xs font-bold text-[#217d3d]">
+                            <UserCheck className="h-3 w-3" /> Hoạt động
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700">
+                            <UserX className="h-3 w-3" /> Đã khóa
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 pl-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActive(u)}
+                          className="rounded-lg border border-[#d6cfc2] px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                        >
+                          {u.isActive ? "Khóa" : "Mở khóa"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>
