@@ -455,6 +455,22 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
             {containerCount} × {containerType} · {polPort} → {podPort || "—"}
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/admin/shipments/${shipmentId}/print-buyer`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#217d3d] bg-[#eef7f1] px-3.5 py-1.5 text-xs font-bold text-[#217d3d] hover:bg-[#217d3d] hover:text-white"
+          >
+            Báo cáo Khách (PDF / Excel)
+          </Link>
+          {canViewCosts && (
+            <Link
+              href={`/admin/shipments/${shipmentId}/print-boss`}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#0d1b2a] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+            >
+              Báo cáo Sếp (6 Ảnh + Excel)
+            </Link>
+          )}
+        </div>
       </div>
 
       {toast && (

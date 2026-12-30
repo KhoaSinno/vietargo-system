@@ -24,7 +24,7 @@ export default function RootLayout({
   return (
     <html lang="vi" className={beVietnamPro.variable}>
       <body className="min-h-screen antialiased">
-        <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-[#1a1a1a] text-white">
+        <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-[#1a1a1a] text-white print:hidden">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <Link href="/xep-container" className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#217d3d] text-white shadow-xs">
@@ -85,6 +85,59 @@ export default function RootLayout({
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
           {children}
         </main>
+
+        <footer className="mt-12 border-t border-[#e9e2d5] bg-white py-6 text-center text-xs text-slate-500 print:hidden">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
+            <div>
+              © {new Date().getFullYear()}{" "}
+              <a
+                href="https://vietargo.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[#217d3d] hover:underline"
+              >
+                VietArgo Co., Ltd
+              </a>{" "}
+              — Charcoal &amp; Agricultural Export Logistics
+            </div>
+            <div className="flex items-center gap-4">
+              <a
+                href="https://vietargo.com/products/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#217d3d]"
+              >
+                Products
+              </a>
+              <a
+                href="https://vietargo.com/contact-us/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#217d3d]"
+              >
+                Contact VietArgo
+              </a>
+            </div>
+          </div>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "SoftwareApplication",
+                name: "VietArgo 3D Container & Pallet Packing Tool",
+                applicationCategory: "BusinessApplication",
+                operatingSystem: "Web",
+                url: "https://app.vietargo.com",
+                publisher: {
+                  "@type": "Organization",
+                  name: "VietArgo",
+                  url: "https://vietargo.com/",
+                },
+              }),
+            }}
+          />
+        </footer>
       </body>
     </html>
   );

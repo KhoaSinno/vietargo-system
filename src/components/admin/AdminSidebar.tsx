@@ -46,7 +46,7 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
   ].filter((i) => i.show);
 
   return (
-    <aside className="rounded-xl border border-[#e9e2d5] bg-white p-4">
+    <aside className="rounded-xl border border-[#e9e2d5] bg-white p-4 print:hidden">
       <div className="mb-4 border-b border-[#e9e2d5] pb-3">
         <div className="text-sm font-bold text-[#0d1b2a]">{session.fullName}</div>
         <div className="text-xs text-slate-500">{session.email}</div>
