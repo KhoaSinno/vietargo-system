@@ -33,12 +33,48 @@ interface MultiStartStrategy {
   spaceSort: "x-y-z" | "x-z-y" | "y-x-z";
   widthWeight: number;
   heightWeight: number;
-  spaceMode: "ems" | "wall";
+  spaceMode: "strict-wall" | "ems" | "wall";
   flushSideCap?: boolean;
   forceFlatLayers?: boolean;
 }
 
 const MULTI_START_STRATEGIES: MultiStartStrategy[] = [
+  {
+    id: "strict-wall-weight",
+    label: "Tường kín ngang · Nặng trước",
+    skuSort: "weight-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.85,
+    heightWeight: 0.15,
+    spaceMode: "strict-wall",
+  },
+  {
+    id: "strict-wall-volume",
+    label: "Tường kín ngang · Thể tích lớn",
+    skuSort: "volume-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.85,
+    heightWeight: 0.15,
+    spaceMode: "strict-wall",
+  },
+  {
+    id: "strict-wall-tightest",
+    label: "Tường kín ngang · Khít bề ngang",
+    skuSort: "tightest-width",
+    spaceSort: "x-y-z",
+    widthWeight: 0.9,
+    heightWeight: 0.1,
+    spaceMode: "strict-wall",
+  },
+  {
+    id: "strict-wall-qty",
+    label: "Tường kín ngang · SL lớn",
+    skuSort: "qty-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.85,
+    heightWeight: 0.15,
+    spaceMode: "strict-wall",
+  },
   {
     id: "ems-weight-wall",
     label: "EMS · Nặng trước · Sát vách",
@@ -59,12 +95,12 @@ const MULTI_START_STRATEGIES: MultiStartStrategy[] = [
     spaceMode: "wall",
   },
   {
-    id: "ems-volume-wall",
-    label: "EMS · Thể tích lớn · Sát vách",
-    skuSort: "volume-desc",
+    id: "ems-tightest-width",
+    label: "EMS · Khít bề ngang nhất",
+    skuSort: "tightest-width",
     spaceSort: "x-y-z",
-    widthWeight: 0.72,
-    heightWeight: 0.28,
+    widthWeight: 0.85,
+    heightWeight: 0.15,
     spaceMode: "ems",
     flushSideCap: true,
   },
@@ -76,63 +112,6 @@ const MULTI_START_STRATEGIES: MultiStartStrategy[] = [
     widthWeight: 0.78,
     heightWeight: 0.22,
     spaceMode: "wall",
-  },
-  {
-    id: "ems-tightest-width",
-    label: "EMS · Khít bề ngang nhất",
-    skuSort: "tightest-width",
-    spaceSort: "x-y-z",
-    widthWeight: 0.85,
-    heightWeight: 0.15,
-    spaceMode: "ems",
-    flushSideCap: true,
-  },
-  {
-    id: "wall-tightest-width",
-    label: "Wall · Khít bề ngang nhất",
-    skuSort: "tightest-width",
-    spaceSort: "x-y-z",
-    widthWeight: 0.85,
-    heightWeight: 0.15,
-    spaceMode: "wall",
-  },
-  {
-    id: "wall-qty",
-    label: "Wall · SL lớn · Sát vách",
-    skuSort: "qty-desc",
-    spaceSort: "x-y-z",
-    widthWeight: 0.65,
-    heightWeight: 0.35,
-    spaceMode: "wall",
-  },
-  {
-    id: "ems-height-balanced",
-    label: "EMS · Cao trước · Cân bằng",
-    skuSort: "height-desc",
-    spaceSort: "y-x-z",
-    widthWeight: 0.6,
-    heightWeight: 0.4,
-    spaceMode: "ems",
-    flushSideCap: true,
-  },
-  {
-    id: "wall-height",
-    label: "Wall · Cao trước · Sát vách",
-    skuSort: "height-desc",
-    spaceSort: "x-y-z",
-    widthWeight: 0.7,
-    heightWeight: 0.3,
-    spaceMode: "wall",
-  },
-  {
-    id: "ems-footprint-tight",
-    label: "EMS · Đáy lớn · Ép ngang",
-    skuSort: "footprint-desc",
-    spaceSort: "x-z-y",
-    widthWeight: 0.8,
-    heightWeight: 0.2,
-    spaceMode: "ems",
-    flushSideCap: true,
   },
 ];
 
@@ -861,6 +840,612 @@ function runCompactionAndTopUp(
   }
 }
 
+function placeBlockIntoState(
+  state: PackSingleContainerState,
+  remainingMap: Map<string, number>,
+  sku: SkuInput,
+  orient: OrientationOption,
+  x: number,
+  y: number,
+  z: number,
+  nx: number,
+  ny: number,
+  nz: number,
+  gap: number,
+  gapV: number
+): number {
+  const count = nx * ny * nz;
+  if (count <= 0) return 0;
+
+  const blockId = state.nextBlockId++;
+  const cargoType: CargoType = sku.cargoType ?? "carton";
+
+  state.blocks.push({
+    blockId,
+    skuId: sku.id,
+    skuName: sku.name,
+    color: sku.color,
+    cargoType,
+    orientationLabel: orient.label,
+    dx: orient.dx,
+    dy: orient.dy,
+    dz: orient.dz,
+    x,
+    y,
+    z,
+    nx,
+    ny,
+    nz,
+    columns: nx * nz,
+    totalBoxes: count,
+    distFromBackWallMm: Math.round(x),
+  });
+
+  for (let ix = 0; ix < nx; ix++) {
+    for (let iy = 0; iy < ny; iy++) {
+      for (let iz = 0; iz < nz; iz++) {
+        state.boxes.push({
+          index: state.boxes.length,
+          loadOrder: 0,
+          skuId: sku.id,
+          skuName: sku.name,
+          color: sku.color,
+          cargoType,
+          x: x + ix * (orient.dx + gap),
+          y: y + iy * (orient.dy + gapV),
+          z: z + iz * (orient.dz + gap),
+          dx: orient.dx,
+          dy: orient.dy,
+          dz: orient.dz,
+          weightKg: sku.weightKg,
+          orientationLabel: orient.label,
+          blockId,
+        });
+      }
+    }
+  }
+
+  state.weightKg += count * sku.weightKg;
+  remainingMap.set(sku.id, (remainingMap.get(sku.id) || 0) - count);
+  return count;
+}
+
+/**
+ * George & Robinson (1980) Strict Full-Width Wall-Building Solver:
+ * Advances a flat vertical wall cursor `wallX` from the back wall (x = 0) toward the door.
+ * Every wall fills 90-99% of the container width (using pinwheel 90°-rotated side columns
+ * when beneficial) and NEVER lets a narrow side corridor protrude ahead into the front zone.
+ */
+function packStrictWallByWall(
+  state: PackSingleContainerState,
+  remainingMap: Map<string, number>,
+  skuById: Map<string, SkuInput>,
+  input: ContainerPlanInput,
+  strategy: MultiStartStrategy
+): void {
+  const gap = Math.max(0, input.gapMm);
+  const gapV = Math.max(0, input.gapVMm);
+  const maxPayload = input.checkPayload ? state.spec.maxPayloadKg : Infinity;
+  const { deductL, deductW, deductH } = getCharcoalDeductions(input);
+  const usableL = Math.max(0, state.spec.innerL - Math.max(0, input.doorClearanceMm) - deductL);
+  const baseW = input.respectDoorFrame
+    ? Math.min(state.spec.innerW, state.spec.doorW + 12)
+    : state.spec.innerW;
+  const usableW = Math.max(0, baseW - deductW);
+  const usableH = Math.max(0, state.spec.innerH - deductH);
+
+  let wallX = 0;
+  const topDecks: FreeSpace[] = [];
+
+  const hasCartons = Array.from(remainingMap.entries()).some(
+    ([id, q]) => q > 0 && (skuById.get(id)?.cargoType ?? "carton") === "carton"
+  );
+  const hasBags = Array.from(remainingMap.entries()).some(
+    ([id, q]) => q > 0 && skuById.get(id)?.cargoType === "bag"
+  );
+
+  const phases: (CargoType | "any")[] =
+    hasCartons && hasBags ? ["carton", "bag"] : ["any"];
+
+  const getStackLimit = (sku: SkuInput) =>
+    sku.maxStack > 0 && input.globalMaxStack > 0
+      ? Math.min(sku.maxStack, input.globalMaxStack)
+      : sku.maxStack > 0
+        ? sku.maxStack
+        : input.globalMaxStack;
+
+  const getMaxNyAt = (
+    sku: SkuInput,
+    orient: OrientationOption,
+    x: number,
+    y: number,
+    z: number,
+    spanL: number,
+    spanW: number,
+    availH: number
+  ): number => {
+    const effectiveH =
+      input.respectDoorFrame && x + spanL > state.spec.innerL - 300
+        ? Math.min(availH, Math.max(0, state.spec.doorH - y))
+        : availH;
+    let ny = Math.floor((effectiveH + gapV) / (orient.dy + gapV));
+    const lim = getStackLimit(sku);
+    if (lim > 0) {
+      const below = Math.round(y / Math.max(1, orient.dy + gapV));
+      ny = Math.min(ny, Math.max(0, lim - below));
+    }
+    while (
+      ny > 0 &&
+      hitsCornerCasting(
+        x,
+        y,
+        z,
+        spanL,
+        ny * orient.dy + Math.max(0, ny - 1) * gapV,
+        spanW,
+        state.spec,
+        input.avoidCornerCastings
+      )
+    ) {
+      ny--;
+    }
+    return ny;
+  };
+
+  for (const phase of phases) {
+    const phaseSkus = Array.from(remainingMap.keys())
+      .filter((id) => {
+        const s = skuById.get(id);
+        if (!s) return false;
+        if (phase === "any") return true;
+        return (s.cargoType ?? "carton") === phase;
+      })
+      .sort((a, b) => {
+        const sa = skuById.get(a)!;
+        const sb = skuById.get(b)!;
+        const volA = sa.lengthMm * sa.widthMm * sa.heightMm;
+        const volB = sb.lengthMm * sb.widthMm * sb.heightMm;
+        if (strategy.skuSort === "volume-desc") return volB - volA || sb.weightKg - sa.weightKg;
+        if (strategy.skuSort === "qty-desc") {
+          return (remainingMap.get(b) || 0) * volB - (remainingMap.get(a) || 0) * volA;
+        }
+        if (strategy.skuSort === "tightest-width") {
+          // Sort by best single-SKU width utilization across usableW
+          const eff = (s: SkuInput) => {
+            const { L, W } = getEffectiveSkuDims(s);
+            const e1 = (Math.floor((usableW + gap) / (W + gap)) * W) / usableW;
+            const e2 = (Math.floor((usableW + gap) / (L + gap)) * L) / usableW;
+            return Math.max(e1, e2);
+          };
+          return eff(sb) - eff(sa) || sb.weightKg - sa.weightKg;
+        }
+        return sb.weightKg - sa.weightKg || volB - volA;
+      });
+
+    let guard = 0;
+    while (wallX < usableL - 20 && guard < 300) {
+      guard++;
+      const remL = usableL - wallX;
+
+      // Pick the first SKU in phaseSkus that still has remaining qty and fits in remL
+      let chosenSku: SkuInput | null = null;
+      let bestCfg: {
+        orient: OrientationOption;
+        rotOrient: OrientationOption | null;
+        nz1: number;
+        nz2: number;
+        ny: number;
+        nx1: number;
+        nx2: number;
+        wallDepth: number;
+        spanW1: number;
+        spanW2: number;
+        pairSide?: boolean;
+        score: number;
+      } | null = null;
+
+      for (const skuId of phaseSkus) {
+        const rem = remainingMap.get(skuId) || 0;
+        if (rem <= 0) continue;
+        const sku = skuById.get(skuId)!;
+        const maxByWeight =
+          sku.weightKg > 0 ? Math.floor((maxPayload - state.weightKg + 1e-6) / sku.weightKg) : rem;
+        if (maxByWeight <= 0) continue;
+        const maxQty = Math.min(rem, maxByWeight);
+
+        const orientations = getOrientations(sku);
+        for (const orient of orientations) {
+          if (!passesDoorCheck(orient.dx, orient.dy, orient.dz, state.spec, input.respectDoorFrame)) {
+            continue;
+          }
+          if (orient.dx > remL || orient.dz > usableW || orient.dy > usableH) continue;
+
+          const maxNx = Math.floor((remL + gap) / (orient.dx + gap));
+          const maxNz = Math.floor((usableW + gap) / (orient.dz + gap));
+          if (maxNx <= 0 || maxNz <= 0) continue;
+
+          // Build width options: pure maxNz + pinwheel (nz1 + rotated nz2)
+          // + if single-SKU width < 88% and another SKU exists in this phase, test narrower nz1
+          // so a 2nd SKU can pair side-by-side wall-to-wall!
+          const widthOpts: { nz1: number; nz2: number; rot: OrientationOption | null; pairSide?: boolean }[] = [
+            { nz1: maxNz, nz2: 0, rot: null },
+          ];
+          const rotOrient: OrientationOption | null =
+            sku.orientation !== "fixed" && orient.dx !== orient.dz
+              ? { dx: orient.dz, dy: orient.dy, dz: orient.dx, label: "xoay ngang 90° (ghép vách)" }
+              : null;
+
+          if (rotOrient) {
+            for (let nz1 = maxNz; nz1 >= Math.max(1, maxNz - 2); nz1--) {
+              const w1 = nz1 * orient.dz + Math.max(0, nz1 - 1) * gap;
+              const remW = usableW - w1 - gap;
+              if (remW >= rotOrient.dz) {
+                const nz2 = Math.floor((remW + gap) / (rotOrient.dz + gap));
+                if (nz2 > 0) {
+                  widthOpts.push({ nz1, nz2, rot: rotOrient });
+                }
+              }
+            }
+          }
+
+          // Check 2-SKU side-by-side pairing ONLY when even best single-SKU pinwheel leaves > 12% width gap
+          let bestSingleOrPinwheelW = maxNz * orient.dz + Math.max(0, maxNz - 1) * gap;
+          for (const opt of widthOpts) {
+            const w1 = opt.nz1 * orient.dz + Math.max(0, opt.nz1 - 1) * gap;
+            const w2 =
+              opt.nz2 > 0 && opt.rot
+                ? opt.nz2 * opt.rot.dz + Math.max(0, opt.nz2 - 1) * gap
+                : 0;
+            const totW = w1 + (w2 > 0 ? gap + w2 : 0);
+            if (totW > bestSingleOrPinwheelW) bestSingleOrPinwheelW = totW;
+          }
+
+          const otherPhaseSkus = phaseSkus.filter(
+            (id) => id !== skuId && (remainingMap.get(id) || 0) > 0
+          );
+          if (bestSingleOrPinwheelW / usableW < 0.88 && otherPhaseSkus.length > 0 && maxNz >= 2) {
+            for (let nz1 = maxNz - 1; nz1 >= 1; nz1--) {
+              const w1 = nz1 * orient.dz + Math.max(0, nz1 - 1) * gap;
+              const remW = usableW - w1 - gap;
+              let bestPairW = 0;
+              for (const oid of otherPhaseSkus) {
+                const oSku = skuById.get(oid)!;
+                for (const oo of getOrientations(oSku)) {
+                  if (oo.dz <= remW) {
+                    const oCols = Math.floor((remW + gap) / (oo.dz + gap));
+                    const oW = oCols * oo.dz + Math.max(0, oCols - 1) * gap;
+                    if (oW > bestPairW) bestPairW = oW;
+                  }
+                }
+              }
+              if (
+                bestPairW > 0 &&
+                (w1 + gap + bestPairW) / usableW > Math.max(0.91, bestSingleOrPinwheelW / usableW + 0.05)
+              ) {
+                widthOpts.push({ nz1, nz2: 0, rot: null, pairSide: true });
+              }
+            }
+          }
+
+          for (const opt of widthOpts) {
+            const spanW1 = opt.nz1 * orient.dz + Math.max(0, opt.nz1 - 1) * gap;
+            const spanW2 =
+              opt.nz2 > 0 && opt.rot
+                ? opt.nz2 * opt.rot.dz + Math.max(0, opt.nz2 - 1) * gap
+                : 0;
+            const totalW = spanW1 + (spanW2 > 0 ? gap + spanW2 : 0);
+
+            // Compute ny for 1 wall slice first to estimate capacity
+            const ny = getMaxNyAt(sku, orient, wallX, 0, 0, orient.dx, totalW, usableH);
+            if (ny <= 0) continue;
+
+            // Estimate boxes per slice of depth orient.dx
+            const boxesPerMainSlice = ny * opt.nz1;
+            const sideRatio = opt.nz2 > 0 && opt.rot ? orient.dx / opt.rot.dx : 0;
+            const approxPerSlice = boxesPerMainSlice + ny * opt.nz2 * sideRatio;
+
+            let nx1 = Math.min(maxNx, Math.max(1, Math.floor(maxQty / Math.max(1, approxPerSlice))));
+            // Ensure corner casting check holds across the full nx1 depth
+            let wallDepth = nx1 * orient.dx + Math.max(0, nx1 - 1) * gap;
+            const nyFull = getMaxNyAt(sku, orient, wallX, 0, 0, wallDepth, totalW, usableH);
+            if (nyFull <= 0) continue;
+
+            // Recompute exact nx1 if maxQty < nyFull * opt.nz1 (partial thin wall)
+            let actualNz1 = opt.nz1;
+            let actualNy = nyFull;
+            let actualNz2 = opt.nz2;
+            let nx2 = 0;
+
+            if (maxQty < nyFull * opt.nz1) {
+              nx1 = 1;
+              actualNz2 = 0;
+              wallDepth = orient.dx;
+              if (maxQty >= nyFull) {
+                actualNz1 = Math.floor(maxQty / nyFull);
+              } else {
+                actualNz1 = 1;
+                actualNy = maxQty;
+              }
+            } else {
+              // Ensure main block doesn't exceed maxQty
+              while (nx1 > 1 && nx1 * actualNy * actualNz1 > maxQty) {
+                nx1--;
+              }
+              wallDepth = nx1 * orient.dx + Math.max(0, nx1 - 1) * gap;
+
+              // Fit rotated side columns STRICTLY inside [wallX, wallX + wallDepth]
+              if (actualNz2 > 0 && opt.rot) {
+                const remAfterMain = maxQty - nx1 * actualNy * actualNz1;
+                const maxNx2ByDepth = Math.floor((wallDepth + gap) / (opt.rot.dx + gap));
+                const maxNx2ByQty = Math.floor(remAfterMain / Math.max(1, actualNy * actualNz2));
+                nx2 = Math.min(maxNx2ByDepth, maxNx2ByQty);
+                if (nx2 <= 0) {
+                  actualNz2 = 0;
+                }
+              }
+            }
+
+            const placedCount = nx1 * actualNy * actualNz1 + nx2 * actualNy * actualNz2;
+            if (placedCount <= 0) continue;
+
+            const effSpanW1 = actualNz1 * orient.dz + Math.max(0, actualNz1 - 1) * gap;
+            const effSpanW2 =
+              nx2 > 0 && opt.rot ? actualNz2 * opt.rot.dz + Math.max(0, actualNz2 - 1) * gap : 0;
+            const usedW = effSpanW1 + (effSpanW2 > 0 ? gap + effSpanW2 : 0);
+            const effectiveUsedW = opt.pairSide ? usableW * 0.94 : usedW;
+            const widthEff = effectiveUsedW / usableW;
+            const depthEff =
+              nx2 > 0 && opt.rot
+                ? (nx2 * opt.rot.dx + Math.max(0, nx2 - 1) * gap) / Math.max(1, wallDepth)
+                : 1;
+            const volDensity =
+              (placedCount * orient.dx * orient.dy * orient.dz) /
+              Math.max(1, wallDepth * (opt.pairSide ? effSpanW1 : usableW) * usableH);
+
+            // Strongly prefer full-width tight walls with high volume density
+            const score = volDensity * 100 + widthEff * 30 + depthEff * 5;
+
+            if (!bestCfg || score > bestCfg.score) {
+              chosenSku = sku;
+              bestCfg = {
+                orient,
+                rotOrient: opt.rot,
+                nz1: actualNz1,
+                nz2: nx2 > 0 ? actualNz2 : 0,
+                ny: actualNy,
+                nx1,
+                nx2,
+                wallDepth,
+                spanW1: effSpanW1,
+                spanW2: effSpanW2,
+                pairSide: opt.pairSide,
+                score,
+              };
+            }
+          }
+        }
+
+        // Strict wall order: finish current SKU before moving to next SKU
+        if (chosenSku && bestCfg) break;
+      }
+
+      if (!chosenSku || !bestCfg) break;
+      const activeSku: SkuInput = chosenSku;
+
+      // 1. Place main block of this wall
+      placeBlockIntoState(
+        state,
+        remainingMap,
+        activeSku,
+        bestCfg.orient,
+        wallX,
+        0,
+        0,
+        bestCfg.nx1,
+        bestCfg.ny,
+        bestCfg.nz1,
+        gap,
+        gapV
+      );
+
+      const usedH = bestCfg.ny * bestCfg.orient.dy + Math.max(0, bestCfg.ny - 1) * gapV;
+      if (usableH - usedH - gapV >= 100) {
+        topDecks.push({
+          x: wallX,
+          y: usedH + gapV,
+          z: 0,
+          l: bestCfg.wallDepth,
+          h: usableH - usedH - gapV,
+          w: bestCfg.spanW1,
+        });
+      }
+
+      let curZ = bestCfg.spanW1 + gap;
+
+      // 2. Place pinwheel rotated side columns strictly inside [wallX, wallX + wallDepth]
+      if (bestCfg.nz2 > 0 && bestCfg.nx2 > 0 && bestCfg.rotOrient) {
+        placeBlockIntoState(
+          state,
+          remainingMap,
+          activeSku,
+          bestCfg.rotOrient,
+          wallX,
+          0,
+          curZ,
+          bestCfg.nx2,
+          bestCfg.ny,
+          bestCfg.nz2,
+          gap,
+          gapV
+        );
+        const sideL = bestCfg.nx2 * bestCfg.rotOrient.dx + Math.max(0, bestCfg.nx2 - 1) * gap;
+        if (usableH - usedH - gapV >= 100) {
+          topDecks.push({
+            x: wallX,
+            y: usedH + gapV,
+            z: curZ,
+            l: sideL,
+            h: usableH - usedH - gapV,
+            w: bestCfg.spanW2,
+          });
+        }
+        curZ += bestCfg.spanW2 + gap;
+      }
+
+      // 3. Fill remaining width beside this wall strictly inside [wallX, wallX + wallDepth]
+      if (usableW - curZ >= 250) {
+        const pocketState: FreeSpace[] = [
+          {
+            x: wallX,
+            y: 0,
+            z: curZ,
+            l: bestCfg.wallDepth,
+            h: usableH,
+            w: usableW - curZ,
+          },
+        ];
+        const prevSpaces = state.spaces;
+        state.spaces = pocketState;
+        const pausedQty = bestCfg.pairSide ? remainingMap.get(activeSku.id) || 0 : 0;
+        if (bestCfg.pairSide && pausedQty > 0) {
+          remainingMap.set(activeSku.id, 0);
+        }
+        packPhaseIntoState(
+          state,
+          remainingMap,
+          skuById,
+          input,
+          phase,
+          false,
+          { ...strategy, spaceMode: "wall" }
+        );
+        if (bestCfg.pairSide && pausedQty > 0) {
+          remainingMap.set(activeSku.id, (remainingMap.get(activeSku.id) || 0) + pausedQty);
+        }
+        state.spaces = prevSpaces;
+      }
+
+      // Recompute exact Z occupancy of this wall after Step 3 pocket fill
+      let actualWallMaxZ = curZ;
+      for (const b of state.boxes) {
+        if (b.y <= 1 && b.x + b.dx > wallX + 1 && b.x < wallX + bestCfg.wallDepth - 1) {
+          if (b.z + b.dz + gap > actualWallMaxZ) {
+            actualWallMaxZ = b.z + b.dz + gap;
+          }
+        }
+      }
+      curZ = actualWallMaxZ;
+
+      // If this was the final tiny carton stub (curZ < 55% width and 0 cartons left),
+      // let Phase 2 (bags) start right beside this stub at `wallX` (z >= curZ) instead of
+      // wasting a full wall-depth slice across the empty side!
+      const cartonsDoneOnPartialStub =
+        phase === "carton" &&
+        hasBags &&
+        curZ < usableW * 0.55 &&
+        !phaseSkus.some((id) => (remainingMap.get(id) || 0) > 0);
+
+      if (cartonsDoneOnPartialStub) {
+        // Pack bags directly beside the stub (z = curZ..usableW) all the way to usableL
+        // AND in front of the stub (x = wallX + bestCfg.wallDepth + gap .. usableL, z = 0..curZ)
+        const bagStartSpaces: FreeSpace[] = [
+          {
+            x: wallX,
+            y: 0,
+            z: curZ,
+            l: usableL - wallX,
+            h: usableH,
+            w: usableW - curZ,
+          },
+          {
+            x: wallX + bestCfg.wallDepth + gap,
+            y: 0,
+            z: 0,
+            l: Math.max(0, usableL - (wallX + bestCfg.wallDepth + gap)),
+            h: usableH,
+            w: curZ,
+          },
+        ];
+        const prevSpaces = state.spaces;
+        state.spaces = pruneDominatedEms(bagStartSpaces, 20, 120);
+        packPhaseIntoState(
+          state,
+          remainingMap,
+          skuById,
+          input,
+          "bag",
+          false,
+          { ...strategy, spaceMode: "ems", flushSideCap: true }
+        );
+        state.spaces = prevSpaces;
+        let maxUsedX = 0;
+        for (const b of state.boxes) {
+          if (b.x + b.dx > maxUsedX) maxUsedX = b.x + b.dx;
+        }
+        wallX = maxUsedX + gap;
+        break;
+      }
+
+      wallX += bestCfg.wallDepth + gap;
+    }
+  }
+
+  // 4. Push-back compaction along -X so every column sits flush with zero internal air pockets
+  if (
+    compactBoxesTowardBackWall(
+      state.boxes,
+      gap,
+      state.spec.innerH,
+      state.spec.innerW,
+      state.spec.cornerCasting,
+      input.avoidCornerCastings
+    )
+  ) {
+    syncBlocksAfterCompaction(state);
+    let maxUsedX = 0;
+    for (const b of state.boxes) {
+      if (b.x + b.dx > maxUsedX) maxUsedX = b.x + b.dx;
+    }
+    wallX = maxUsedX + gap;
+  }
+
+  // 5. Fill any remaining front space + flat top decks (for leftover bags/small items)
+  const finalSpaces: FreeSpace[] = [];
+  if (usableL - wallX >= 100) {
+    finalSpaces.push({
+      x: wallX,
+      y: 0,
+      z: 0,
+      l: usableL - wallX,
+      h: usableH,
+      w: usableW,
+    });
+  }
+  for (const td of topDecks) {
+    finalSpaces.push(td);
+  }
+  state.spaces = pruneDominatedEms(finalSpaces, 20, 120);
+
+  const anyLeft = Array.from(remainingMap.values()).some((v) => v > 0);
+  if (anyLeft && state.spaces.length > 0) {
+    const remainingPhase: CargoType | "any" =
+      hasCartons && hasBags && !Array.from(remainingMap.entries()).some(
+        ([id, q]) => q > 0 && (skuById.get(id)?.cargoType ?? "carton") === "carton"
+      )
+        ? "bag"
+        : "any";
+    packPhaseIntoState(
+      state,
+      remainingMap,
+      skuById,
+      input,
+      remainingPhase,
+      false,
+      { ...strategy, spaceMode: "wall" }
+    );
+  }
+}
+
 function packIntoContainerState(
   state: PackSingleContainerState,
   remainingMap: Map<string, number>,
@@ -868,6 +1453,11 @@ function packIntoContainerState(
   input: ContainerPlanInput,
   strategy: MultiStartStrategy = MULTI_START_STRATEGIES[0]
 ): void {
+  if (strategy.spaceMode === "strict-wall") {
+    packStrictWallByWall(state, remainingMap, skuById, input, strategy);
+    return;
+  }
+
   const hasCartons = Array.from(remainingMap.entries()).some(
     ([id, q]) => q > 0 && (skuById.get(id)?.cargoType ?? "carton") === "carton"
   );
@@ -933,6 +1523,13 @@ function scoreContainerState(state: PackSingleContainerState): number {
   let sumWZ = 0;
   let totalW = 0;
 
+  // Track floor SKU bounding boxes to penalize skinny long corridors (e.g. 9m strip along 1 wall)
+  const floorSkuBounds = new Map<
+    string,
+    { minX: number; maxX: number; minZ: number; maxZ: number }
+  >();
+  const floorBoxes: PlacedBox[] = [];
+
   for (let i = 0; i < state.boxes.length; i++) {
     const b = state.boxes[i];
     volMm3 += b.dx * b.dy * b.dz;
@@ -940,6 +1537,24 @@ function scoreContainerState(state: PackSingleContainerState): number {
     totalW += w;
     sumWX += w * (b.x + b.dx / 2);
     sumWZ += w * (b.z + b.dz / 2);
+
+    if (b.y <= 1) {
+      floorBoxes.push(b);
+      const cur = floorSkuBounds.get(b.skuId);
+      if (cur) {
+        if (b.x < cur.minX) cur.minX = b.x;
+        if (b.x + b.dx > cur.maxX) cur.maxX = b.x + b.dx;
+        if (b.z < cur.minZ) cur.minZ = b.z;
+        if (b.z + b.dz > cur.maxZ) cur.maxZ = b.z + b.dz;
+      } else {
+        floorSkuBounds.set(b.skuId, {
+          minX: b.x,
+          maxX: b.x + b.dx,
+          minZ: b.z,
+          maxZ: b.z + b.dz,
+        });
+      }
+    }
   }
 
   const containerVolMm3 = state.spec.innerL * state.spec.innerW * state.spec.innerH;
@@ -949,12 +1564,51 @@ function scoreContainerState(state: PackSingleContainerState): number {
   if (totalW > 0) {
     const cogXPct = (sumWX / totalW / state.spec.innerL) * 100;
     const cogZPct = (sumWZ / totalW / state.spec.innerW) * 100;
-    cogPenalty = Math.abs(cogXPct - 50) * 0.0002 + Math.abs(cogZPct - 50) * 0.0004;
+    cogPenalty = Math.abs(cogXPct - 50) * 0.0005 + Math.abs(cogZPct - 50) * 0.001;
   }
 
-  // Primary: fillRatio (1000x), Secondary: box count (0.01x), Tertiary: CoG & fewer cohesive blocks
-  const blockPenalty = state.blocks.length * 0.002;
-  return fillRatio * 1000 + state.boxes.length * 0.001 - cogPenalty - blockPenalty;
+  // Internal air-gap penalty: penalize floor boxes that have a large empty gap (> 80mm) behind them
+  let internalGapPenalty = 0;
+  for (let i = 0; i < floorBoxes.length; i++) {
+    const b = floorBoxes[i];
+    if (b.x <= 20) continue;
+    let blockerX = 0;
+    for (let j = 0; j < floorBoxes.length; j++) {
+      if (i === j) continue;
+      const o = floorBoxes[j];
+      if (o.x + o.dx <= b.x + 1 && b.z < o.z + o.dz - 1 && b.z + b.dz > o.z + 1) {
+        if (o.x + o.dx > blockerX) blockerX = o.x + o.dx;
+      }
+    }
+    const gapBehind = b.x - blockerX;
+    if (gapBehind > 80) {
+      internalGapPenalty += (gapBehind / state.spec.innerL) * 12;
+    }
+  }
+
+  // Skinny corridor penalty: discourage stretching a single SKU > 60% of container length
+  // in a narrow strip (< 50% of container width) when a clean full-width wall exists
+  let corridorPenalty = 0;
+  if (floorSkuBounds.size >= 2) {
+    for (const bnd of floorSkuBounds.values()) {
+      const spanXRatio = (bnd.maxX - bnd.minX) / state.spec.innerL;
+      const spanZRatio = (bnd.maxZ - bnd.minZ) / state.spec.innerW;
+      if (spanXRatio > 0.6 && spanZRatio < 0.5) {
+        corridorPenalty += (spanXRatio - 0.5) * 25;
+      }
+    }
+  }
+
+  // Primary: fillRatio (1000x), minus internal gaps & skinny corridors, minus excessive block fragmentation
+  const blockPenalty = state.blocks.length * 0.15;
+  return (
+    fillRatio * 1000 +
+    state.boxes.length * 0.002 -
+    cogPenalty -
+    internalGapPenalty -
+    corridorPenalty -
+    blockPenalty
+  );
 }
 
 function packIntoContainerOptimal(
@@ -998,7 +1652,8 @@ function packIntoContainerOptimal(
     packIntoContainerState(candidateState, candidateRem, skuById, input, strat);
     strategiesTried++;
 
-    const score = scoreContainerState(candidateState);
+    const score =
+      scoreContainerState(candidateState) + (strat.spaceMode === "strict-wall" ? 15 : 0);
     if (!bestState || score > bestScore) {
       bestScore = score;
       bestState = candidateState;
