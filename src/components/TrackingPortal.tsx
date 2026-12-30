@@ -5,11 +5,16 @@ import {
   Anchor,
   Calendar,
   CheckCircle2,
+  Copy,
   ExternalLink,
   MapPin,
   Search,
   Ship,
 } from "lucide-react";
+import { VIETNAM_SHIPPING_LINES } from "@/lib/shipping-lines-data";
+
+const COMMON_VN_POLS = ["Cát Lái (HCM)", "Hải Phòng", "Cái Mép", "Đà Nẵng"];
+const COMMON_PODS = ["Dammam", "Jeddah", "Jebel Ali", "Kattupalli", "Busan", "Tokyo"];
 
 interface TrackingData {
   trackingRef: string;
@@ -68,6 +73,8 @@ export function TrackingPortal() {
 
   // Tab 1: Shipment tracking state
   const [query, setQuery] = useState("");
+  const [lastSearchedQuery, setLastSearchedQuery] = useState("");
+  const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackError, setTrackError] = useState<string | null>(null);
   const [tracking, setTracking] = useState<TrackingData | null>(null);
@@ -82,12 +89,14 @@ export function TrackingPortal() {
 
   const handleTrackSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!query.trim()) return;
+    const cleaned = query.trim();
+    if (!cleaned) return;
+    setLastSearchedQuery(cleaned);
     setTrackLoading(true);
     setTrackError(null);
     setTracking(null);
     try {
-      const res = await fetch(`/api/tracking?q=${encodeURIComponent(query.trim())}`);
+      const res = await fetch(`/api/tracking?q=${encodeURIComponent(cleaned)}`);
       const data = await res.json();
       if (!res.ok) {
         setTrackError(data.error || "Không tìm thấy thông tin vận đơn.");
@@ -98,6 +107,14 @@ export function TrackingPortal() {
       setTrackError("Không thể kết nối máy chủ tra cứu.");
     } finally {
       setTrackLoading(false);
+    }
+  };
+
+  const copyRefToClipboard = (ref: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard && ref) {
+      navigator.clipboard.writeText(ref).catch(() => {});
+      setCopiedMsg(`Đã chép mã "${ref}" vào bộ nhớ tạm`);
+      setTimeout(() => setCopiedMsg(null), 2500);
     }
   };
 
@@ -191,8 +208,58 @@ export function TrackingPortal() {
           </form>
 
           {trackError && (
-            <div className="mx-auto max-w-2xl rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-800">
-              {trackError}
+            <div className="mx-auto max-w-3xl space-y-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-bold text-amber-950">
+                  Mã <span className="font-mono text-[#0d1b2a]">{lastSearchedQuery}</span> chưa có trong hồ sơ nội bộ VietArgo.
+                </div>
+                {lastSearchedQuery && (
+                  <button
+                    type="button"
+                    onClick={() => copyRefToClipboard(lastSearchedQuery)}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Chép mã
+                  </button>
+                )}
+              </div>
+              {copiedMsg && (
+                <div className="text-xs font-semibold text-[#217d3d]">{copiedMsg}</div>
+              )}
+              <p className="text-xs text-slate-600">
+                Chọn hãng tàu bên dưới để mở thẳng trang tra cứu vận đơn (hệ thống tự điền mã hoặc chép sẵn mã để bạn dán):
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={`https://www.track-trace.com/container`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => copyRefToClipboard(lastSearchedQuery)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
+                >
+                  Tra nhanh đa hãng (Track-Trace)
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+                {VIETNAM_SHIPPING_LINES.map((line) => {
+                  const href = line.trackingUrl.includes("{ref}")
+                    ? line.trackingUrl.replace("{ref}", encodeURIComponent(lastSearchedQuery))
+                    : line.trackingUrl;
+                  return (
+                    <a
+                      key={line.scacCode}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => copyRefToClipboard(lastSearchedQuery)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1b2a] transition hover:border-[#217d3d] hover:text-[#217d3d]"
+                    >
+                      {line.name.split(" (")[0]}
+                      <ExternalLink className="h-3 w-3 opacity-60" />
+                    </a>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -297,70 +364,118 @@ export function TrackingPortal() {
 
       {/* TAB 2: POINT-TO-POINT VESSEL SCHEDULE FINDER */}
       {activeTab === "schedule" && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               fetchSchedules();
             }}
-            className="grid gap-3 rounded-xl border border-[#e9e2d5] bg-white p-4 sm:grid-cols-4"
+            className="space-y-3 rounded-xl border border-[#e9e2d5] bg-white p-4"
           >
-            <div>
-              <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
-                <Anchor className="h-3.5 w-3.5 text-[#217d3d]" /> Cảng đi (POL)
-              </label>
-              <input
-                type="text"
-                value={pol}
-                onChange={(e) => setPol(e.target.value)}
-                placeholder="VD: HCM / Cát Lái / Hải Phòng"
-                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
-                <MapPin className="h-3.5 w-3.5 text-[#f26b1d]" /> Cảng đến (POD)
-              </label>
-              <input
-                type="text"
-                value={pod}
-                onChange={(e) => setPod(e.target.value)}
-                placeholder="VD: Kattupalli / Dammam / Jebel Ali"
-                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
-                <Ship className="h-3.5 w-3.5 text-slate-600" /> Hãng tàu (19 hãng VN)
-              </label>
-              <select
-                value={lineId}
-                onChange={(e) => setLineId(e.target.value)}
-                className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm"
-              >
-                <option value="">Tất cả hãng tàu</option>
-                {shippingLines.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-end">
-              <button
-                type="submit"
-                disabled={schedLoading}
-                className="w-full rounded-full bg-[#217d3d] px-4 py-2 text-sm font-bold text-white hover:bg-[#1a6531]"
-              >
-                {schedLoading ? "Đang tìm..." : "Tìm lịch tàu"}
-              </button>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
+                  <Anchor className="h-3.5 w-3.5 text-[#217d3d]" /> Cảng đi (POL)
+                </label>
+                <input
+                  type="text"
+                  value={pol}
+                  onChange={(e) => setPol(e.target.value)}
+                  placeholder="VD: Cát Lái / Hải Phòng"
+                  className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {COMMON_VN_POLS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => {
+                        setPol(p);
+                        fetchSchedules(p, pod, lineId);
+                      }}
+                      className="rounded-full bg-[#eef7f1] px-2 py-0.5 text-[11px] font-semibold text-[#1f5c3a] hover:bg-[#217d3d] hover:text-white"
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
+                  <MapPin className="h-3.5 w-3.5 text-[#f26b1d]" /> Cảng đến (POD)
+                </label>
+                <input
+                  type="text"
+                  value={pod}
+                  onChange={(e) => setPod(e.target.value)}
+                  placeholder="VD: Dammam / Jeddah / Jebel Ali"
+                  className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {COMMON_PODS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => {
+                        setPod(p);
+                        fetchSchedules(pol, p, lineId);
+                      }}
+                      className="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-[#b84d0f] hover:bg-[#f26b1d] hover:text-white"
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
+                  <Ship className="h-3.5 w-3.5 text-slate-600" /> Hãng tàu (19 hãng VN)
+                </label>
+                <select
+                  value={lineId}
+                  onChange={(e) => setLineId(e.target.value)}
+                  className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm"
+                >
+                  <option value="">Tất cả hãng tàu</option>
+                  {shippingLines.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-start sm:pt-5">
+                <button
+                  type="submit"
+                  disabled={schedLoading}
+                  className="w-full rounded-full bg-[#217d3d] px-4 py-2 text-sm font-bold text-white hover:bg-[#1a6531]"
+                >
+                  {schedLoading ? "Đang tìm..." : "Tìm lịch tàu"}
+                </button>
+              </div>
             </div>
           </form>
 
           <div className="overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white">
             {schedules.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
-                Chưa có lịch tàu khớp bộ lọc này. Admin có thể cập nhật lịch tàu hàng tuần từ Forwarder trong mục Quản trị.
+              <div className="space-y-3 p-6 text-center">
+                <p className="text-sm text-slate-600">
+                  Chưa có lịch tàu nội bộ khớp tuyến này. Bạn có thể mở nhanh cổng tra lịch của 19 hãng tàu:
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {VIETNAM_SHIPPING_LINES.map((line) => (
+                    <a
+                      key={line.scacCode}
+                      href={line.trackingUrl.replace("{ref}", "")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-[#fffbf6] px-3 py-1 text-xs font-semibold text-[#0d1b2a] hover:border-[#217d3d] hover:text-[#217d3d]"
+                    >
+                      {line.name.split(" (")[0]}
+                      <ExternalLink className="h-3 w-3 opacity-60" />
+                    </a>
+                  ))}
+                </div>
               </div>
             ) : (
               <table className="w-full min-w-[740px] border-collapse text-left text-sm">

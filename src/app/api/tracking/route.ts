@@ -25,6 +25,7 @@ export async function GET(request: Request) {
   const shipment = await prisma.shipment.findFirst({
     where: {
       OR: [
+        { code: { equals: q, mode: "insensitive" } },
         { bookingNumber: { equals: q, mode: "insensitive" } },
         { billOfLading: { equals: q, mode: "insensitive" } },
         {
@@ -34,6 +35,8 @@ export async function GET(request: Request) {
             },
           },
         },
+        { bookingNumber: { contains: q, mode: "insensitive" } },
+        { billOfLading: { contains: q, mode: "insensitive" } },
       ],
     },
     include: {

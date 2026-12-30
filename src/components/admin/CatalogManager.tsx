@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin, Package, Plus, RefreshCw, Ship, Truck } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { Modal } from "@/components/ui/Modal";
 
 interface SupplierRow {
   id: string;
@@ -48,6 +49,7 @@ type TabId = "suppliers" | "products" | "shippingLines" | "locations";
 export function CatalogManager() {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("shippingLines");
+  const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -127,6 +129,7 @@ export function CatalogManager() {
     });
     if (res.ok) {
       reset();
+      setModalOpen(false);
       await loadData(false);
       router.refresh();
       setMsg("Đã lưu thành công.");
@@ -191,51 +194,81 @@ export function CatalogManager() {
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">Danh sách Hãng tàu</h2>
-                <button
-                  type="button"
-                  onClick={handleSync19Lines}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Đồng bộ 19 hãng tàu VN
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSync19Lines}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#217d3d] bg-[#eef7f1] px-3.5 py-1.5 text-xs font-bold text-[#217d3d] hover:bg-[#217d3d] hover:text-white"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Đồng bộ 19 hãng tàu VN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
+                  >
+                    <Plus className="h-4 w-4" /> Thêm hãng tàu
+                  </button>
+                </div>
               </div>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  postItem(
-                    { entity: "shippingLine", name: lineName, scacCode: lineScac },
-                    () => {
-                      setLineName("");
-                      setLineScac("");
-                    }
-                  );
-                }}
-                className="flex flex-wrap gap-2"
+              <Modal
+                open={modalOpen && tab === "shippingLines"}
+                onClose={() => setModalOpen(false)}
+                title="Thêm hãng tàu mới"
               >
-                <input
-                  type="text"
-                  required
-                  placeholder="Tên hãng tàu mới..."
-                  value={lineName}
-                  onChange={(e) => setLineName(e.target.value)}
-                  className="flex-1 rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Mã SCAC (vd: MAEU)"
-                  value={lineScac}
-                  onChange={(e) => setLineScac(e.target.value)}
-                  className="w-40 rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0d1b2a] px-3.5 py-1.5 text-xs font-bold text-white"
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    postItem(
+                      { entity: "shippingLine", name: lineName, scacCode: lineScac },
+                      () => {
+                        setLineName("");
+                        setLineScac("");
+                      }
+                    );
+                  }}
+                  className="space-y-3.5"
                 >
-                  <Plus className="h-4 w-4" /> Thêm
-                </button>
-              </form>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">Tên hãng tàu</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: Maersk Line"
+                      value={lineName}
+                      onChange={(e) => setLineName(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">Mã SCAC</label>
+                    <input
+                      type="text"
+                      placeholder="VD: MAEU"
+                      value={lineScac}
+                      onChange={(e) => setLineScac(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setModalOpen(false)}
+                      className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+                    >
+                      <Plus className="h-4 w-4" /> Lưu hãng tàu
+                    </button>
+                  </div>
+                </form>
+              </Modal>
 
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-sm">
@@ -269,50 +302,84 @@ export function CatalogManager() {
           {/* TAB: SUPPLIERS */}
           {tab === "suppliers" && (
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
-              <h2 className="text-base font-bold text-[#0d1b2a]">Nhà cung cấp (Lò than / Xưởng)</h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  postItem(
-                    { entity: "supplier", name: supName, phone: supPhone, address: supAddress },
-                    () => {
-                      setSupName("");
-                      setSupPhone("");
-                      setSupAddress("");
-                    }
-                  );
-                }}
-                className="grid gap-2 sm:grid-cols-4"
-              >
-                <input
-                  type="text"
-                  required
-                  placeholder="Tên nhà cung cấp"
-                  value={supName}
-                  onChange={(e) => setSupName(e.target.value)}
-                  className="rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Số điện thoại"
-                  value={supPhone}
-                  onChange={(e) => setSupPhone(e.target.value)}
-                  className="rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Địa chỉ / Tỉnh"
-                  value={supAddress}
-                  onChange={(e) => setSupAddress(e.target.value)}
-                  className="rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
-                />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#0d1b2a]">Nhà cung cấp (Lò than / Xưởng)</h2>
                 <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white"
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
                 >
                   <Plus className="h-4 w-4" /> Thêm NCC
                 </button>
-              </form>
+              </div>
+
+              <Modal
+                open={modalOpen && tab === "suppliers"}
+                onClose={() => setModalOpen(false)}
+                title="Thêm nhà cung cấp mới"
+              >
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    postItem(
+                      { entity: "supplier", name: supName, phone: supPhone, address: supAddress },
+                      () => {
+                        setSupName("");
+                        setSupPhone("");
+                        setSupAddress("");
+                      }
+                    );
+                  }}
+                  className="space-y-3.5"
+                >
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">Tên nhà cung cấp</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: Lò than Hậu Giang"
+                      value={supName}
+                      onChange={(e) => setSupName(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">Số điện thoại</label>
+                    <input
+                      type="text"
+                      placeholder="09xx xxx xxx"
+                      value={supPhone}
+                      onChange={(e) => setSupPhone(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">Địa chỉ / Tỉnh</label>
+                    <input
+                      type="text"
+                      placeholder="Hậu Giang / Bến Tre..."
+                      value={supAddress}
+                      onChange={(e) => setSupAddress(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setModalOpen(false)}
+                      className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+                    >
+                      <Plus className="h-4 w-4" /> Lưu NCC
+                    </button>
+                  </div>
+                </form>
+              </Modal>
 
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -338,111 +405,159 @@ export function CatalogManager() {
           {/* TAB: PRODUCTS & VARIANTS */}
           {tab === "products" && (
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
-              <h2 className="text-base font-bold text-[#0d1b2a]">
-                Sản phẩm &amp; Biến thể (Than đòn / Sì ke / Than cục / Trái cây)
-              </h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  postItem(
-                    {
-                      entity: "productVariant",
-                      categoryId: catId,
-                      productName: prodName,
-                      variantName: varName,
-                      packagingType: pkgType,
-                      lengthMm: dimL,
-                      widthMm: dimW,
-                      heightMm: dimH,
-                      netWeightKg: netKg,
-                      grossWeightKg: Number((netKg + 0.5).toFixed(2)),
-                      isDeformable,
-                      bulgePct: isDeformable ? 3 : 0,
-                    },
-                    () => setVarName("")
-                  );
-                }}
-                className="grid gap-2 sm:grid-cols-3 lg:grid-cols-4"
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#0d1b2a]">
+                  Sản phẩm &amp; Biến thể (Than đòn / Sì ke / Than cục / Trái cây)
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
+                >
+                  <Plus className="h-4 w-4" /> Thêm biến thể
+                </button>
+              </div>
+
+              <Modal
+                open={modalOpen && tab === "products"}
+                onClose={() => setModalOpen(false)}
+                title="Thêm sản phẩm & biến thể mới"
+                maxWidthClass="max-w-xl"
               >
-                <select
-                  value={catId}
-                  onChange={(e) => setCatId(e.target.value)}
-                  className="rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-1.5 text-xs font-semibold"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nhóm SP (vd: Than đòn)"
-                  value={prodName}
-                  onChange={(e) => setProdName(e.target.value)}
-                  className="rounded-lg border border-[#d6cfc2] px-2.5 py-1.5 text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Biến thể (vd: Sì ke 15kg)"
-                  value={varName}
-                  onChange={(e) => setVarName(e.target.value)}
-                  className="rounded-lg border border-[#d6cfc2] px-2.5 py-1.5 text-sm"
-                />
-                <select
-                  value={pkgType}
-                  onChange={(e) => {
-                    setPkgType(e.target.value);
-                    setIsDeformable(e.target.value.startsWith("PP_BAG"));
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    postItem(
+                      {
+                        entity: "productVariant",
+                        categoryId: catId,
+                        productName: prodName,
+                        variantName: varName,
+                        packagingType: pkgType,
+                        lengthMm: dimL,
+                        widthMm: dimW,
+                        heightMm: dimH,
+                        netWeightKg: netKg,
+                        grossWeightKg: Number((netKg + 0.5).toFixed(2)),
+                        isDeformable,
+                        bulgePct: isDeformable ? 3 : 0,
+                      },
+                      () => setVarName("")
+                    );
                   }}
-                  className="rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-1.5 text-xs"
+                  className="space-y-3.5"
                 >
-                  <option value="CARTON_10KG">Thùng 10kg</option>
-                  <option value="CARTON_15KG">Thùng 15kg</option>
-                  <option value="PP_BAG_5KG">Bao PP 5kg</option>
-                  <option value="PP_BAG_10KG">Bao PP 10kg</option>
-                  <option value="PP_BAG_20KG">Bao PP 20kg</option>
-                </select>
-                <input
-                  type="number"
-                  value={dimL}
-                  onChange={(e) => setDimL(Number(e.target.value))}
-                  placeholder="Dài (mm)"
-                  className="rounded-lg border border-[#d6cfc2] px-2.5 py-1.5 text-sm"
-                />
-                <input
-                  type="number"
-                  value={dimW}
-                  onChange={(e) => setDimW(Number(e.target.value))}
-                  placeholder="Rộng (mm)"
-                  className="rounded-lg border border-[#d6cfc2] px-2.5 py-1.5 text-sm"
-                />
-                <input
-                  type="number"
-                  value={dimH}
-                  onChange={(e) => setDimH(Number(e.target.value))}
-                  placeholder="Cao (mm)"
-                  className="rounded-lg border border-[#d6cfc2] px-2.5 py-1.5 text-sm"
-                />
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={netKg}
-                    onChange={(e) => setNetKg(Number(e.target.value))}
-                    placeholder="Net kg"
-                    className="w-24 rounded-lg border border-[#d6cfc2] px-2.5 py-1.5 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="flex-1 rounded-lg bg-[#217d3d] px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    + Thêm
-                  </button>
-                </div>
-              </form>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">Ngành hàng</label>
+                      <select
+                        value={catId}
+                        onChange={(e) => setCatId(e.target.value)}
+                        className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm font-semibold"
+                      >
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">Quy cách đóng gói</label>
+                      <select
+                        value={pkgType}
+                        onChange={(e) => {
+                          setPkgType(e.target.value);
+                          setIsDeformable(e.target.value.startsWith("PP_BAG"));
+                        }}
+                        className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm"
+                      >
+                        <option value="CARTON_10KG">Thùng 10kg</option>
+                        <option value="CARTON_15KG">Thùng 15kg</option>
+                        <option value="PP_BAG_5KG">Bao PP 5kg</option>
+                        <option value="PP_BAG_10KG">Bao PP 10kg</option>
+                        <option value="PP_BAG_20KG">Bao PP 20kg</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">Nhóm sản phẩm</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="VD: Than đòn"
+                        value={prodName}
+                        onChange={(e) => setProdName(e.target.value)}
+                        className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">Tên biến thể</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="VD: Sì ke 15kg"
+                        value={varName}
+                        onChange={(e) => setVarName(e.target.value)}
+                        className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">Dài (mm)</label>
+                      <input
+                        type="number"
+                        value={dimL}
+                        onChange={(e) => setDimL(Number(e.target.value))}
+                        className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">Rộng (mm)</label>
+                      <input
+                        type="number"
+                        value={dimW}
+                        onChange={(e) => setDimW(Number(e.target.value))}
+                        className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">Cao (mm)</label>
+                      <input
+                        type="number"
+                        value={dimH}
+                        onChange={(e) => setDimH(Number(e.target.value))}
+                        className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-600">Kg / đơn vị</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={netKg}
+                        onChange={(e) => setNetKg(Number(e.target.value))}
+                        className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setModalOpen(false)}
+                      className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+                    >
+                      <Plus className="h-4 w-4" /> Lưu biến thể
+                    </button>
+                  </div>
+                </form>
+              </Modal>
 
               <div className="space-y-3">
                 {categories.map((cat) => (
@@ -481,42 +596,77 @@ export function CatalogManager() {
           {/* TAB: LOCATIONS */}
           {tab === "locations" && (
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
-              <h2 className="text-base font-bold text-[#0d1b2a]">Địa điểm đóng hàng (Kho / Bãi)</h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  postItem(
-                    { entity: "location", name: locName, province: locProvince },
-                    () => {
-                      setLocName("");
-                      setLocProvince("");
-                    }
-                  );
-                }}
-                className="flex flex-wrap gap-2"
-              >
-                <input
-                  type="text"
-                  required
-                  placeholder="Tên kho / địa điểm đóng hàng"
-                  value={locName}
-                  onChange={(e) => setLocName(e.target.value)}
-                  className="flex-1 rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Tỉnh / Thành phố"
-                  value={locProvince}
-                  onChange={(e) => setLocProvince(e.target.value)}
-                  className="w-48 rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
-                />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#0d1b2a]">Địa điểm đóng hàng (Kho / Bãi)</h2>
                 <button
-                  type="submit"
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white"
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
                 >
-                  <Plus className="h-4 w-4" /> Thêm
+                  <Plus className="h-4 w-4" /> Thêm kho đóng hàng
                 </button>
-              </form>
+              </div>
+
+              <Modal
+                open={modalOpen && tab === "locations"}
+                onClose={() => setModalOpen(false)}
+                title="Thêm địa điểm đóng hàng mới"
+              >
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    postItem(
+                      { entity: "location", name: locName, province: locProvince },
+                      () => {
+                        setLocName("");
+                        setLocProvince("");
+                      }
+                    );
+                  }}
+                  className="space-y-3.5"
+                >
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Tên kho / địa điểm đóng hàng
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: Kho Hậu Giang"
+                      value={locName}
+                      onChange={(e) => setLocName(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Tỉnh / Thành phố
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: Hậu Giang / TP.HCM"
+                      value={locProvince}
+                      onChange={(e) => setLocProvince(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setModalOpen(false)}
+                      className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+                    >
+                      <Plus className="h-4 w-4" /> Lưu địa điểm
+                    </button>
+                  </div>
+                </form>
+              </Modal>
 
               <ul className="divide-y divide-stone-100 text-sm">
                 {locations.map((loc) => (

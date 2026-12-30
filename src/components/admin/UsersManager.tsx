@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, UserCheck, UserX } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { ROLE_LABELS_VI, type AppRole } from "@/lib/rbac";
+import { Modal } from "@/components/ui/Modal";
 
 interface UserRow {
   id: string;
@@ -21,7 +22,8 @@ export function UsersManager() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Create form
+  // Create modal + form
+  const [createOpen, setCreateOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -65,6 +67,7 @@ export function UsersManager() {
       setFullName("");
       setPassword("");
       setRole("STAFF");
+      setCreateOpen(false);
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -119,14 +122,27 @@ export function UsersManager() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#0d1b2a]">
-          Quản lý Tài khoản &amp; Phân quyền (RBAC)
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Chỉ <strong>Super Admin</strong> mới có quyền tạo tài khoản và phân quyền 3 cấp (Super Admin / Admin / Nhân viên).
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[#0d1b2a]">
+            Quản lý Tài khoản &amp; Phân quyền
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Cấp và quản lý tài khoản Admin / Nhân viên vận hành.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setCreateOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1a6531]"
+        >
+          <Plus className="h-4 w-4" />
+          Thêm tài khoản
+        </button>
       </div>
 
       {error && (
@@ -135,56 +151,80 @@ export function UsersManager() {
         </div>
       )}
 
-      {/* Create User Form */}
-      <form
-        onSubmit={handleCreate}
-        className="rounded-xl border border-[#e9e2d5] bg-white p-5"
+      {/* Create User Modal Overlay */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Thêm tài khoản mới"
+        subtitle="Tạo tài khoản Admin hoặc Nhân viên truy cập hệ thống VietArgo CMS"
       >
-        <h2 className="mb-3 text-sm font-bold text-[#0d1b2a]">Thêm tài khoản mới</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <input
-            type="text"
-            required
-            placeholder="Họ và tên"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            className="rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
-          />
-          <input
-            type="email"
-            required
-            placeholder="email@vietargo.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
-          />
-          <input
-            type="password"
-            required
-            minLength={8}
-            placeholder="Mật khẩu (≥ 8 ký tự)"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
-          />
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as AppRole)}
-            className="rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm font-medium"
-          >
-            <option value="STAFF">{ROLE_LABELS_VI.STAFF}</option>
-            <option value="ADMIN">{ROLE_LABELS_VI.ADMIN}</option>
-          </select>
-        </div>
-        <button
-          type="submit"
-          disabled={submitting}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white hover:bg-[#1a6531] disabled:opacity-60"
-        >
-          <Plus className="h-4 w-4" />
-          {submitting ? "Đang tạo..." : "Tạo tài khoản"}
-        </button>
-      </form>
+        <form onSubmit={handleCreate} className="space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">Họ và tên</label>
+            <input
+              type="text"
+              required
+              placeholder="VD: Nguyễn Văn A"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm focus:border-[#217d3d] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">Email đăng nhập</label>
+            <input
+              type="email"
+              required
+              placeholder="email@vietargo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm focus:border-[#217d3d] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              Mật khẩu (tối thiểu 8 ký tự)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm focus:border-[#217d3d] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">Vai trò</label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as AppRole)}
+              className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
+            >
+              <option value="STAFF">{ROLE_LABELS_VI.STAFF}</option>
+              <option value="ADMIN">{ROLE_LABELS_VI.ADMIN}</option>
+            </select>
+          </div>
+          <div className="flex items-center justify-end gap-2 border-t border-[#e9e2d5] pt-3.5">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600 hover:bg-stone-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white hover:bg-[#1a6531] disabled:opacity-60"
+            >
+              <Plus className="h-4 w-4" />
+              {submitting ? "Đang tạo..." : "Tạo tài khoản"}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Users Table */}
       <div className="overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white p-5">
