@@ -89,4 +89,63 @@ describe("solvePalletPlan", () => {
     expect(strongRes.palletWarnings.some((w) => w.code === "ECT_FAIL")).toBe(false);
     expect(strongRes.palletSafeChecks.some((s) => s.includes("McKee"))).toBe(true);
   });
+
+  it("matches VietArgo Plastic D4-1137R (20 in 40', 10 in 20') and warns above 600 kg dynamic load", () => {
+    const res40 = solvePalletPlan(
+      makeDefaultPalletInput({
+        palletId: "va-plastic-d4-1137r",
+        palletMaterial: "plastic",
+        palletThicknessMm: 125,
+        palletWeightKg: 7,
+        palletMaxLoadKg: 1800,
+        containerType: "40HC",
+        boxLengthMm: 500,
+        boxWidthMm: 350,
+        boxHeightMm: 280,
+        boxWeightKg: 15,
+      })
+    );
+    expect(res40.palletsPerFloor).toBe(20);
+    expect(res40.palletWarnings.some((w) => w.code === "DYNAMIC_LOAD_EXCEEDED")).toBe(true);
+
+    const res20 = solvePalletPlan(
+      makeDefaultPalletInput({
+        palletId: "va-plastic-d4-1137r",
+        palletMaterial: "plastic",
+        palletThicknessMm: 125,
+        palletWeightKg: 7,
+        palletMaxLoadKg: 1800,
+        containerType: "20DC",
+      })
+    );
+    expect(res20.palletsPerFloor).toBe(10);
+  });
+
+  it("matches VietArgo Wooden Pallet 90x110 cm capacity (26 in 40', 12 in 20')", () => {
+    const res40 = solvePalletPlan(
+      makeDefaultPalletInput({
+        palletId: "va-wood-90x110",
+        palletMaterial: "wood",
+        palletThicknessMm: 150,
+        palletWeightKg: 12,
+        palletGapInContMm: 15,
+        forkliftEntry: "4-way",
+        containerType: "40HC",
+      })
+    );
+    expect(res40.palletsPerFloor).toBe(26);
+
+    const res20 = solvePalletPlan(
+      makeDefaultPalletInput({
+        palletId: "va-wood-90x110",
+        palletMaterial: "wood",
+        palletThicknessMm: 150,
+        palletWeightKg: 12,
+        palletGapInContMm: 15,
+        forkliftEntry: "4-way",
+        containerType: "20DC",
+      })
+    );
+    expect(res20.palletsPerFloor).toBe(12);
+  });
 });

@@ -13,6 +13,7 @@ const WORDPRESS_NAV_LINKS = [
     href: "https://vietargo.com/export-logistics/",
   },
   { label: "Products", href: "https://vietargo.com/products/" },
+  { label: "Tool", href: "/" },
   { label: "News", href: "https://vietargo.com/news/" },
   { label: "Contact Us", href: "https://vietargo.com/contact-us/" },
 ];
@@ -52,15 +53,22 @@ export function SiteHeader() {
             aria-label="VietArgo Main Website"
             className="hidden items-center gap-6 lg:flex"
           >
-            {WORDPRESS_NAV_LINKS.map((item) => (
-              <a
-                key={item.label}
-                href={item.href}
-                className="text-sm font-bold tracking-tight text-white/95 transition hover:text-amber-200"
-              >
-                {item.label}
-              </a>
-            ))}
+            {WORDPRESS_NAV_LINKS.map((item) => {
+              const isTool = item.href === "/";
+              return (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  className={`text-sm font-bold tracking-tight transition hover:text-amber-200 ${
+                    isTool
+                      ? "text-amber-200 underline decoration-amber-200/80 decoration-2 underline-offset-4"
+                      : "text-white/95"
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
           </nav>
 
           {/* Right: Language indicator (like vietargo.com) + Mobile WP menu button */}

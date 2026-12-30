@@ -150,6 +150,37 @@ export function PalletCalculator() {
   const patch = (p: Partial<PalletPlanInput>) =>
     setInput((prev) => ({ ...prev, ...p }));
 
+  const applyVietArgoPallet = (palletId: "va-plastic-d4-1137r" | "va-wood-90x110") => {
+    const spec = PALLET_SPECS.find((p) => p.id === palletId);
+    if (!spec) return;
+    const next: PalletPlanInput =
+      palletId === "va-plastic-d4-1137r"
+        ? {
+            ...input,
+            palletId,
+            palletMaterial: "plastic",
+            palletThicknessMm: spec.heightMm ?? 125,
+            palletWeightKg: spec.tareWeightKg ?? 7,
+            palletMaxLoadKg: spec.staticLoadKg ?? 1800,
+            forkliftEntry: "4-way",
+            palletGapInContMm: 30,
+          }
+        : {
+            ...input,
+            palletId,
+            palletMaterial: "wood",
+            palletThicknessMm: spec.heightMm ?? 150,
+            palletWeightKg: spec.tareWeightKg ?? 12,
+            palletMaxLoadKg: 1500,
+            forkliftEntry: "4-way",
+            palletGapInContMm: 15,
+          };
+    setInput(next);
+    runCalc(next);
+  };
+
+  const selectedPalletSpec = PALLET_SPECS.find((p) => p.id === input.palletId);
+
   const unitFactor = input.unit === "cm" ? 10 : 1;
   const toDisp = (mm: number) =>
     input.unit === "cm" ? Number((mm / 10).toFixed(2)) : Math.round(mm);
@@ -277,13 +308,81 @@ export function PalletCalculator() {
                 Thùng phải đứng đúng chiều (có dấu ↑↑)
               </label>
 
+              {/* Quick VietArgo Pallet Presets (Plastic D4-1137R & Wooden 90×110) */}
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold text-[#0d1b2a]">
+                  Pallet tiêu chuẩn VietArgo
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applyVietArgoPallet("va-plastic-d4-1137r")}
+                    className={`rounded-lg border p-2 text-left transition ${
+                      input.palletId === "va-plastic-d4-1137r"
+                        ? "border-[#217d3d] bg-[#eef7f1] ring-1 ring-[#217d3d]"
+                        : "border-[#d6cfc2] bg-[#fffbf6] hover:border-[#217d3d]"
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold text-[#0d1b2a]">
+                      Pallet Nhựa D4-1137R
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-slate-600">
+                      110×110×12,5 cm · 7 kg
+                    </div>
+                    <div className="mt-0.5 text-[10px] font-bold text-[#217d3d]">
+                      20&apos;: 10 cái · 40&apos;: 20 cái
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => applyVietArgoPallet("va-wood-90x110")}
+                    className={`rounded-lg border p-2 text-left transition ${
+                      input.palletId === "va-wood-90x110"
+                        ? "border-[#217d3d] bg-[#eef7f1] ring-1 ring-[#217d3d]"
+                        : "border-[#d6cfc2] bg-[#fffbf6] hover:border-[#217d3d]"
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold text-[#0d1b2a]">
+                      Pallet Gỗ VietArgo
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-slate-600">
+                      90×110×15 cm · 12 kg
+                    </div>
+                    <div className="mt-0.5 text-[10px] font-bold text-[#217d3d]">
+                      20&apos;: 12 cái · 40&apos;: 26 cái
+                    </div>
+                  </button>
+                </div>
+
+                {selectedPalletSpec?.specBadges && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {selectedPalletSpec.specBadges.map((badge) => (
+                      <span
+                        key={badge}
+                        className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                      >
+                        {badge}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">
                   Cỡ pallet
                 </label>
                 <select
                   value={input.palletId}
-                  onChange={(e) => patch({ palletId: e.target.value })}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    if (id === "va-plastic-d4-1137r" || id === "va-wood-90x110") {
+                      applyVietArgoPallet(id);
+                    } else {
+                      patch({ palletId: id });
+                    }
+                  }}
                   className="w-full rounded border border-[#d6cfc2] bg-white px-2.5 py-1.5 text-xs font-medium"
                 >
                   {PALLET_SPECS.map((ps) => (

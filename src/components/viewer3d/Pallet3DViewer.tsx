@@ -63,12 +63,12 @@ function buildSlattedPalletGroup(
 ): THREE.Group {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
-    color: isPlastic ? "#3b5978" : "#c79a63",
-    roughness: isPlastic ? 0.5 : 0.85,
+    color: isPlastic ? "#262b33" : "#c79a63",
+    roughness: isPlastic ? 0.45 : 0.85,
   });
   const darkMat = new THREE.MeshStandardMaterial({
-    color: isPlastic ? "#2c445c" : "#a87d48",
-    roughness: isPlastic ? 0.55 : 0.9,
+    color: isPlastic ? "#14181f" : "#a87d48",
+    roughness: isPlastic ? 0.5 : 0.9,
   });
 
   const deckH = pH * 0.16;

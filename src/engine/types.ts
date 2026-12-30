@@ -8,6 +8,10 @@ export type ContainerTypeId = "20DC" | "40DC" | "40HC" | "45HC";
 
 export type CargoMode = "charcoal" | "standard";
 
+export type ShipmentLoadMode = "fcl" | "lcl";
+
+export type PalletMaterial = "plastic" | "wood";
+
 export type CargoType = "carton" | "bag";
 
 export interface ContainerSpec {
@@ -214,7 +218,18 @@ export interface ContainerPlanResult {
 export interface PalletSpec {
   id: string;
   name: string;
+  material?: PalletMaterial;
   lengthMm: number;
   widthMm: number;
+  heightMm?: number;
+  tareWeightKg?: number;
+  staticLoadKg?: number;
+  dynamicLoadKg?: number;
+  entryWays?: 2 | 4;
+  antiSlipStuds?: number;
+  maxPer20Ft?: number;
+  maxPer40Ft?: number;
   standardNote: string;
+  specBadges?: string[];
+  isVietArgoPreset?: boolean;
 }

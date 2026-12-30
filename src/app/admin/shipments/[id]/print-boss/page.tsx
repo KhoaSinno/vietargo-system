@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";
 import { buildBossReportDTO } from "@/lib/report-builder";
 import { PrintToolbar } from "@/components/admin/PrintToolbar";
+import { BossPhotoGallery } from "@/components/admin/BossPhotoGallery";
 
 function fmtVnd(n: number) {
   return Math.round(n).toLocaleString("vi-VN");
@@ -373,24 +374,7 @@ export default async function PrintBossReportPage({
               Chưa có hình ảnh đóng hàng cho Container #{r.seqNo}.
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 print:grid-cols-2 print:gap-4">
-              {r.photos.map((ph) => (
-                <figure
-                  key={ph.slotIndex}
-                  className="print-avoid-break overflow-hidden rounded-lg border border-slate-200 bg-white"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={ph.url}
-                    alt={ph.caption}
-                    className="h-48 w-full object-cover print:h-56"
-                  />
-                  <figcaption className="border-t border-slate-100 bg-stone-50 px-2.5 py-1.5 text-center text-xs font-bold text-[#0d1b2a]">
-                    {ph.caption}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
+            <BossPhotoGallery photos={r.photos} />
           )}
         </section>
       ))}

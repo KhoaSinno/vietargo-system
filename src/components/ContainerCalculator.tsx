@@ -24,6 +24,7 @@ import {
   type CharcoalPreset,
 } from "@/engine/constants";
 import { solveContainerPlan } from "@/engine/container-solver";
+import { calculateLclSummary } from "@/engine/lcl-calculator";
 import type {
   CargoMode,
   CargoType,
@@ -31,6 +32,7 @@ import type {
   ContainerPlanResult,
   ContainerTypeId,
   OrientationMode,
+  ShipmentLoadMode,
   SkuInput,
   SplitStrategy,
   Unit,
@@ -78,6 +80,7 @@ export function ContainerCalculator() {
   // Input State
   const [unit, setUnit] = useState<Unit>("mm");
   const [cargoMode, setCargoMode] = useState<CargoMode>("charcoal");
+  const [shipmentMode, setShipmentMode] = useState<ShipmentLoadMode>("fcl");
   const [nylonDeductLMm, setNylonDeductLMm] = useState<number>(0);
   const [nylonDeductWMm, setNylonDeductWMm] = useState<number>(0);
   const [nylonDeductHMm, setNylonDeductHMm] = useState<number>(200);
@@ -441,6 +444,11 @@ export function ContainerCalculator() {
     };
   }, [result, activeContainer, items]);
 
+  const effectiveShipmentMode: ShipmentLoadMode =
+    cargoMode === "charcoal" ? "fcl" : shipmentMode;
+
+  const lclSummary = useMemo(() => calculateLclSummary(items), [items]);
+
   return (
     <div className="space-y-4 pb-12 sm:space-y-5 sm:pb-14">
       {/* Compact Header Row */}
@@ -449,12 +457,15 @@ export function ContainerCalculator() {
           Xếp hàng vô container
         </h1>
 
-        <div className="flex items-center justify-between gap-2 sm:justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           {/* Cargo Mode Segmented Toggle */}
           <div className="inline-flex flex-1 rounded-full border border-[#d6cfc2] bg-white p-0.5 sm:flex-initial">
             <button
               type="button"
-              onClick={() => setCargoMode("charcoal")}
+              onClick={() => {
+                setCargoMode("charcoal");
+                setShipmentMode("fcl");
+              }}
               className={`flex-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:flex-initial sm:py-1 ${
                 cargoMode === "charcoal"
                   ? "bg-[#217d3d] text-white"
@@ -476,6 +487,41 @@ export function ContainerCalculator() {
             </button>
           </div>
 
+          {/* FCL / LCL Mode Toggle (Charcoal strictly locked to FCL) */}
+          {cargoMode === "charcoal" ? (
+            <span
+              title="Hàng than xuất khẩu bắt buộc đi nguyên container (FCL)"
+              className="inline-flex items-center gap-1 rounded-full border border-[#cbe3d4] bg-[#eef7f1] px-3 py-1.5 text-xs font-bold text-[#1f5c3a] sm:py-1"
+            >
+              FCL · Nguyên cont
+            </span>
+          ) : (
+            <div className="inline-flex rounded-full border border-[#d6cfc2] bg-white p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setShipmentMode("fcl")}
+                className={`rounded-full px-3 py-1.5 font-bold transition sm:py-1 ${
+                  effectiveShipmentMode === "fcl"
+                    ? "bg-[#217d3d] text-white"
+                    : "text-slate-600 hover:text-[#0d1b2a]"
+                }`}
+              >
+                FCL (Nguyên cont)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShipmentMode("lcl")}
+                className={`rounded-full px-3 py-1.5 font-bold transition sm:py-1 ${
+                  effectiveShipmentMode === "lcl"
+                    ? "bg-[#f26b1d] text-white"
+                    : "text-slate-600 hover:text-[#0d1b2a]"
+                }`}
+              >
+                LCL (Hàng lẻ / Ghép)
+              </button>
+            </div>
+          )}
+
           {/* Unit Toggle */}
           <div className="inline-flex shrink-0 rounded-full border border-[#d6cfc2] bg-white p-0.5 text-xs">
             {(["mm", "cm"] as const).map((u) => (
@@ -493,6 +539,82 @@ export function ContainerCalculator() {
           </div>
         </div>
       </div>
+
+      {/* LCL Consolidation Summary Card (shown when Hàng thường + LCL) */}
+      {effectiveShipmentMode === "lcl" && (
+        <section className="space-y-3 rounded-xl border-2 border-[#f26b1d]/40 bg-orange-50/50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="inline-block rounded-full bg-[#f26b1d] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                LCL · HÀNG LẺ / GHÉP CONTAINER
+              </span>
+              <h2 className="mt-1 text-base font-extrabold text-[#0d1b2a]">
+                Tóm tắt thể tích &amp; cước ghép hàng lẻ (W/M)
+              </h2>
+            </div>
+            {lclSummary.recommendSwitchToFcl20 && (
+              <button
+                type="button"
+                onClick={() => setShipmentMode("fcl")}
+                className="rounded-full bg-[#217d3d] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1a6531]"
+              >
+                Chuyển sang FCL 20&apos; →
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-lg border border-[#e9e2d5] bg-white p-3">
+              <div className="text-[11px] font-semibold text-slate-500">
+                Tổng số kiện
+              </div>
+              <div className="mt-0.5 font-mono text-lg font-extrabold text-[#0d1b2a]">
+                {fmtInt(lclSummary.totalPackages)}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#e9e2d5] bg-white p-3">
+              <div className="text-[11px] font-semibold text-slate-500">
+                Tổng thể tích (CBM)
+              </div>
+              <div className="mt-0.5 font-mono text-lg font-extrabold text-[#217d3d]">
+                {fmt(lclSummary.totalVolumeCbm, 2)} m³
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#e9e2d5] bg-white p-3">
+              <div className="text-[11px] font-semibold text-slate-500">
+                Tổng trọng lượng
+              </div>
+              <div className="mt-0.5 font-mono text-lg font-extrabold text-[#0d1b2a]">
+                {fmt(lclSummary.totalGrossWeightMt, 2)} MT
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {fmtInt(lclSummary.totalGrossWeightKg)} kg
+              </div>
+            </div>
+            <div className="rounded-lg border-2 border-[#f26b1d] bg-white p-3">
+              <div className="text-[11px] font-bold text-[#b84d0f]">
+                Cước tính theo W/M ({lclSummary.billingBasis})
+              </div>
+              <div className="mt-0.5 font-mono text-lg font-extrabold text-[#0d1b2a]">
+                {fmt(lclSummary.chargeableWm, 2)} W/M
+              </div>
+              <div className="text-[11px] text-slate-500">
+                ~{fmt(lclSummary.estimated20FtFillPct, 0)}% cont 20&apos;
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+              lclSummary.recommendSwitchToFcl20
+                ? "border border-amber-300 bg-amber-50 text-amber-950"
+                : "border border-[#cbe3d4] bg-white text-slate-700"
+            }`}
+          >
+            {lclSummary.advisoryMessage}
+          </div>
+        </section>
+      )}
 
       {/* SECTION 1: RESPONSIVE INPUT WORKBENCH (CARDS ON MOBILE, EXCEL TABLE ON DESKTOP) */}
       <form

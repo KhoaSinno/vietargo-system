@@ -505,6 +505,31 @@ export function solvePalletPlan(input: PalletPlanInput): PalletPlanResult {
     palletSafeChecks.push("Pallet gỗ đã xác nhận hấp nhiệt chuẩn ISPM 15 (có dấu IPPC).");
   }
 
+  // Dynamic & Static load guardrails (e.g., VietArgo D4-1137R: 600 kg dynamic / 1,800 kg static)
+  const cargoWeightPerPalletKg = main.boxesPerPallet * input.boxWeightKg;
+  if (palletSpec.staticLoadKg && cargoWeightPerPalletKg > palletSpec.staticLoadKg) {
+    palletWarnings.push({
+      severity: "error",
+      code: "STATIC_LOAD_EXCEEDED",
+      title: `Vượt tải trọng tĩnh của pallet (${fmt(cargoWeightPerPalletKg)} kg > ${fmt(palletSpec.staticLoadKg, 0)} kg)`,
+      detail: `Pallet ${palletSpec.name} chịu tải trọng tĩnh tối đa ${fmt(palletSpec.staticLoadKg, 0)} kg. Cần giảm số lớp chồng hoặc giảm trọng lượng mỗi kiện.`,
+    });
+  } else if (
+    palletSpec.dynamicLoadKg &&
+    cargoWeightPerPalletKg > palletSpec.dynamicLoadKg
+  ) {
+    palletWarnings.push({
+      severity: "warning",
+      code: "DYNAMIC_LOAD_EXCEEDED",
+      title: `Vượt tải trọng động xe nâng (${fmt(cargoWeightPerPalletKg)} kg > ${fmt(palletSpec.dynamicLoadKg, 0)} kg)`,
+      detail: `Pallet ${palletSpec.name} có tải trọng tĩnh ${fmt(palletSpec.staticLoadKg ?? 0, 0)} kg nhưng tải trọng động khi xe nâng di chuyển chỉ ${fmt(palletSpec.dynamicLoadKg, 0)} kg. Nên hạ bớt lớp chồng hoặc chia nhẹ hơn khi nâng hạ.`,
+    });
+  } else if (palletSpec.dynamicLoadKg) {
+    palletSafeChecks.push(
+      `Tải trọng động xe nâng: đạt chuẩn (${fmt(cargoWeightPerPalletKg)} kg ≤ ${fmt(palletSpec.dynamicLoadKg, 0)} kg · Tải tĩnh ${fmt(palletSpec.staticLoadKg ?? 0, 0)} kg).`
+    );
+  }
+
   // ECT / McKee Carton Compression check
   if (input.ectKnPerM > 0 && input.fluteThicknessMm > 0 && main.layersPerPallet > 1) {
     const perimeterMm = 2 * (input.boxLengthMm + input.boxWidthMm);

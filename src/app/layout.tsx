@@ -22,14 +22,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className={beVietnamPro.variable}>
-      <body className="min-h-screen antialiased">
+      <body className="flex min-h-screen flex-col antialiased">
         <SiteHeader />
 
-        <main className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6 print:m-0 print:max-w-none print:p-0">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 py-4 sm:px-6 sm:py-6 print:m-0 print:max-w-none print:p-0">
           {children}
         </main>
 
-        <footer className="mt-12 border-t border-[#e9e2d5] bg-white py-6 text-center text-xs text-slate-500 print:hidden">
+        <footer className="mt-auto border-t border-[#e9e2d5] bg-white py-5 text-center text-xs text-slate-500 print:hidden">
           <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
             <div>
               © {new Date().getFullYear()}{" "}

@@ -15,9 +15,11 @@ import {
   Save,
   Trash2,
   Upload,
+  ZoomIn,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { DateInputVN } from "@/components/ui/DateInputVN";
+import { ImageLightbox, type LightboxImageItem } from "@/components/ui/ImageLightbox";
 import { CleanNumberInput, CurrencyInput } from "@/components/ui/NumericInputs";
 import {
   calculateShipmentCosting,
@@ -88,6 +90,10 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lightboxState, setLightboxState] = useState<{
+    images: LightboxImageItem[];
+    index: number;
+  } | null>(null);
 
   const [canViewCosts, setCanViewCosts] = useState(false);
   const [catalog, setCatalog] = useState<CatalogLists>({
@@ -2271,45 +2277,89 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                 )}
               </div>
 
-              {/* 6-Slot Photo Uploader */}
+              {/* 6-Slot Photo Uploader with Lightbox Preview */}
               <div>
                 <div className="mb-2 text-xs font-bold text-slate-700">
-                  Bộ 6 ảnh chụp đóng Container (Cloudflare R2)
+                  Bộ 6 ảnh chụp đóng Container (bấm ảnh để xem phóng to)
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {[1, 2, 3, 4, 5, 6].map((slot) => {
                     const existing = c.photos.find((p) => p.slotIndex === slot);
+                    const contImages: LightboxImageItem[] = c.photos
+                      .filter((p) => Boolean(p.url))
+                      .map((p) => ({
+                        url: p.url!,
+                        caption: p.caption || PHOTO_SLOT_LABELS[p.slotIndex] || `Ảnh ${p.slotIndex}`,
+                      }));
+                    const currentLbIdx = existing?.url
+                      ? contImages.findIndex((img) => img.url === existing.url)
+                      : -1;
+
                     return (
-                      <label
+                      <div
                         key={slot}
-                        className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#d6cfc2] bg-[#fffbf6] p-3 text-center transition hover:border-[#217d3d]"
+                        className="flex flex-col items-center justify-between rounded-lg border-2 border-dashed border-[#d6cfc2] bg-[#fffbf6] p-2.5 text-center transition hover:border-[#217d3d]"
                       >
                         {existing?.url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={existing.url}
-                            alt={PHOTO_SLOT_LABELS[slot]}
-                            className="mb-1.5 h-24 w-full rounded object-cover"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (currentLbIdx >= 0) {
+                                setLightboxState({
+                                  images: contImages,
+                                  index: currentLbIdx,
+                                });
+                              }
+                            }}
+                            className="group relative mb-1.5 block w-full cursor-zoom-in overflow-hidden rounded"
+                            title="Bấm để xem phóng to"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={existing.url}
+                              alt={PHOTO_SLOT_LABELS[slot]}
+                              className="h-28 w-full rounded object-cover transition group-hover:brightness-90"
+                            />
+                            <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
+                              <ZoomIn className="h-3 w-3" /> Xem
+                            </span>
+                          </button>
                         ) : (
-                          <Upload className="mb-1.5 h-5 w-5 text-slate-400" />
+                          <label className="flex h-28 w-full cursor-pointer flex-col items-center justify-center rounded bg-white/60 text-slate-400 hover:text-[#217d3d]">
+                            <Upload className="mb-1 h-5 w-5" />
+                            <span className="text-[10px] font-semibold">
+                              Chọn ảnh
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handlePhotoUpload(contIdx, slot, file);
+                              }}
+                            />
+                          </label>
                         )}
-                        <span className="text-[11px] font-bold text-[#0d1b2a]">
-                          {PHOTO_SLOT_LABELS[slot]}
-                        </span>
-                        <span className="text-[10px] text-slate-500">
-                          {existing ? "Bấm để đổi ảnh" : "Chọn ảnh JPEG/PNG"}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          className="sr-only"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) handlePhotoUpload(contIdx, slot, file);
-                          }}
-                        />
-                      </label>
+
+                        <div className="mt-1 flex w-full items-center justify-between gap-1.5">
+                          <span className="truncate text-[11px] font-bold text-[#0d1b2a]">
+                            {PHOTO_SLOT_LABELS[slot]}
+                          </span>
+                          <label className="shrink-0 cursor-pointer rounded border border-[#d6cfc2] bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:border-[#217d3d] hover:text-[#217d3d]">
+                            {existing ? "Đổi ảnh" : "Tải lên"}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handlePhotoUpload(contIdx, slot, file);
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
@@ -2328,6 +2378,15 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
           </button>
         </div>
       )}
+
+      <ImageLightbox
+        images={lightboxState?.images ?? []}
+        index={lightboxState?.index ?? null}
+        onClose={() => setLightboxState(null)}
+        onChangeIndex={(nextIdx) =>
+          setLightboxState((prev) => (prev ? { ...prev, index: nextIdx } : null))
+        }
+      />
     </div>
   );
 }
