@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SKUS } from "./constants";
+import { DEFAULT_SKUS, pickDistinctSkuColor, SKU_COLORS } from "./constants";
 import { solveContainerPlan } from "./container-solver";
 import type { ContainerPlanInput } from "./types";
 
@@ -186,5 +186,80 @@ describe("solveContainerPlan", () => {
     for (const row of res.skuBreakdown) {
       expect(row.packedQty + row.unplacedQty).toBe(row.requestedQty);
     }
+  });
+
+  it("uses mixed-orientation wall-to-wall carton packing and never wedges bags into narrow side slits beside cartons", () => {
+    const items = [
+      {
+        id: "c15",
+        name: "Thùng than 15kg",
+        color: SKU_COLORS[2],
+        lengthMm: 600,
+        widthMm: 400,
+        heightMm: 300,
+        quantity: 250,
+        weightKg: 15.8,
+        orientation: "upright" as const,
+        maxStack: 0,
+        cargoType: "carton" as const,
+      },
+      {
+        id: "c10",
+        name: "Thùng than 10kg",
+        color: SKU_COLORS[1],
+        lengthMm: 500,
+        widthMm: 350,
+        heightMm: 280,
+        quantity: 300,
+        weightKg: 10.6,
+        orientation: "upright" as const,
+        maxStack: 0,
+        cargoType: "carton" as const,
+      },
+      {
+        id: "b5",
+        name: "Bao PP 5kg",
+        color: SKU_COLORS[3],
+        lengthMm: 450,
+        widthMm: 300,
+        heightMm: 160,
+        quantity: 400,
+        weightKg: 5.1,
+        orientation: "upright" as const,
+        maxStack: 0,
+        cargoType: "bag" as const,
+        compressionPct: 6,
+        bulgeMm: 10,
+      },
+    ];
+
+    const res = solveContainerPlan(
+      makeBaseInput({
+        items,
+        mode: "manual",
+        manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
+        cargoMode: "charcoal",
+        nylonDeductHMm: 200,
+      })
+    );
+
+    const cont = res.containers[0];
+    const cartons = cont.boxes.filter((b) => b.cargoType === "carton");
+    const bags = cont.boxes.filter((b) => b.cargoType === "bag");
+
+    // Cartons should utilize >= 2200mm of the 2352mm width (mixed orientation wall-to-wall)
+    const maxCartonZ = Math.max(...cartons.map((b) => b.z + b.dz));
+    expect(maxCartonZ).toBeGreaterThanOrEqual(2200);
+
+    // No floor-level bag may be wedged deep inside the carton zone (x < cartonMaxX - 100)
+    const cartonMaxX = Math.max(...cartons.map((b) => b.x + b.dx));
+    const wedgedBags = bags.filter((b) => b.y === 0 && b.x + b.dx < cartonMaxX - 100);
+    expect(wedgedBags.length).toBe(0);
+  });
+
+  it("pickDistinctSkuColor never duplicates colors after deleting items", () => {
+    const used = [SKU_COLORS[1], SKU_COLORS[2]];
+    const picked = pickDistinctSkuColor(used);
+    expect(used).not.toContain(picked);
   });
 });

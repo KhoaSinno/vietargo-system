@@ -99,15 +99,31 @@ export const PALLET_SPECS: PalletSpec[] = [
 ];
 
 export const SKU_COLORS = [
-  "#3b82b6", // steel blue (Loại 1)
-  "#d97a42", // warm terracotta (Loại 2)
-  "#217d3d", // VietArgo green
-  "#c84b4b", // brick red
-  "#7c5cbf", // muted violet
-  "#2f8fa8", // ocean cyan
-  "#c95b84", // dusty rose
-  "#4c63b6", // indigo
+  "#2563eb", // cobalt blue
+  "#ea580c", // vivid orange
+  "#16a34a", // emerald green
+  "#dc2626", // crimson red
+  "#7c3aed", // royal purple
+  "#0891b2", // deep cyan
+  "#db2777", // magenta rose
+  "#ca8a04", // ochre gold
+  "#0d9488", // teal
+  "#4f46e5", // indigo
+  "#65a30d", // lime olive
+  "#9333ea", // amethyst
 ];
+
+export function pickDistinctSkuColor(usedColors: string[]): string {
+  const usedSet = new Set(usedColors.map((c) => c.toLowerCase()));
+  for (const c of SKU_COLORS) {
+    if (!usedSet.has(c.toLowerCase())) {
+      return c;
+    }
+  }
+  // Fallback: deterministic well-spaced hue if > 12 SKUs
+  const hue = (usedColors.length * 137.508) % 360;
+  return `hsl(${Math.round(hue)}, 68%, 45%)`;
+}
 
 export const DEFAULT_SKUS: SkuInput[] = [
   {

@@ -18,7 +18,7 @@ import {
   CONTAINER_ORDER,
   CONTAINER_SPECS,
   DEFAULT_SKUS,
-  SKU_COLORS,
+  pickDistinctSkuColor,
   VIETARGO_CHARCOAL_PRESETS,
   type CharcoalPreset,
 } from "@/engine/constants";
@@ -47,6 +47,22 @@ function fmt(n: number, digits = 1): string {
 
 function fmtInt(n: number): string {
   return Math.round(n).toLocaleString("vi-VN");
+}
+
+function skuCardStyle(color: string): React.CSSProperties {
+  return {
+    backgroundColor: `color-mix(in srgb, ${color} 13%, white)`,
+    borderColor: `color-mix(in srgb, ${color} 45%, white)`,
+    borderLeftWidth: "5px",
+    borderLeftColor: color,
+  };
+}
+
+function skuRowStyle(color: string): React.CSSProperties {
+  return {
+    backgroundColor: `color-mix(in srgb, ${color} 9%, white)`,
+    boxShadow: `inset 4px 0 0 ${color}`,
+  };
 }
 
 type ResultTab = "3d" | "warnings" | "2d" | "sales";
@@ -228,46 +244,52 @@ export function ContainerCalculator() {
   };
 
   const handleAddSku = () => {
-    const idx = items.length + 1;
-    setItems((prev) => [
-      ...prev,
-      {
-        id: `sku-${Date.now()}`,
-        name: `Loại ${idx}`,
-        color: SKU_COLORS[(idx - 1) % SKU_COLORS.length],
-        lengthMm: 500,
-        widthMm: 400,
-        heightMm: 300,
-        quantity: 100,
-        weightKg: 10,
-        orientation: "upright",
-        maxStack: 0,
-        cargoType: "carton",
-        compressionPct: 0,
-        bulgeMm: 0,
-      },
-    ]);
+    setItems((prev) => {
+      const idx = prev.length + 1;
+      const nextColor = pickDistinctSkuColor(prev.map((i) => i.color));
+      return [
+        ...prev,
+        {
+          id: `sku-${Date.now()}`,
+          name: `Loại ${idx}`,
+          color: nextColor,
+          lengthMm: 500,
+          widthMm: 400,
+          heightMm: 300,
+          quantity: 100,
+          weightKg: 10,
+          orientation: "upright",
+          maxStack: 0,
+          cargoType: "carton",
+          compressionPct: 0,
+          bulgeMm: 0,
+        },
+      ];
+    });
   };
 
   const handleAddPreset = (preset: CharcoalPreset) => {
-    setItems((prev) => [
-      ...prev,
-      {
-        id: `sku-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: preset.name,
-        color: SKU_COLORS[prev.length % SKU_COLORS.length],
-        lengthMm: preset.lengthMm,
-        widthMm: preset.widthMm,
-        heightMm: preset.heightMm,
-        quantity: preset.defaultQty,
-        weightKg: preset.weightKg,
-        orientation: "upright",
-        maxStack: 0,
-        cargoType: preset.cargoType,
-        compressionPct: preset.compressionPct,
-        bulgeMm: preset.bulgeMm,
-      },
-    ]);
+    setItems((prev) => {
+      const nextColor = pickDistinctSkuColor(prev.map((i) => i.color));
+      return [
+        ...prev,
+        {
+          id: `sku-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: preset.name,
+          color: nextColor,
+          lengthMm: preset.lengthMm,
+          widthMm: preset.widthMm,
+          heightMm: preset.heightMm,
+          quantity: preset.defaultQty,
+          weightKg: preset.weightKg,
+          orientation: "upright",
+          maxStack: 0,
+          cargoType: preset.cargoType,
+          compressionPct: preset.compressionPct,
+          bulgeMm: preset.bulgeMm,
+        },
+      ];
+    });
   };
 
   const handleRemoveSku = (id: string) => {
@@ -466,13 +488,17 @@ export function ContainerCalculator() {
           {items.map((item) => (
             <div
               key={item.id}
-              className="space-y-2.5 rounded-xl border border-[#e9e2d5] bg-[#fffbf6]/70 p-3"
+              style={skuCardStyle(item.color)}
+              className="space-y-2.5 rounded-xl border p-3 shadow-2xs"
             >
               {/* Card Top: Color + Name + Type + Delete */}
               <div className="flex items-center gap-2">
-                <span
-                  className="h-4 w-4 shrink-0 rounded-sm"
-                  style={{ backgroundColor: item.color }}
+                <input
+                  type="color"
+                  aria-label="Chọn màu hàng"
+                  value={item.color.startsWith("#") ? item.color : "#2563eb"}
+                  onChange={(e) => updateSku(item.id, { color: e.target.value })}
+                  className="h-7 w-7 shrink-0 cursor-pointer rounded border border-white/80 bg-transparent p-0 shadow-2xs"
                 />
                 <input
                   type="text"
@@ -735,12 +761,15 @@ export function ContainerCalculator() {
             <tbody className="divide-y divide-stone-100">
               {items.map((item) => (
                 <React.Fragment key={item.id}>
-                  <tr className="align-middle hover:bg-stone-50/50">
-                    <td className="px-2 py-2">
+                  <tr style={skuRowStyle(item.color)} className="align-middle transition-colors">
+                    <td className="px-2.5 py-2">
                       <div className="flex items-center gap-2">
-                        <span
-                          className="h-3.5 w-3.5 shrink-0 rounded-sm"
-                          style={{ backgroundColor: item.color }}
+                        <input
+                          type="color"
+                          aria-label="Chọn màu hàng"
+                          value={item.color.startsWith("#") ? item.color : "#2563eb"}
+                          onChange={(e) => updateSku(item.id, { color: e.target.value })}
+                          className="h-6 w-6 shrink-0 cursor-pointer rounded border border-white/80 bg-transparent p-0"
                         />
                         <input
                           type="text"
@@ -1461,7 +1490,8 @@ export function ContainerCalculator() {
                     {activeContainerBreakdown.inCont.map((row) => (
                       <div
                         key={row.skuId}
-                        className="rounded-lg border border-[#cbe3d4] bg-[#eef7f1]/40 p-3 text-xs"
+                        style={skuCardStyle(row.color)}
+                        className="rounded-lg border p-3 text-xs shadow-2xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2 font-bold text-[#0d1b2a]">
@@ -1603,11 +1633,8 @@ export function ContainerCalculator() {
                       {activeContainerBreakdown.notInCont.map((row) => (
                         <div
                           key={row.skuId}
-                          className={`rounded-lg border p-3 text-xs ${
-                            row.unplacedQty > 0
-                              ? "border-red-200 bg-red-50/60"
-                              : "border-amber-200 bg-amber-50/50"
-                          }`}
+                          style={skuCardStyle(row.color)}
+                          className="rounded-lg border p-3 text-xs shadow-2xs"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2 font-bold text-[#0d1b2a]">

@@ -174,6 +174,82 @@ function createEmptyContainerState(
   };
 }
 
+function mergeAdjacentSpaces(spaces: FreeSpace[], gap: number): FreeSpace[] {
+  const valid = spaces.filter((s) => s.l > 10 && s.h > 10 && s.w > 10);
+  const tol = 2;
+  let merged = true;
+  let guard = 0;
+
+  while (merged && guard < 100) {
+    merged = false;
+    guard++;
+    for (let i = 0; i < valid.length; i++) {
+      for (let j = i + 1; j < valid.length; j++) {
+        const a = valid[i];
+        const b = valid[j];
+
+        // Merge along X if (y, h, z, w) match and X-intervals touch/overlap
+        if (
+          Math.abs(a.y - b.y) <= tol &&
+          Math.abs(a.h - b.h) <= tol &&
+          Math.abs(a.z - b.z) <= tol &&
+          Math.abs(a.w - b.w) <= tol
+        ) {
+          const aEnd = a.x + a.l;
+          const bEnd = b.x + b.l;
+          if (a.x <= bEnd + gap + tol && b.x <= aEnd + gap + tol) {
+            const newX = Math.min(a.x, b.x);
+            const newEnd = Math.max(aEnd, bEnd);
+            valid[i] = { ...a, x: newX, l: newEnd - newX };
+            valid.splice(j, 1);
+            merged = true;
+            break;
+          }
+        }
+
+        // Merge along Z if (x, l, y, h) match and Z-intervals touch/overlap
+        if (
+          Math.abs(a.x - b.x) <= tol &&
+          Math.abs(a.l - b.l) <= tol &&
+          Math.abs(a.y - b.y) <= tol &&
+          Math.abs(a.h - b.h) <= tol
+        ) {
+          const aEnd = a.z + a.w;
+          const bEnd = b.z + b.w;
+          if (a.z <= bEnd + gap + tol && b.z <= aEnd + gap + tol) {
+            const newZ = Math.min(a.z, b.z);
+            const newEnd = Math.max(aEnd, bEnd);
+            valid[i] = { ...a, z: newZ, w: newEnd - newZ };
+            valid.splice(j, 1);
+            merged = true;
+            break;
+          }
+        }
+      }
+      if (merged) break;
+    }
+  }
+
+  // Remove any space fully contained in another space
+  return valid.filter((s, idx) => {
+    for (let k = 0; k < valid.length; k++) {
+      if (k === idx) continue;
+      const o = valid[k];
+      if (
+        s.x >= o.x - tol &&
+        s.y >= o.y - tol &&
+        s.z >= o.z - tol &&
+        s.x + s.l <= o.x + o.l + tol &&
+        s.y + s.h <= o.y + o.h + tol &&
+        s.z + s.w <= o.z + o.w + tol
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
 function packPhaseIntoState(
   state: PackSingleContainerState,
   remainingMap: Map<string, number>,
@@ -216,6 +292,8 @@ function packPhaseIntoState(
       }
     }
     if (!anyRemaining) break;
+
+    state.spaces = mergeAdjacentSpaces(state.spaces, gap);
 
     state.spaces.sort((a, b) => {
       if (a.x !== b.x) return a.x - b.x;
@@ -292,95 +370,148 @@ function packPhaseIntoState(
 
           if (maxNx <= 0 || maxNy <= 0 || maxNz <= 0) continue;
 
-          let nx = maxNx;
-          let ny = maxNy;
-          let nz = maxNz;
+          // Evaluate full maxNz AND optional mixed-width nz (leaving exact room for 90°-rotated side column)
+          const fullSpanW = maxNz * orient.dz + Math.max(0, maxNz - 1) * gap;
+          const remFullW = space.w - fullSpanW - gap;
+          const fullSideCols =
+            sku.orientation !== "fixed" && orient.dx !== orient.dz && remFullW >= orient.dx
+              ? Math.floor((remFullW + gap) / (orient.dx + gap))
+              : 0;
+          const fullSideW =
+            fullSideCols > 0 ? fullSideCols * orient.dx + Math.max(0, fullSideCols - 1) * gap : 0;
 
-          const layerCap = maxNx * maxNz;
-          const wallCap = maxNy * maxNz;
+          const nzOptions: { targetNz: number; sideCols: number; sideBonusW: number }[] = [
+            {
+              targetNz: maxNz,
+              sideCols: fullSideCols,
+              sideBonusW: fullSideW > 0 ? fullSideW + gap : 0,
+            },
+          ];
 
-          if (nx * ny * nz > maxQty) {
-            if (preferFlatLayers) {
-              if (maxQty >= layerCap) {
-                ny = Math.floor(maxQty / layerCap);
-                nx = maxNx;
-                nz = maxNz;
-              } else if (maxQty >= maxNx) {
-                ny = 1;
-                nx = maxNx;
-                nz = Math.floor(maxQty / maxNx);
-              } else {
-                ny = 1;
-                nz = 1;
-                nx = maxQty;
-              }
-            } else {
-              if (maxQty >= wallCap) {
-                nx = Math.floor(maxQty / wallCap);
-                ny = maxNy;
-                nz = maxNz;
-              } else if (maxQty >= maxNy) {
-                nx = 1;
-                ny = maxNy;
-                nz = Math.floor(maxQty / maxNy);
-              } else {
-                nx = 1;
-                nz = 1;
-                ny = maxQty;
+          const bestBaseW = fullSpanW + (fullSideW > 0 ? gap + fullSideW : 0);
+
+          if (
+            sku.orientation !== "fixed" &&
+            orient.dx !== orient.dz &&
+            space.w >= 1200 &&
+            maxQty >= maxNy * (maxNz + 1)
+          ) {
+            for (let tryNz = maxNz - 1; tryNz >= Math.max(2, maxNz - 2); tryNz--) {
+              const mainW = tryNz * orient.dz + Math.max(0, tryNz - 1) * gap;
+              const remW = space.w - mainW - gap;
+              if (remW >= orient.dx) {
+                const sideCols = Math.floor((remW + gap) / (orient.dx + gap));
+                const sideW = sideCols * orient.dx + Math.max(0, sideCols - 1) * gap;
+                const combinedW = mainW + gap + sideW;
+                if (combinedW > bestBaseW + 30) {
+                  nzOptions.push({ targetNz: tryNz, sideCols, sideBonusW: sideW + gap });
+                }
               }
             }
           }
 
-          let spanL = nx * orient.dx + Math.max(0, nx - 1) * gap;
-          let spanH = ny * orient.dy + Math.max(0, ny - 1) * gapV;
-          let spanW = nz * orient.dz + Math.max(0, nz - 1) * gap;
+          for (const { targetNz, sideCols, sideBonusW } of nzOptions) {
+            let nx = maxNx;
+            let ny = maxNy;
+            let nz = targetNz;
 
-          while (
-            ny > 0 &&
-            hitsCornerCasting(
-              space.x,
-              space.y,
-              space.z,
-              spanL,
-              spanH,
-              spanW,
-              state.spec,
-              input.avoidCornerCastings
-            )
-          ) {
-            ny--;
-            spanH = ny * orient.dy + Math.max(0, ny - 1) * gapV;
-          }
+            const layerCap = maxNx * targetNz;
+            // When reserving a side strip for rotated columns of this SKU, size nx using the
+            // combined wall capacity so the main block stays compact (back-to-front) instead of
+            // stretching thin down the entire container length.
+            const effectiveWallCols = sideCols > 0 ? targetNz + sideCols : targetNz;
+            const wallCap = maxNy * effectiveWallCols;
 
-          if (ny <= 0) continue;
+            if (nx * ny * effectiveWallCols > maxQty) {
+              if (preferFlatLayers) {
+                if (maxQty >= layerCap) {
+                  ny = Math.floor(maxQty / layerCap);
+                  nx = maxNx;
+                  nz = targetNz;
+                } else if (maxQty >= maxNx) {
+                  ny = 1;
+                  nx = maxNx;
+                  nz = Math.floor(maxQty / maxNx);
+                } else {
+                  ny = 1;
+                  nz = 1;
+                  nx = maxQty;
+                }
+              } else {
+                if (maxQty >= wallCap) {
+                  nx = Math.min(maxNx, Math.floor(maxQty / wallCap));
+                  ny = maxNy;
+                  nz = targetNz;
+                } else if (maxQty >= maxNy * targetNz) {
+                  nx = Math.min(maxNx, Math.floor(maxQty / (maxNy * targetNz)));
+                  ny = maxNy;
+                  nz = targetNz;
+                } else if (maxQty >= maxNy) {
+                  nx = 1;
+                  ny = maxNy;
+                  nz = Math.floor(maxQty / maxNy);
+                } else {
+                  nx = 1;
+                  nz = 1;
+                  ny = maxQty;
+                }
+              }
+            }
 
-          const count = nx * ny * nz;
-          if (count <= 0) continue;
+            let spanL = nx * orient.dx + Math.max(0, nx - 1) * gap;
+            let spanH = ny * orient.dy + Math.max(0, ny - 1) * gapV;
+            let spanW = nz * orient.dz + Math.max(0, nz - 1) * gap;
 
-          const blockVol = count * orient.dx * orient.dy * orient.dz;
-          const widthEfficiency = spanW / Math.max(1, space.w);
-          const heightEfficiency = spanH / Math.max(1, space.h);
-          const score = blockVol * (0.65 + 0.25 * widthEfficiency + 0.1 * heightEfficiency);
+            while (
+              ny > 0 &&
+              hitsCornerCasting(
+                space.x,
+                space.y,
+                space.z,
+                spanL,
+                spanH,
+                spanW,
+                state.spec,
+                input.avoidCornerCastings
+              )
+            ) {
+              ny--;
+              spanH = ny * orient.dy + Math.max(0, ny - 1) * gapV;
+            }
 
-          if (!bestCandidate || score > bestCandidate.score) {
-            bestCandidate = {
-              sku,
-              orient,
-              nx,
-              ny,
-              nz,
-              count,
-              spanL,
-              spanH,
-              spanW,
-              score,
-            };
+            if (ny <= 0) continue;
+
+            const count = nx * ny * nz;
+            if (count <= 0) continue;
+
+            const blockVol = count * orient.dx * orient.dy * orient.dz;
+            const effectiveWidthEfficiency = Math.min(1, (spanW + sideBonusW) / Math.max(1, space.w));
+            const heightEfficiency = spanH / Math.max(1, space.h);
+            const wallDensity = effectiveWidthEfficiency * 0.72 + heightEfficiency * 0.28;
+            // Weight combined footprint so reserving a rotated side strip is rewarded fairly
+            const footprintMultiplier =
+              sideBonusW > 0 ? Math.min(1.25, (spanW + sideBonusW) / Math.max(1, spanW)) : 1;
+            const score = blockVol * footprintMultiplier * (0.3 + 0.7 * wallDensity * wallDensity);
+
+            if (!bestCandidate || score > bestCandidate.score) {
+              bestCandidate = {
+                sku,
+                orient,
+                nx,
+                ny,
+                nz,
+                count,
+                spanL,
+                spanH,
+                spanW,
+                score,
+              };
+            }
           }
         }
       }
 
       if (!bestCandidate) {
-        // Keep space intact if we are only packing cartons and bags will run next!
         if (allowedCargoType === "any") {
           state.spaces.splice(sIdx, 1);
           sIdx--;
@@ -511,9 +642,38 @@ function packIntoContainerState(
 
   if (hasCartons && hasBags) {
     // Mixed Load Rule ("Thùng ở trong, Bao ở ngoài"):
-    // Phase 1: Pack rigid cartons tightly in walls from back wall (x = 0) so outer zone stays open for bags.
+    // Phase 1: Pack rigid cartons tightly wall-to-wall from back wall (x = 0).
     packPhaseIntoState(state, remainingMap, skuById, input, "carton", false);
-    // Phase 2: Pack soft bags in remaining outer zone (toward door) & above flat carton decks.
+
+    // Clean zone boundary before Phase 2:
+    // Prevent soft PP bags from being wedged into narrow side slits beside cartons at the back wall.
+    const gap = Math.max(0, input.gapMm);
+    const cartonMaxX = state.boxes.reduce(
+      (maxX, b) => (b.cargoType === "carton" ? Math.max(maxX, b.x + b.dx) : maxX),
+      0
+    );
+
+    if (cartonMaxX > 0) {
+      const cleanedSpaces: FreeSpace[] = [];
+      for (const sp of state.spaces) {
+        if (sp.y === 0 && sp.x < cartonMaxX - 5) {
+          // Enforce clean "Thùng ở trong, Bao ở ngoài" boundary on the floor:
+          // Never wedge soft bags into side strips inside the carton zone.
+          if (sp.x + sp.l > cartonMaxX + gap + 50) {
+            cleanedSpaces.push({
+              ...sp,
+              x: cartonMaxX + gap,
+              l: sp.x + sp.l - (cartonMaxX + gap),
+            });
+          }
+          continue;
+        }
+        cleanedSpaces.push(sp);
+      }
+      state.spaces = mergeAdjacentSpaces(cleanedSpaces, gap);
+    }
+
+    // Phase 2: Pack soft bags cleanly in the outer zone (toward door) & on wide flat decks.
     packPhaseIntoState(state, remainingMap, skuById, input, "bag", false);
   } else {
     const preferFlatLayers = initialRemainingVolMm3 < containerVolMm3 * 0.65;
