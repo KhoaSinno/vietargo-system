@@ -2,6 +2,18 @@ import type { NextConfig } from "next";
 
 const mediaCdnOrigin = (process.env.MEDIA_CDN_BASE_URL || "").replace(/\/+$/, "");
 
+// Always allow VietArgo media CDN & Cloudflare R2 origins even when MEDIA_CDN_BASE_URL
+// is only injected at runtime (e.g. Dokploy container env, not Docker build args).
+const allowedMediaOrigins = [
+  "https://media.vietargo.com",
+  "https://*.vietargo.com",
+  "https://*.r2.dev",
+  "https://*.r2.cloudflarestorage.com",
+  mediaCdnOrigin,
+]
+  .filter(Boolean)
+  .join(" ");
+
 const cspDirectives = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -10,10 +22,10 @@ const cspDirectives = [
   "form-action 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${mediaCdnOrigin}`.trim(),
+  `img-src 'self' data: blob: ${allowedMediaOrigins}`.trim(),
   "font-src 'self' data:",
   "worker-src 'self' blob:",
-  `connect-src 'self' ${mediaCdnOrigin} https://*.r2.cloudflarestorage.com`.trim(),
+  `connect-src 'self' ${allowedMediaOrigins}`.trim(),
 ].join("; ");
 
 const securityHeaders = [

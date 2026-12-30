@@ -408,32 +408,21 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
     setError(null);
     const cont = containers[contIdx];
     try {
-      const presignRes = await fetch("/api/media/presign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shipmentId,
-          containerSeqNo: cont.seqNo,
-          slotIndex,
-          contentType: file.type,
-          contentLength: file.size,
-        }),
-      });
-      const presignData = await presignRes.json();
-      if (!presignRes.ok) {
-        setError(
-          presignData.error || "Chưa cấu hình Cloudflare R2 để upload ảnh",
-        );
-        return;
-      }
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("shipmentId", shipmentId);
+      formData.append("containerSeqNo", String(cont.seqNo));
+      formData.append("slotIndex", String(slotIndex));
 
-      const putRes = await fetch(presignData.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
+      const uploadRes = await fetch("/api/media/upload", {
+        method: "POST",
+        body: formData,
       });
-      if (!putRes.ok) {
-        setError("Upload ảnh lên R2 thất bại (kiểm tra CORS bucket R2).");
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) {
+        setError(
+          uploadData.error || "Không thể tải ảnh lên Cloudflare R2.",
+        );
         return;
       }
 
@@ -448,15 +437,15 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
               {
                 slotIndex,
                 caption: PHOTO_SLOT_LABELS[slotIndex],
-                storageKey: presignData.storageKey,
-                url: presignData.publicUrl,
+                storageKey: uploadData.storageKey,
+                url: uploadData.publicUrl,
               },
             ].sort((a, b) => a.slotIndex - b.slotIndex),
           };
         }),
       );
       showToast(
-        `Đã tải lên ${PHOTO_SLOT_LABELS[slotIndex]}. Bấm "Lưu thực đóng" để ghi vào DB.`,
+        `Đã tối ưu WebP & tải lên ${PHOTO_SLOT_LABELS[slotIndex]}. Bấm "Lưu thực đóng" để ghi vào DB.`,
       );
     } catch {
       setError("Lỗi khi upload ảnh lên R2");
@@ -509,7 +498,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
               href={`/admin/shipments/${shipmentId}/print-boss`}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#0d1b2a] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
             >
-              Báo cáo Sếp (6 Ảnh + Excel)
+              Báo cáo Sếp
             </Link>
           )}
         </div>
