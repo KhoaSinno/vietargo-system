@@ -178,11 +178,33 @@ model Supplier {
 }
 
 model ShippingLine {
-  id          String     @id @default(cuid())
-  name        String     @unique // e.g., "MSC", "Maersk", "CMA CGM", "COSCO", "ONE", "Hapag-Lloyd"
+  id          String           @id @default(cuid())
+  name        String           @unique // All 19 major Vietnam shipping lines (Maersk, CMA CGM, MSC, Hapag-Lloyd, ONE, Evergreen, COSCO, Yang Ming, HMM, ZIM, PIL, APL, Wan Hai, SITC, OOCL, KMTC, RCL, Sinotrans, Sinokor)
   scacCode    String?
-  trackingUrl String?
+  trackingUrl String?          // e.g., "https://www.maersk.com/tracking/{ref}"
   shipments   Shipment[]
+  schedules   VesselSchedule[]
+}
+
+model VesselSchedule {
+  id              String       @id @default(cuid())
+  shippingLineId  String
+  shippingLine    ShippingLine @relation(fields: [shippingLineId], references: [id], onDelete: Cascade)
+  polPort         String       // e.g., "Ho Chi Minh (Cat Lai)", "Hai Phong", "Cai Mep"
+  podPort         String       // e.g., "Kattupalli", "Dammam", "Jebel Ali", "Jeddah", "Busan"
+  vesselName      String
+  voyageNo        String?
+  etd             DateTime
+  eta             DateTime
+  transitDays     Int
+  isDirect        Boolean      @default(true)
+  transshipPort   String?
+  cutoffDate      DateTime?
+  source          String       @default("MANUAL") // "MANUAL" | "API_MAERSK" | "API_DCSA" | "API_SEARATES"
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([polPort, podPort, etd])
 }
 
 model LoadingLocation {

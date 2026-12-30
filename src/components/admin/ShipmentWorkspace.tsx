@@ -1,0 +1,1674 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  DollarSign,
+  FileSpreadsheet,
+  Package,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import {
+  calculateShipmentCosting,
+  type ChargeBasisType,
+  type CostGroupType,
+  type CurrencyType,
+  type FactoryCostInputRow,
+  type LocalChargeInputRow,
+  type PackagingCostInputRow,
+} from "@/lib/costing";
+
+interface ContainerPhotoRow {
+  slotIndex: number;
+  caption: string | null;
+  storageKey: string;
+  url?: string;
+}
+
+interface ContainerLoadItemRow {
+  skuLabel: string;
+  plannedQty: number;
+  actualQty: number;
+  unitNetWeightKg: number;
+}
+
+interface ContainerRow {
+  id: string;
+  seqNo: number;
+  containerNumber: string;
+  sealNumber: string;
+  loadingDate: string;
+  loadItems: ContainerLoadItemRow[];
+  photos: ContainerPhotoRow[];
+}
+
+interface CatalogLists {
+  suppliers: { id: string; name: string }[];
+  shippingLines: { id: string; name: string }[];
+  locations: { id: string; name: string }[];
+}
+
+const PHOTO_SLOT_LABELS: Record<number, string> = {
+  1: "Ảnh 1 · Lót bạt / nilon",
+  2: "Ảnh 2 · Xếp lớp đầu",
+  3: "Ảnh 3 · Xếp giữa cont",
+  4: "Ảnh 4 · Đầy cửa cont",
+  5: "Ảnh 5 · Đóng cửa & Seal",
+  6: "Ảnh 6 · Biển số xe & Số cont",
+};
+
+function fmtVnd(n: number): string {
+  return Math.round(n).toLocaleString("vi-VN");
+}
+
+function fmtUsd(n: number): string {
+  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+type WorkspaceTab = "overview" | "factory" | "local" | "actuals";
+
+export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
+  const [tab, setTab] = useState<WorkspaceTab>("overview");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [canViewCosts, setCanViewCosts] = useState(false);
+  const [catalog, setCatalog] = useState<CatalogLists>({
+    suppliers: [],
+    shippingLines: [],
+    locations: [],
+  });
+
+  // Header state
+  const [code, setCode] = useState("");
+  const [buyerName, setBuyerName] = useState("");
+  const [stage, setStage] = useState("PLANNING");
+  const [containerCount, setContainerCount] = useState(1);
+  const [containerType, setContainerType] = useState("40HC");
+  const [bookingNumber, setBookingNumber] = useState("");
+  const [billOfLading, setBillOfLading] = useState("");
+  const [shippingLineId, setShippingLineId] = useState("");
+  const [forwarderAgent, setForwarderAgent] = useState("");
+  const [polPort, setPolPort] = useState("HCM");
+  const [podPort, setPodPort] = useState("");
+  const [loadingLocationId, setLoadingLocationId] = useState("");
+  const [etd, setEtd] = useState("");
+  const [eta, setEta] = useState("");
+
+  // Costing state (ADMIN/SUPER_ADMIN)
+  const [estimatedFxRate, setEstimatedFxRate] = useState(26110);
+  const [actualFxRate, setActualFxRate] = useState<string>("");
+  const [hasPackagingCost, setHasPackagingCost] = useState(false);
+  const [sellingIncoterm, setSellingIncoterm] = useState<"FOB" | "CFR" | "CIF">("FOB");
+  const [sellingPriceUsd, setSellingPriceUsd] = useState<string>("");
+  const [factoryCosts, setFactoryCosts] = useState<FactoryCostInputRow[]>([]);
+  const [packagingCosts, setPackagingCosts] = useState<PackagingCostInputRow[]>([]);
+  const [localCharges, setLocalCharges] = useState<LocalChargeInputRow[]>([]);
+
+  // Stage 2 Actuals & 6 Photos
+  const [containers, setContainers] = useState<ContainerRow[]>([]);
+
+  const loadShipment = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [shipRes, catRes] = await Promise.all([
+        fetch(`/api/admin/shipments/${shipmentId}`),
+        fetch("/api/admin/catalog"),
+      ]);
+      const shipData = await shipRes.json();
+      if (!shipRes.ok) {
+        setError(shipData.error || "Không tìm thấy hồ sơ CONT");
+        return;
+      }
+      if (catRes.ok) {
+        const catData = await catRes.json();
+        setCatalog({
+          suppliers: catData.suppliers || [],
+          shippingLines: catData.shippingLines || [],
+          locations: catData.locations || [],
+        });
+      }
+
+      const s = shipData.shipment;
+      setCanViewCosts(Boolean(shipData.canViewCosts));
+      setCode(s.code);
+      setBuyerName(s.buyerName);
+      setStage(s.stage);
+      setContainerCount(s.containerCount);
+      setContainerType(s.containerType);
+      setBookingNumber(s.bookingNumber || "");
+      setBillOfLading(s.billOfLading || "");
+      setShippingLineId(s.shippingLineId || "");
+      setForwarderAgent(s.forwarderAgent || "");
+      setPolPort(s.polPort || "HCM");
+      setPodPort(s.podPort || "");
+      setLoadingLocationId(s.loadingLocationId || "");
+      setEtd(s.etd ? String(s.etd).slice(0, 10) : "");
+      setEta(s.eta ? String(s.eta).slice(0, 10) : "");
+
+      setEstimatedFxRate(Number(s.estimatedFxRate || 26110));
+      setActualFxRate(s.actualFxRate ? String(Number(s.actualFxRate)) : "");
+      setHasPackagingCost(Boolean(s.hasPackagingCost));
+      setSellingIncoterm((s.sellingIncoterm as "FOB" | "CFR" | "CIF") || "FOB");
+      setSellingPriceUsd(s.sellingPriceUsd ? String(Number(s.sellingPriceUsd)) : "");
+
+      setFactoryCosts(
+        (s.factoryCosts || []).map((f: Record<string, unknown>) => ({
+          supplierId: (f.supplierId as string) || null,
+          productName: String(f.productName || ""),
+          category: (f.category as string) || "",
+          quantityKg: Number(f.quantityKg || 0),
+          unitPrice: Number(f.unitPrice || 0),
+          currency: (f.currency as CurrencyType) || "VND",
+          manualTax: Number(f.manualTax || 0),
+        }))
+      );
+      setPackagingCosts(
+        (s.packagingCosts || []).map((p: Record<string, unknown>) => ({
+          packagingType: String(p.packagingType || "Thùng carton"),
+          quantity: Number(p.quantity || 0),
+          unitPrice: Number(p.unitPrice || 0),
+          currency: (p.currency as CurrencyType) || "VND",
+          manualTax: Number(p.manualTax || 0),
+        }))
+      );
+      setLocalCharges(
+        (s.localCharges || []).map((c: Record<string, unknown>) => ({
+          sortOrder: Number(c.sortOrder || 1),
+          chargeName: String(c.chargeName || ""),
+          costGroup: (c.costGroup as CostGroupType) || "LOCAL_FOB",
+          chargeBasis: (c.chargeBasis as ChargeBasisType) || "PER_CONTAINER",
+          unitLabel: String(c.unitLabel || "Cont"),
+          quantity: Number(c.quantity || 1),
+          rateAmount: Number(c.rateAmount || 0),
+          currency: (c.currency as CurrencyType) || "VND",
+          vatPct: Number(c.vatPct ?? 8),
+          notes: (c.notes as string) || "",
+        }))
+      );
+
+      setContainers(
+        (s.containers || []).map((c: Record<string, unknown>) => ({
+          id: String(c.id),
+          seqNo: Number(c.seqNo),
+          containerNumber: String(c.containerNumber || ""),
+          sealNumber: String(c.sealNumber || ""),
+          loadingDate: c.loadingDate ? String(c.loadingDate).slice(0, 10) : "",
+          loadItems: ((c.loadItems as Record<string, unknown>[]) || []).map((li) => ({
+            skuLabel: String(li.skuLabel || ""),
+            plannedQty: Number(li.plannedQty || 0),
+            actualQty: Number(li.actualQty || 0),
+            unitNetWeightKg: Number(li.unitNetWeightKg || 0),
+          })),
+          photos: ((c.photos as ContainerPhotoRow[]) || []).map((ph) => ({
+            slotIndex: ph.slotIndex,
+            caption: ph.caption,
+            storageKey: ph.storageKey,
+            url: ph.url,
+          })),
+        }))
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [shipmentId]);
+
+  useEffect(() => {
+    loadShipment();
+  }, [loadShipment]);
+
+  const totalActualNetKg = useMemo(() => {
+    return containers.reduce(
+      (sum, c) =>
+        sum + c.loadItems.reduce((s, li) => s + li.actualQty * li.unitNetWeightKg, 0),
+      0
+    );
+  }, [containers]);
+
+  const costing = useMemo(() => {
+    const parsedActualFx = parseFloat(actualFxRate);
+    const parsedSell = parseFloat(sellingPriceUsd);
+    return calculateShipmentCosting({
+      containerCount,
+      estimatedFxRate,
+      actualFxRate: Number.isFinite(parsedActualFx) && parsedActualFx > 0 ? parsedActualFx : null,
+      hasPackagingCost,
+      factoryCosts,
+      packagingCosts,
+      localCharges,
+      totalNetWeightKg: totalActualNetKg > 0 ? totalActualNetKg : undefined,
+      sellingIncoterm,
+      sellingPriceUsd: Number.isFinite(parsedSell) && parsedSell > 0 ? parsedSell : null,
+    });
+  }, [
+    containerCount,
+    estimatedFxRate,
+    actualFxRate,
+    hasPackagingCost,
+    factoryCosts,
+    packagingCosts,
+    localCharges,
+    totalActualNetKg,
+    sellingIncoterm,
+    sellingPriceUsd,
+  ]);
+
+  const showToast = (text: string) => {
+    setToast(text);
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  const handleSaveHeader = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/shipments/${shipmentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          buyerName,
+          stage,
+          containerCount,
+          containerType,
+          bookingNumber: bookingNumber || null,
+          billOfLading: billOfLading || null,
+          shippingLineId: shippingLineId || null,
+          forwarderAgent: forwarderAgent || null,
+          polPort: polPort || null,
+          podPort: podPort || null,
+          loadingLocationId: loadingLocationId || null,
+          etd: etd || null,
+          eta: eta || null,
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        setError(d.error || "Không thể lưu thông tin chung");
+        return;
+      }
+      showToast("Đã lưu thông tin chung CONT.");
+      await loadShipment();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveCosts = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const parsedActualFx = parseFloat(actualFxRate);
+      const parsedSell = parseFloat(sellingPriceUsd);
+      const res = await fetch(`/api/admin/shipments/${shipmentId}/costs`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          hasPackagingCost,
+          actualFxRate: Number.isFinite(parsedActualFx) && parsedActualFx > 0 ? parsedActualFx : null,
+          sellingIncoterm,
+          sellingPriceUsd: Number.isFinite(parsedSell) && parsedSell > 0 ? parsedSell : null,
+          factoryCosts,
+          packagingCosts,
+          localCharges: localCharges.map((c, idx) => ({ ...c, sortOrder: idx + 1 })),
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        setError(d.error || "Không thể lưu chi phí");
+        return;
+      }
+      showToast("Đã lưu Giá vốn, Chi phí nội địa & Tỷ giá thực xuất.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveActuals = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/shipments/${shipmentId}/actuals`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          containers: containers.map((c) => ({
+            id: c.id,
+            containerNumber: c.containerNumber || null,
+            sealNumber: c.sealNumber || null,
+            loadingDate: c.loadingDate || null,
+            loadItems: c.loadItems,
+            photos: c.photos.map((p) => ({
+              slotIndex: p.slotIndex,
+              caption: p.caption,
+              storageKey: p.storageKey,
+            })),
+          })),
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        setError(d.error || "Không thể lưu đóng hàng thực tế");
+        return;
+      }
+      showToast("Đã lưu số Cont/Seal, sản lượng thực đóng và ảnh.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePhotoUpload = async (
+    contIdx: number,
+    slotIndex: number,
+    file: File
+  ) => {
+    setError(null);
+    const cont = containers[contIdx];
+    try {
+      const presignRes = await fetch("/api/media/presign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentId,
+          containerSeqNo: cont.seqNo,
+          slotIndex,
+          contentType: file.type,
+          contentLength: file.size,
+        }),
+      });
+      const presignData = await presignRes.json();
+      if (!presignRes.ok) {
+        setError(presignData.error || "Chưa cấu hình Cloudflare R2 để upload ảnh");
+        return;
+      }
+
+      const putRes = await fetch(presignData.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!putRes.ok) {
+        setError("Upload ảnh lên R2 thất bại (kiểm tra CORS bucket R2).");
+        return;
+      }
+
+      setContainers((prev) =>
+        prev.map((c, idx) => {
+          if (idx !== contIdx) return c;
+          const filtered = c.photos.filter((p) => p.slotIndex !== slotIndex);
+          return {
+            ...c,
+            photos: [
+              ...filtered,
+              {
+                slotIndex,
+                caption: PHOTO_SLOT_LABELS[slotIndex],
+                storageKey: presignData.storageKey,
+                url: presignData.publicUrl,
+              },
+            ].sort((a, b) => a.slotIndex - b.slotIndex),
+          };
+        })
+      );
+      showToast(`Đã tải lên ${PHOTO_SLOT_LABELS[slotIndex]}. Bấm "Lưu thực đóng" để ghi vào DB.`);
+    } catch {
+      setError("Lỗi khi upload ảnh lên R2");
+    }
+  };
+
+  const handleFetchLiveActualFx = async () => {
+    const res = await fetch("/api/admin/fx/latest?refresh=1");
+    if (res.ok) {
+      const data = await res.json();
+      setActualFxRate(String(data.rateVndPerUsd));
+      showToast(`Đã lấy tỷ giá USD/VND mới nhất: ${fmtVnd(data.rateVndPerUsd)} (${data.source})`);
+    }
+  };
+
+  if (loading) {
+    return <div className="p-6 text-sm text-slate-500">Đang tải hồ sơ CONT...</div>;
+  }
+
+  return (
+    <div className="space-y-5 pb-12">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link
+            href="/admin/shipments"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-[#0d1b2a]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Danh sách CONT
+          </Link>
+          <h1 className="mt-1 text-2xl font-extrabold text-[#0d1b2a]">
+            {code} · {buyerName}
+          </h1>
+          <p className="text-xs text-slate-600">
+            {containerCount} × {containerType} · {polPort} → {podPort || "—"}
+          </p>
+        </div>
+      </div>
+
+      {toast && (
+        <div className="flex items-center gap-2 rounded-lg border border-[#cbe3d4] bg-[#eef7f1] px-4 py-2.5 text-xs font-bold text-[#1f5c3a]">
+          <CheckCircle2 className="h-4 w-4" /> {toast}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-800">
+          {error}
+        </div>
+      )}
+
+      {/* 4 Workspace Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-[#e9e2d5] pb-3">
+        <button
+          type="button"
+          onClick={() => setTab("overview")}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+            tab === "overview"
+              ? "bg-[#217d3d] text-white"
+              : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
+          }`}
+        >
+          <Package className="h-3.5 w-3.5" /> 1. Tổng quan &amp; Vòng đời
+        </button>
+
+        {canViewCosts && (
+          <>
+            <button
+              type="button"
+              onClick={() => setTab("factory")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                tab === "factory"
+                  ? "bg-[#217d3d] text-white"
+                  : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
+              }`}
+            >
+              <DollarSign className="h-3.5 w-3.5" /> 2. Giá vốn tiền hàng
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("local")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                tab === "local"
+                  ? "bg-[#217d3d] text-white"
+                  : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
+              }`}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" /> 3. Chi phí nội địa &amp; FOB/CFR
+            </button>
+          </>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setTab("actuals")}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+            tab === "actuals"
+              ? "bg-[#217d3d] text-white"
+              : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
+          }`}
+        >
+          <Camera className="h-3.5 w-3.5" /> 4. Đóng hàng thực tế &amp; 6 Ảnh
+        </button>
+      </div>
+
+      {/* TAB 1: OVERVIEW */}
+      {tab === "overview" && (
+        <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Trạng thái lô</label>
+              <select
+                value={stage}
+                onChange={(e) => setStage(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm font-bold"
+              >
+                <option value="PLANNING">GĐ 1 · Khởi tạo &amp; Dự toán</option>
+                <option value="LOADING">Đang đóng hàng tại kho</option>
+                <option value="EXPORTED">GĐ 2 · Đã xuất hàng</option>
+                <option value="IN_TRANSIT">Đang vận chuyển biển</option>
+                <option value="DELIVERED">Đã giao hàng</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Khách hàng</label>
+              <input
+                type="text"
+                value={buyerName}
+                onChange={(e) => setBuyerName(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">Loại Cont</label>
+                <select
+                  value={containerType}
+                  onChange={(e) => setContainerType(e.target.value)}
+                  className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2 py-2 text-sm"
+                >
+                  <option value="20DC">20&apos; DC</option>
+                  <option value="40DC">40&apos; DC</option>
+                  <option value="40HC">40&apos; HC</option>
+                  <option value="45HC">45&apos; HC</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">Số Cont</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={containerCount}
+                  onChange={(e) => setContainerCount(Math.max(1, Number(e.target.value || 1)))}
+                  className="w-full rounded-lg border border-[#d6cfc2] px-2 py-2 text-sm font-bold"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Số Booking</label>
+              <input
+                type="text"
+                value={bookingNumber}
+                onChange={(e) => setBookingNumber(e.target.value)}
+                placeholder="VD: 283064008"
+                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                Số Bill of Lading (B/L)
+              </label>
+              <input
+                type="text"
+                value={billOfLading}
+                onChange={(e) => setBillOfLading(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Hãng tàu</label>
+              <select
+                value={shippingLineId}
+                onChange={(e) => setShippingLineId(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm"
+              >
+                <option value="">-- Chọn hãng tàu --</option>
+                {catalog.shippingLines.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Đại lý (Agent)</label>
+              <input
+                type="text"
+                value={forwarderAgent}
+                onChange={(e) => setForwarderAgent(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Cảng đi (POL)</label>
+              <input
+                type="text"
+                value={polPort}
+                onChange={(e) => setPolPort(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Cảng đến (POD)</label>
+              <input
+                type="text"
+                value={podPort}
+                onChange={(e) => setPodPort(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                Địa điểm đóng hàng
+              </label>
+              <select
+                value={loadingLocationId}
+                onChange={(e) => setLoadingLocationId(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm"
+              >
+                <option value="">-- Chọn kho --</option>
+                {catalog.locations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">ETD (Ngày tàu chạy)</label>
+              <input
+                type="date"
+                value={etd}
+                onChange={(e) => setEtd(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">ETA (Ngày dự kiến đến)</label>
+              <input
+                type="date"
+                value={eta}
+                onChange={(e) => setEta(e.target.value)}
+                className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveHeader}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white hover:bg-[#1a6531]"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? "Đang lưu..." : "Lưu thông tin chung"}
+          </button>
+        </div>
+      )}
+
+      {/* TAB 2: COST OF GOODS (FACTORY + OPTIONAL PACKAGING) */}
+      {tab === "factory" && canViewCosts && (
+        <div className="space-y-5">
+          {/* Sub-tab 1: Giá xưởng */}
+          <div className="space-y-3 rounded-xl border border-[#e9e2d5] bg-white p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[#0d1b2a]">
+                Tab Giá xưởng (Đa nhà cung cấp &amp; Biến thể sản phẩm)
+              </h2>
+              <button
+                type="button"
+                onClick={() =>
+                  setFactoryCosts((prev) => [
+                    ...prev,
+                    {
+                      supplierId: catalog.suppliers[0]?.id || null,
+                      productName: "Than đòn - Sì ke",
+                      category: "Than xuất khẩu",
+                      quantityKg: 10000,
+                      unitPrice: 18000,
+                      currency: "VND",
+                      manualTax: 0,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 rounded-full bg-[#0d1b2a] px-3 py-1 text-xs font-bold text-white"
+              >
+                <Plus className="h-3.5 w-3.5" /> Thêm dòng hàng
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-semibold text-slate-600">
+                    <th className="px-2 py-2">Nhà cung cấp</th>
+                    <th className="px-2 py-2">Tên hàng / Biến thể</th>
+                    <th className="px-2 py-2">Danh mục</th>
+                    <th className="px-2 py-2 text-right">SL (kg)</th>
+                    <th className="px-2 py-2 text-right">Đơn giá</th>
+                    <th className="px-2 py-2">Tiền tệ</th>
+                    <th className="px-2 py-2 text-right">Thuế nhập tay (VNĐ)</th>
+                    <th className="px-2 py-2"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {factoryCosts.map((fc, idx) => (
+                    <tr key={idx}>
+                      <td className="px-2 py-1.5">
+                        <select
+                          value={fc.supplierId || ""}
+                          onChange={(e) =>
+                            setFactoryCosts((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, supplierId: e.target.value || null } : r
+                              )
+                            )
+                          }
+                          className="w-36 rounded border border-[#d6cfc2] bg-white px-1.5 py-1"
+                        >
+                          <option value="">-- NCC --</option>
+                          {catalog.suppliers.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="text"
+                          value={fc.productName}
+                          onChange={(e) =>
+                            setFactoryCosts((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, productName: e.target.value } : r
+                              )
+                            )
+                          }
+                          className="w-40 rounded border border-[#d6cfc2] px-2 py-1"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="text"
+                          value={fc.category || ""}
+                          onChange={(e) =>
+                            setFactoryCosts((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, category: e.target.value } : r
+                              )
+                            )
+                          }
+                          className="w-28 rounded border border-[#d6cfc2] px-2 py-1"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5 text-right">
+                        <input
+                          type="number"
+                          value={fc.quantityKg}
+                          onChange={(e) =>
+                            setFactoryCosts((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, quantityKg: Number(e.target.value || 0) } : r
+                              )
+                            )
+                          }
+                          className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5 text-right">
+                        <input
+                          type="number"
+                          value={fc.unitPrice}
+                          onChange={(e) =>
+                            setFactoryCosts((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, unitPrice: Number(e.target.value || 0) } : r
+                              )
+                            )
+                          }
+                          className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <select
+                          value={fc.currency}
+                          onChange={(e) =>
+                            setFactoryCosts((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, currency: e.target.value as CurrencyType } : r
+                              )
+                            )
+                          }
+                          className="rounded border border-[#d6cfc2] bg-white px-1.5 py-1"
+                        >
+                          <option value="VND">VNĐ</option>
+                          <option value="USD">USD</option>
+                        </select>
+                      </td>
+                      <td className="px-2 py-1.5 text-right">
+                        <input
+                          type="number"
+                          value={fc.manualTax}
+                          onChange={(e) =>
+                            setFactoryCosts((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, manualTax: Number(e.target.value || 0) } : r
+                              )
+                            )
+                          }
+                          className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFactoryCosts((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="text-right text-sm font-bold text-[#0d1b2a]">
+              Tổng Giá xưởng: {fmtVnd(costing.factoryTotalVnd)} VNĐ
+            </div>
+          </div>
+
+          {/* Sub-tab 2: Giá bao bì (Optional — Default Free/Hidden) */}
+          <div className="space-y-3 rounded-xl border border-[#e9e2d5] bg-white p-5">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-[#0d1b2a]">
+              <input
+                type="checkbox"
+                checked={hasPackagingCost}
+                onChange={(e) => setHasPackagingCost(e.target.checked)}
+                className="h-4 w-4 accent-[#217d3d]"
+              />
+              Tính thêm Giá bao bì (Mặc định là Free — bỏ tick sẽ không cộng vào giá vốn)
+            </label>
+
+            {hasPackagingCost && (
+              <div className="space-y-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPackagingCosts((prev) => [
+                      ...prev,
+                      {
+                        packagingType: "Thùng carton",
+                        quantity: 1000,
+                        unitPrice: 12000,
+                        currency: "VND",
+                        manualTax: 0,
+                      },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-[#0d1b2a] px-3 py-1 text-xs font-bold"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Thêm dòng bao bì
+                </button>
+
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-semibold text-slate-600">
+                      <th className="px-2 py-2">Loại bao bì</th>
+                      <th className="px-2 py-2 text-right">Số lượng</th>
+                      <th className="px-2 py-2 text-right">Đơn giá</th>
+                      <th className="px-2 py-2 text-right">Thuế (VNĐ)</th>
+                      <th className="px-2 py-2 text-right">Thành tiền</th>
+                      <th className="px-2 py-2"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {packagingCosts.map((pk, idx) => (
+                      <tr key={idx}>
+                        <td className="px-2 py-1.5">
+                          <select
+                            value={pk.packagingType}
+                            onChange={(e) =>
+                              setPackagingCosts((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, packagingType: e.target.value } : r
+                                )
+                              )
+                            }
+                            className="rounded border border-[#d6cfc2] bg-white px-2 py-1"
+                          >
+                            <option value="Thùng carton">Thùng carton</option>
+                            <option value="Bao PP">Bao PP</option>
+                            <option value="Bao OPP">Bao OPP</option>
+                            <option value="Bao giấy Kraft">Bao giấy Kraft</option>
+                          </select>
+                        </td>
+                        <td className="px-2 py-1.5 text-right">
+                          <input
+                            type="number"
+                            value={pk.quantity}
+                            onChange={(e) =>
+                              setPackagingCosts((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, quantity: Number(e.target.value || 0) } : r
+                                )
+                              )
+                            }
+                            className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                          />
+                        </td>
+                        <td className="px-2 py-1.5 text-right">
+                          <input
+                            type="number"
+                            value={pk.unitPrice}
+                            onChange={(e) =>
+                              setPackagingCosts((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, unitPrice: Number(e.target.value || 0) } : r
+                                )
+                              )
+                            }
+                            className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                          />
+                        </td>
+                        <td className="px-2 py-1.5 text-right">
+                          <input
+                            type="number"
+                            value={pk.manualTax}
+                            onChange={(e) =>
+                              setPackagingCosts((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, manualTax: Number(e.target.value || 0) } : r
+                                )
+                              )
+                            }
+                            className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                          />
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-bold">
+                          {fmtVnd(pk.quantity * pk.unitPrice + pk.manualTax)} VNĐ
+                        </td>
+                        <td className="px-2 py-1.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPackagingCosts((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-slate-400 hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveCosts}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 text-xs font-bold text-white"
+          >
+            <Save className="h-4 w-4" /> {saving ? "Đang lưu..." : "Lưu Giá vốn tiền hàng"}
+          </button>
+        </div>
+      )}
+
+      {/* TAB 3: LOCAL CHARGES EXCEL ENGINE & FOB / CFR / CIF */}
+      {tab === "local" && canViewCosts && (
+        <div className="space-y-5">
+          {/* Dual FX Snapshot & Selling Price Bar */}
+          <div className="grid gap-4 rounded-xl border border-[#e9e2d5] bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="text-xs font-bold text-slate-500">Tỷ giá dự toán (GĐ 1 · Khóa)</div>
+              <div className="mt-1 text-lg font-extrabold text-[#0d1b2a]">
+                {fmtVnd(estimatedFxRate)} VNĐ
+              </div>
+            </div>
+            <div>
+              <label className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>Tỷ giá thực xuất (GĐ 2)</span>
+                <button
+                  type="button"
+                  onClick={handleFetchLiveActualFx}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#217d3d] hover:underline"
+                >
+                  <RefreshCw className="h-3 w-3" /> Hôm nay
+                </button>
+              </label>
+              <input
+                type="number"
+                placeholder="Nhập khi xuất hàng..."
+                value={actualFxRate}
+                onChange={(e) => setActualFxRate(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#d6cfc2] px-2.5 py-1.5 text-sm font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700">
+                Điều kiện bán / Giá bán (USD)
+              </label>
+              <div className="mt-1 flex gap-1.5">
+                <select
+                  value={sellingIncoterm}
+                  onChange={(e) =>
+                    setSellingIncoterm(e.target.value as "FOB" | "CFR" | "CIF")
+                  }
+                  className="rounded-lg border border-[#d6cfc2] bg-white px-2 py-1.5 text-xs font-bold"
+                >
+                  <option value="FOB">FOB</option>
+                  <option value="CFR">CFR</option>
+                  <option value="CIF">CIF</option>
+                </select>
+                <input
+                  type="number"
+                  placeholder="Tổng USD bán"
+                  value={sellingPriceUsd}
+                  onChange={(e) => setSellingPriceUsd(e.target.value)}
+                  className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-1.5 text-sm font-bold"
+                />
+              </div>
+            </div>
+            <div className="rounded-lg bg-[#eef7f1] p-2.5">
+              <div className="text-[11px] font-semibold text-[#1f5c3a]">
+                Tỷ giá đang tính ({containerCount} cont)
+              </div>
+              <div className="text-lg font-extrabold text-[#217d3d]">
+                {fmtVnd(costing.fxRateUsed)} VNĐ/USD
+              </div>
+              {costing.fxVarianceVnd !== null && (
+                <div className="text-[11px] font-semibold text-amber-800">
+                  Lệch tỷ giá: {costing.fxVarianceVnd >= 0 ? "+" : ""}
+                  {fmtVnd(costing.fxVarianceVnd)} VNĐ
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 17-Row Excel Table */}
+          <div className="overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-slate-600">
+                <span className="mr-2 inline-block rounded bg-[#82c91e] px-2 py-0.5 font-bold text-white">
+                  Ô xanh lá
+                </span>
+                Phí hồ sơ cố định theo lô (3 cont vẫn tính 1) ·{" "}
+                <span className="mx-1 inline-block rounded bg-sky-200 px-2 py-0.5 font-bold text-sky-950">
+                  Ô xanh dương
+                </span>
+                Cước biển O.F (0% VAT, cộng vào CFR/CIF)
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setLocalCharges((prev) => [
+                    ...prev,
+                    {
+                      sortOrder: prev.length + 1,
+                      chargeName: "Phí phát sinh",
+                      costGroup: "LOCAL_FOB",
+                      chargeBasis: "PER_CONTAINER",
+                      unitLabel: "Cont",
+                      quantity: containerCount,
+                      rateAmount: 0,
+                      currency: "VND",
+                      vatPct: 8,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 rounded-full border border-[#0d1b2a] px-3 py-1 text-xs font-bold"
+              >
+                <Plus className="h-3.5 w-3.5" /> Thêm dòng phí
+              </button>
+            </div>
+
+            <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-bold text-slate-600">
+                  <th className="px-2 py-2">Charge</th>
+                  <th className="px-2 py-2">Nhóm</th>
+                  <th className="px-2 py-2 text-center">SL</th>
+                  <th className="px-2 py-2">Đơn vị / Cơ chế</th>
+                  <th className="px-2 py-2 text-right">Rate/Amount</th>
+                  <th className="px-2 py-2">Tiền tệ</th>
+                  <th className="px-2 py-2 text-right">VAT %</th>
+                  <th className="px-2 py-2 text-right">Net (VNĐ)</th>
+                  <th className="px-2 py-2 text-right">VAT (VNĐ)</th>
+                  <th className="px-2 py-2 text-right">Total (VNĐ)</th>
+                  <th className="px-1 py-2"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {costing.charges.map((row, idx) => {
+                  const isOF = row.costGroup === "OCEAN_FREIGHT";
+                  const isGreen = row.chargeBasis === "PER_SHIPMENT";
+                  return (
+                    <tr key={idx} className={isOF ? "bg-sky-100/70 font-semibold" : ""}>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="text"
+                          value={row.chargeName}
+                          onChange={(e) =>
+                            setLocalCharges((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, chargeName: e.target.value } : r
+                              )
+                            )
+                          }
+                          className="w-40 rounded border border-[#d6cfc2] bg-white px-2 py-1 font-semibold"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <select
+                          value={row.costGroup}
+                          onChange={(e) =>
+                            setLocalCharges((prev) =>
+                              prev.map((r, i) =>
+                                i === idx
+                                  ? { ...r, costGroup: e.target.value as CostGroupType }
+                                  : r
+                              )
+                            )
+                          }
+                          className="rounded border border-[#d6cfc2] bg-white px-1.5 py-1 text-[11px]"
+                        >
+                          <option value="LOCAL_FOB">FOB</option>
+                          <option value="OCEAN_FREIGHT">O.F (CFR)</option>
+                          <option value="INSURANCE_CIF">BH (CIF)</option>
+                        </select>
+                      </td>
+                      <td
+                        className={`px-2 py-1.5 text-center font-bold ${
+                          isGreen ? "bg-[#82c91e]/35 text-[#1f5c3a]" : ""
+                        }`}
+                      >
+                        {row.chargeBasis === "PER_SHIPMENT" ||
+                        row.chargeBasis === "PER_CONTAINER" ? (
+                          row.effectiveQty
+                        ) : (
+                          <input
+                            type="number"
+                            min={0}
+                            value={row.quantity}
+                            onChange={(e) =>
+                              setLocalCharges((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, quantity: Number(e.target.value || 0) } : r
+                                )
+                              )
+                            }
+                            className="w-12 rounded border border-[#d6cfc2] bg-white px-1 py-0.5 text-center"
+                          />
+                        )}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <select
+                          value={row.chargeBasis}
+                          onChange={(e) =>
+                            setLocalCharges((prev) =>
+                              prev.map((r, i) =>
+                                i === idx
+                                  ? { ...r, chargeBasis: e.target.value as ChargeBasisType }
+                                  : r
+                              )
+                            )
+                          }
+                          className="rounded border border-[#d6cfc2] bg-white px-1.5 py-1 text-[11px]"
+                        >
+                          <option value="PER_SHIPMENT">Cố định lô (Set)</option>
+                          <option value="PER_CONTAINER">× Số Cont</option>
+                          <option value="PER_DAY">Theo ngày</option>
+                          <option value="MANUAL">Nhập tay</option>
+                        </select>
+                      </td>
+                      <td className="px-2 py-1.5 text-right">
+                        <input
+                          type="number"
+                          value={row.rateAmount}
+                          onChange={(e) =>
+                            setLocalCharges((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, rateAmount: Number(e.target.value || 0) } : r
+                              )
+                            )
+                          }
+                          className="w-24 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-right font-mono"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <select
+                          value={row.currency}
+                          onChange={(e) =>
+                            setLocalCharges((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, currency: e.target.value as CurrencyType } : r
+                              )
+                            )
+                          }
+                          className="rounded border border-[#d6cfc2] bg-white px-1.5 py-1"
+                        >
+                          <option value="USD">USD</option>
+                          <option value="VND">VNĐ</option>
+                        </select>
+                      </td>
+                      <td className="px-2 py-1.5 text-right">
+                        <input
+                          type="number"
+                          min={0}
+                          max={20}
+                          value={row.vatPct}
+                          onChange={(e) =>
+                            setLocalCharges((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, vatPct: Number(e.target.value || 0) } : r
+                              )
+                            )
+                          }
+                          className="w-12 rounded border border-[#d6cfc2] bg-white px-1 py-1 text-right"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono">{fmtVnd(row.netVnd)}</td>
+                      <td className="px-2 py-1.5 text-right font-mono text-slate-500">
+                        {fmtVnd(row.vatVnd)}
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono font-bold text-[#0d1b2a]">
+                        {fmtVnd(row.totalVnd)}
+                      </td>
+                      <td className="px-1 py-1.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLocalCharges((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-[#0d1b2a] bg-sky-50 font-extrabold text-[#0d1b2a]">
+                  <td colSpan={7} className="px-2 py-2.5 text-right">
+                    TỔNG CHI PHÍ NỘI ĐỊA + O.F
+                  </td>
+                  <td className="px-2 py-2.5 text-right font-mono">
+                    {fmtVnd(costing.chargesNetVnd)}
+                  </td>
+                  <td className="px-2 py-2.5 text-right font-mono">
+                    {fmtVnd(costing.chargesVatVnd)}
+                  </td>
+                  <td className="px-2 py-2.5 text-right font-mono text-red-700">
+                    {fmtVnd(costing.chargesGrandTotalVnd)}
+                  </td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Executive FOB / CFR / CIF & Margin Summary */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border-2 border-[#217d3d] bg-[#eef7f1] p-4">
+              <div className="text-xs font-bold text-[#1f5c3a]">GIÁ FOB (Xưởng + Bao bì + Nội địa)</div>
+              <div className="mt-1 text-lg font-extrabold text-[#0d1b2a]">
+                {fmtVnd(costing.fobTotalVnd)} VNĐ
+              </div>
+              <div className="text-xs font-semibold text-[#217d3d]">
+                ${fmtUsd(costing.fobTotalUsd)}
+                {costing.fobUsdPerMt !== null && ` · $${fmtUsd(costing.fobUsdPerMt)}/MT`}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#e9e2d5] bg-white p-4">
+              <div className="text-xs font-bold text-slate-500">GIÁ CFR (FOB + Cước biển O.F)</div>
+              <div className="mt-1 text-lg font-extrabold text-[#0d1b2a]">
+                {fmtVnd(costing.cfrTotalVnd)} VNĐ
+              </div>
+              <div className="text-xs font-semibold text-slate-600">
+                ${fmtUsd(costing.cfrTotalUsd)}
+                {costing.cfrUsdPerMt !== null && ` · $${fmtUsd(costing.cfrUsdPerMt)}/MT`}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#e9e2d5] bg-white p-4">
+              <div className="text-xs font-bold text-slate-500">GIÁ CIF (CFR + Bảo hiểm)</div>
+              <div className="mt-1 text-lg font-extrabold text-[#0d1b2a]">
+                {fmtVnd(costing.cifTotalVnd)} VNĐ
+              </div>
+              <div className="text-xs font-semibold text-slate-600">
+                ${fmtUsd(costing.cifTotalUsd)}
+                {costing.cifUsdPerMt !== null && ` · $${fmtUsd(costing.cifUsdPerMt)}/MT`}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#e9e2d5] bg-white p-4">
+              <div className="text-xs font-bold text-slate-500">Lãi gộp ước tính ({sellingIncoterm})</div>
+              {costing.estimatedProfitUsd !== null ? (
+                <>
+                  <div
+                    className={`mt-1 text-lg font-extrabold ${
+                      costing.estimatedProfitUsd >= 0 ? "text-[#217d3d]" : "text-red-600"
+                    }`}
+                  >
+                    ${fmtUsd(costing.estimatedProfitUsd)}
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    {fmtVnd(costing.estimatedProfitVnd || 0)} VNĐ
+                  </div>
+                </>
+              ) : (
+                <div className="mt-1 text-xs text-slate-400">Nhập giá bán USD để tính lãi</div>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveCosts}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#f26b1d] px-6 py-2.5 text-sm font-extrabold text-white hover:bg-[#d95b14]"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? "Đang lưu..." : "Lưu toàn bộ bảng Chi phí & FOB/CFR"}
+          </button>
+        </div>
+      )}
+
+      {/* TAB 4: STAGE 2 ACTUAL LOADING & 6 PHOTOS */}
+      {tab === "actuals" && (
+        <div className="space-y-5">
+          {containers.map((c, contIdx) => (
+            <div
+              key={c.id}
+              className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9e2d5] pb-3">
+                <h2 className="text-base font-extrabold text-[#0d1b2a]">
+                  Container #{c.seqNo} ({containerType})
+                </h2>
+                <span className="text-xs font-semibold text-slate-500">
+                  {c.photos.length}/6 ảnh đã tải lên
+                </span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-600">
+                    Số Container thực tế
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="VD: MSCU1234567"
+                    value={c.containerNumber}
+                    onChange={(e) =>
+                      setContainers((prev) =>
+                        prev.map((item, idx) =>
+                          idx === contIdx
+                            ? { ...item, containerNumber: e.target.value.toUpperCase() }
+                            : item
+                        )
+                      )
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-600">
+                    Số Seal niêm phong
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="VD: VN987654"
+                    value={c.sealNumber}
+                    onChange={(e) =>
+                      setContainers((prev) =>
+                        prev.map((item, idx) =>
+                          idx === contIdx ? { ...item, sealNumber: e.target.value } : item
+                        )
+                      )
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-600">Ngày đóng hàng</label>
+                  <input
+                    type="date"
+                    value={c.loadingDate}
+                    onChange={(e) =>
+                      setContainers((prev) =>
+                        prev.map((item, idx) =>
+                          idx === contIdx ? { ...item, loadingDate: e.target.value } : item
+                        )
+                      )
+                    }
+                    className="w-full rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* Actual Load Items (for Boss Report Loại 1..N | Net Weight 1..N) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">
+                    Sản lượng thực đóng (phục vụ Báo cáo Sếp &amp; Packing List)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setContainers((prev) =>
+                        prev.map((item, idx) =>
+                          idx === contIdx
+                            ? {
+                                ...item,
+                                loadItems: [
+                                  ...item.loadItems,
+                                  {
+                                    skuLabel: `Loại ${item.loadItems.length + 1}`,
+                                    plannedQty: 0,
+                                    actualQty: 0,
+                                    unitNetWeightKg: 10,
+                                  },
+                                ],
+                              }
+                            : item
+                        )
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-full border border-[#0d1b2a] px-2.5 py-0.5 text-[11px] font-bold"
+                  >
+                    <Plus className="h-3 w-3" /> Thêm loại hàng
+                  </button>
+                </div>
+
+                {c.loadItems.length > 0 && (
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-semibold text-slate-600">
+                        <th className="px-2 py-1.5">Tên loại hàng</th>
+                        <th className="px-2 py-1.5 text-right">Dự kiến (3D)</th>
+                        <th className="px-2 py-1.5 text-right">Thực đóng</th>
+                        <th className="px-2 py-1.5 text-right">Net kg/kiện</th>
+                        <th className="px-2 py-1.5 text-right">Tổng Net (kg)</th>
+                        <th className="px-2 py-1.5"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {c.loadItems.map((li, liIdx) => (
+                        <tr key={liIdx}>
+                          <td className="px-2 py-1">
+                            <input
+                              type="text"
+                              value={li.skuLabel}
+                              onChange={(e) =>
+                                setContainers((prev) =>
+                                  prev.map((item, idx) =>
+                                    idx === contIdx
+                                      ? {
+                                          ...item,
+                                          loadItems: item.loadItems.map((x, j) =>
+                                            j === liIdx ? { ...x, skuLabel: e.target.value } : x
+                                          ),
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-36 rounded border border-[#d6cfc2] px-2 py-1"
+                            />
+                          </td>
+                          <td className="px-2 py-1 text-right">
+                            <input
+                              type="number"
+                              value={li.plannedQty}
+                              onChange={(e) =>
+                                setContainers((prev) =>
+                                  prev.map((item, idx) =>
+                                    idx === contIdx
+                                      ? {
+                                          ...item,
+                                          loadItems: item.loadItems.map((x, j) =>
+                                            j === liIdx
+                                              ? { ...x, plannedQty: Number(e.target.value || 0) }
+                                              : x
+                                          ),
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                            />
+                          </td>
+                          <td className="px-2 py-1 text-right">
+                            <input
+                              type="number"
+                              value={li.actualQty}
+                              onChange={(e) =>
+                                setContainers((prev) =>
+                                  prev.map((item, idx) =>
+                                    idx === contIdx
+                                      ? {
+                                          ...item,
+                                          loadItems: item.loadItems.map((x, j) =>
+                                            j === liIdx
+                                              ? { ...x, actualQty: Number(e.target.value || 0) }
+                                              : x
+                                          ),
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-bold"
+                            />
+                          </td>
+                          <td className="px-2 py-1 text-right">
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={li.unitNetWeightKg}
+                              onChange={(e) =>
+                                setContainers((prev) =>
+                                  prev.map((item, idx) =>
+                                    idx === contIdx
+                                      ? {
+                                          ...item,
+                                          loadItems: item.loadItems.map((x, j) =>
+                                            j === liIdx
+                                              ? {
+                                                  ...x,
+                                                  unitNetWeightKg: Number(e.target.value || 0),
+                                                }
+                                              : x
+                                          ),
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                            />
+                          </td>
+                          <td className="px-2 py-1 text-right font-bold text-[#217d3d]">
+                            {fmtVnd(li.actualQty * li.unitNetWeightKg)} kg
+                          </td>
+                          <td className="px-2 py-1 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setContainers((prev) =>
+                                  prev.map((item, idx) =>
+                                    idx === contIdx
+                                      ? {
+                                          ...item,
+                                          loadItems: item.loadItems.filter((_, j) => j !== liIdx),
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="text-slate-400 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              {/* 6-Slot Photo Uploader */}
+              <div>
+                <div className="mb-2 text-xs font-bold text-slate-700">
+                  Bộ 6 ảnh chụp đóng Container (Cloudflare R2)
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {[1, 2, 3, 4, 5, 6].map((slot) => {
+                    const existing = c.photos.find((p) => p.slotIndex === slot);
+                    return (
+                      <label
+                        key={slot}
+                        className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#d6cfc2] bg-[#fffbf6] p-3 text-center transition hover:border-[#217d3d]"
+                      >
+                        {existing?.url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={existing.url}
+                            alt={PHOTO_SLOT_LABELS[slot]}
+                            className="mb-1.5 h-24 w-full rounded object-cover"
+                          />
+                        ) : (
+                          <Upload className="mb-1.5 h-5 w-5 text-slate-400" />
+                        )}
+                        <span className="text-[11px] font-bold text-[#0d1b2a]">
+                          {PHOTO_SLOT_LABELS[slot]}
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          {existing ? "Bấm để đổi ảnh" : "Chọn ảnh JPEG/PNG"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handlePhotoUpload(contIdx, slot, file);
+                          }}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          ))}
+
+          <button
+            type="button"
+            onClick={handleSaveActuals}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#1a6531]"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? "Đang lưu..." : "Lưu đóng hàng thực tế & 6 Ảnh"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

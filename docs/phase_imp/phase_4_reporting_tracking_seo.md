@@ -16,9 +16,12 @@ Phase 4 delivers the **client-facing and executive outputs** that turn operation
    - Strictly excludes all internal supplier costs, margins, and VND local charges.
    - Displays VietArgo Logo (and optional Buyer Logo), Shipment/Booking/Cont/Seal numbers, and per-SKU Packing List (`Tên hàng`, `Kích thước`, `Số lượng`, `Net Weight`, `Gross Weight`).
 3. **White-Label Shipment Tracking Portal (`/tracking`):**
-   - Buyers enter their **Booking Number, Bill of Lading (B/L), or Container Number** directly on `app.vietargo.com/tracking` (or embedded inside `vietargo.com`) — keeping buyers inside VietArgo's brand instead of sending them to third-party carrier sites.
-   - **Hybrid Adapter Pattern:** Supports automated sync from container tracking APIs (ShipsGo / JSONCargo / SeaRates) **AND** manual milestone updates by VietArgo Admin/Staff (`TrackingEvent` timeline: `LOADED` → `DEPARTED` → `TRANSSHIPMENT` → `ARRIVED` → `DELIVERED`) so tracking works 100% reliably from Day 1 even for carriers without free APIs.
-4. **WordPress `vietargo.com` Subdomain & SEO Bridge:**
+   - Buyers enter their **Booking Number** (e.g., Maersk `283064008`), **Bill of Lading (B/L)**, or **Container Number** directly on `app.vietargo.com/tracking` — keeping buyers inside VietArgo's brand instead of sending them to third-party carrier sites.
+   - **Hybrid Adapter Pattern:** Supports automated sync from carrier/aggregator APIs (Maersk API, DCSA carrier APIs, ShipsGo / JSONCargo / SeaRates) **AND** manual milestone updates by VietArgo Admin/Staff (`TrackingEvent` timeline: `LOADED` → `DEPARTED` → `TRANSSHIPMENT` → `ARRIVED` → `DELIVERED`), plus direct carrier lookup links for all **19 shipping lines operating in Vietnam** (Maersk Line, CMA CGM, MSC, Hapag-Lloyd, ONE, Evergreen Line, COSCO, Yang Ming, HMM, ZIM, PIL, APL, Wan Hai, SITC, OOCL, KMTC, RCL, Sinotrans, Sinokor).
+4. **Point-to-Point Vessel Schedule Finder (`/tracking` Tab 2 — `"Lịch tàu chạy theo Cảng đi → Cảng đến"`):**
+   - Visitors and staff select **Port of Loading (`Cảng đi`, POL)** and **Port of Discharge (`Cảng đến`, POD)** (plus optional carrier filter across the 19 shipping lines) to list upcoming sailings per carrier: **Shipping Line, Vessel / Voyage, ETD, ETA, Transit Time (days), Direct vs Transshipment, and Cut-off Date**.
+   - **Hybrid Schedule Engine:** Powered by the `VesselSchedule` table (curated/imported weekly by VietArgo Admin/Forwarders for $0 API cost across all 19 carriers) with pluggable live sync adapters for DCSA-compliant carrier APIs (Maersk, Hapag-Lloyd, CMA CGM, MSC) or paid aggregators (SeaRates / Linescape).
+5. **WordPress `vietargo.com` Subdomain & SEO Bridge:**
    - Clean subdomain routing (`app.vietargo.com`), dynamic OpenGraph/JSON-LD structured metadata on `/xep-container`, `/xep-pallet`, and `/tracking`, plus canonical backlinks and header/footer links pointing back to `https://vietargo.com/` product pages.
 
 ```mermaid
@@ -41,10 +44,13 @@ src/
 │   └── tracking-adapter.ts            # Hybrid Tracking interface (Manual DB events + pluggable ShipsGo/JSONCargo API sync)
 └── app/
     ├── tracking/
-    │   └── page.tsx                   # Public White-Label Tracking page (VietArgo branded, search by B/L, Booking, or Cont#)
+    │   └── page.tsx                   # Public White-Label Portal with 2 Tabs: [Tra cứu Booking/Bill/Cont] & [Lịch tàu chạy POL -> POD]
     ├── api/
-    │   ├── tracking/route.ts          # Public GET ?q=<BL_OR_CONT> (strictly sanitized DTO: zero costs, zero supplier names)
-    │   └── admin/shipments/[id]/
+    │   ├── tracking/route.ts          # Public GET ?q=<BOOKING_OR_BL_OR_CONT> (strictly sanitized DTO: zero costs, zero buyerName)
+    │   ├── schedules/route.ts         # Public GET ?pol=<POL>&pod=<POD>&lineId=<OPTIONAL> (Point-to-point vessel schedules across 19 lines)
+    │   └── admin/
+    │       ├── schedules/route.ts     # Admin CRUD & bulk import for VesselSchedule
+    │       └── shipments/[id]/
     │       ├── report/boss/route.ts   # GET ?format=xlsx|json (ADMIN/SUPER_ADMIN only)
     │       ├── report/buyer/route.ts  # GET ?format=xlsx|json (STAFF/ADMIN/SUPER_ADMIN)
     │       └── tracking/route.ts      # POST add manual milestone / POST trigger carrier API sync
@@ -93,12 +99,14 @@ export interface BossReportDTO {
 
 ### 3.2 Public Tracking Response DTO (`GET /api/tracking?q=...`)
 
-> **Privacy Rule:** Lookup is strictly by `billOfLading` or `containerNumber` (never sequential `shipmentCode`) and **omits `buyerName`** so competitors cannot enumerate VietArgo's customer list.
+> **Privacy Rule:** Lookup accepts `bookingNumber` (e.g., `283064008`), `billOfLading`, or `containerNumber` (never sequential internal `shipmentCode`) and **omits `buyerName`** so competitors cannot enumerate VietArgo's customer list.
 
 ```ts
 export interface PublicTrackingDTO {
-  trackingRef: string; // Matched B/L or Container #
+  trackingRef: string; // Matched Booking #, B/L #, or Container #
   shippingLineName: string | null;
+  carrierTrackingUrl: string | null; // e.g., "https://www.maersk.com/tracking/283064008"
+  bookingNumber: string | null;
   billOfLading: string | null;
   polPort: string | null;
   podPort: string | null;
@@ -112,6 +120,22 @@ export interface PublicTrackingDTO {
     statusCode: string;
     description: string;
   }[];
+}
+
+export interface VesselScheduleDTO {
+  id: string;
+  shippingLineName: string;
+  scacCode: string | null;
+  polPort: string;
+  podPort: string;
+  vesselName: string;
+  voyageNo: string | null;
+  etd: string;
+  eta: string;
+  transitDays: number;
+  isDirect: boolean;
+  transshipPort: string | null;
+  cutoffDate: string | null;
 }
 ```
 

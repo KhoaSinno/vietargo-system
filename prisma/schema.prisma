@@ -94,11 +94,33 @@ model Supplier {
 }
 
 model ShippingLine {
-  id          String     @id @default(cuid())
-  name        String     @unique
+  id          String           @id @default(cuid())
+  name        String           @unique
   scacCode    String?
   trackingUrl String?
   shipments   Shipment[]
+  schedules   VesselSchedule[]
+}
+
+model VesselSchedule {
+  id             String       @id @default(cuid())
+  shippingLineId String
+  shippingLine   ShippingLine @relation(fields: [shippingLineId], references: [id], onDelete: Cascade)
+  polPort        String
+  podPort        String
+  vesselName     String
+  voyageNo       String?
+  etd            DateTime
+  eta            DateTime
+  transitDays    Int
+  isDirect       Boolean      @default(true)
+  transshipPort  String?
+  cutoffDate     DateTime?
+  source         String       @default("MANUAL")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([polPort, podPort, etd])
 }
 
 model LoadingLocation {
