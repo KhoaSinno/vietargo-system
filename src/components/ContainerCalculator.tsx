@@ -298,7 +298,7 @@ export function ContainerCalculator() {
           heightMm: 300,
           quantity: 100,
           weightKg: 10,
-          orientation: "upright",
+          orientation: "rotatable",
           maxStack: 0,
           cargoType: "carton",
           compressionPct: 0,
@@ -322,7 +322,7 @@ export function ContainerCalculator() {
           heightMm: preset.heightMm,
           quantity: preset.defaultQty,
           weightKg: preset.weightKg,
-          orientation: "upright",
+          orientation: "rotatable",
           maxStack: 0,
           cargoType: preset.cargoType,
           compressionPct: preset.compressionPct,
@@ -681,8 +681,8 @@ export function ContainerCalculator() {
                     }
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2 py-2 text-sm text-[#0d1b2a]"
                   >
+                    <option value="rotatable">Xoay lật tự do</option>
                     <option value="upright">Đứng thẳng</option>
-                    <option value="rotatable">Lật được</option>
                     <option value="fixed">Cố định</option>
                   </select>
                 </label>
@@ -911,8 +911,8 @@ export function ContainerCalculator() {
                         }
                         className="rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs"
                       >
+                        <option value="rotatable">Xoay lật tự do</option>
                         <option value="upright">Đứng thẳng</option>
-                        <option value="rotatable">Lật được</option>
                         <option value="fixed">Cố định</option>
                       </select>
                     </td>

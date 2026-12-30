@@ -4,6 +4,7 @@ import {
   compactBoxesTowardBackWall,
   hasValidBlockSupport,
   pruneDominatedEms,
+  relocateIntoInternalCavities,
   subtractCuboidFromEms,
   type Cuboid,
 } from "./ems";
@@ -1754,9 +1755,91 @@ function packIntoContainerOptimal(
     }
   }
 
+  const finalState = bestState ?? createEmptyContainerState(spec, input);
+  const finalRem = bestRem ?? new Map(remainingMap);
+
+  // Run fast Local Search Cavity Relocation ONCE on the winning container state,
+  // then top-up any newly freed front space near the door!
+  const { deductL, deductW, deductH } = getCharcoalDeductions(input);
+  const usableL = Math.max(0, spec.innerL - Math.max(0, input.doorClearanceMm) - deductL);
+  const baseW = input.respectDoorFrame
+    ? Math.min(spec.innerW, spec.doorW + 12)
+    : spec.innerW;
+  const usableW = Math.max(0, baseW - deductW);
+  const usableH = Math.max(0, spec.innerH - deductH);
+  const gap = Math.max(0, input.gapMm);
+
+  const movedIntoCavities = relocateIntoInternalCavities({
+    boxes: finalState.boxes,
+    blocks: finalState.blocks,
+    usableH,
+    usableW,
+    innerH: spec.innerH,
+    innerW: spec.innerW,
+    innerL: spec.innerL,
+    gap,
+    gapV: Math.max(0, input.gapVMm),
+    cornerCasting: spec.cornerCasting,
+    avoidCornerCastings: input.avoidCornerCastings,
+    getOrientationsBySkuId: (skuId) => {
+      const s = skuById.get(skuId);
+      return s ? getOrientations(s) : [];
+    },
+    maxRelocations: 35,
+  });
+
+  if (movedIntoCavities > 0) {
+    compactBoxesTowardBackWall(
+      finalState.boxes,
+      gap,
+      spec.innerH,
+      spec.innerW,
+      spec.cornerCasting,
+      input.avoidCornerCastings
+    );
+    syncBlocksAfterCompaction(finalState);
+
+    // Top-up any remaining items into the newly freed front space near the door
+    const anyLeft = Array.from(finalRem.values()).some((v) => v > 0);
+    if (anyLeft) {
+      let maxUsedX = 0;
+      for (const b of finalState.boxes) {
+        if (b.x + b.dx > maxUsedX) maxUsedX = b.x + b.dx;
+      }
+      const frontStartX = maxUsedX + gap;
+      if (usableL - frontStartX >= 100) {
+        finalState.spaces = [
+          {
+            x: frontStartX,
+            y: 0,
+            z: 0,
+            l: usableL - frontStartX,
+            h: usableH,
+            w: usableW,
+          },
+        ];
+        const hasCartonsLeft = Array.from(finalRem.entries()).some(
+          ([id, q]) => q > 0 && (skuById.get(id)?.cargoType ?? "carton") === "carton"
+        );
+        const hasBagsPresent = finalState.boxes.some((b) => b.cargoType === "bag");
+        const topUpPhase: CargoType | "any" =
+          !hasCartonsLeft && hasBagsPresent ? "bag" : "any";
+        packPhaseIntoState(
+          finalState,
+          finalRem,
+          skuById,
+          input,
+          topUpPhase,
+          false,
+          MULTI_START_STRATEGIES[MULTI_START_STRATEGIES.length - 1]
+        );
+      }
+    }
+  }
+
   return {
-    state: bestState ?? createEmptyContainerState(spec, input),
-    remainingMap: bestRem ?? new Map(remainingMap),
+    state: finalState,
+    remainingMap: finalRem,
     strategiesTried,
     winningStrategy,
   };

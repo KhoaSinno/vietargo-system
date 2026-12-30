@@ -413,3 +413,263 @@ export function compactBoxesTowardBackWall(
 
   return movedAny;
 }
+
+/**
+ * Checks whether a single candidate box at (x, y, z, dx, dy, dz) has >= 85% bottom support
+ * from existing boxes (excluding `excludeBox`) and never places a carton on top of a bag.
+ */
+function hasSingleBoxSupport(
+  x: number,
+  y: number,
+  z: number,
+  dx: number,
+  dz: number,
+  cargoType: CargoType,
+  boxes: PlacedBox[],
+  excludeBox: PlacedBox | null,
+  gapV: number,
+  minSupportRatio = 0.85
+): boolean {
+  if (y <= 1) return true;
+  const baseArea = dx * dz;
+  if (baseArea <= 0) return false;
+
+  let supportedArea = 0;
+  for (let i = 0; i < boxes.length; i++) {
+    const o = boxes[i];
+    if (o === excludeBox) continue;
+    const topY = o.y + o.dy;
+    if (Math.abs(topY - (y - gapV)) > 2.5 && Math.abs(topY - y) > 2.5) continue;
+
+    const ox = Math.max(0, Math.min(x + dx, o.x + o.dx) - Math.max(x, o.x));
+    const oz = Math.max(0, Math.min(z + dz, o.z + o.dz) - Math.max(z, o.z));
+    if (ox > 0.5 && oz > 0.5) {
+      if (cargoType === "carton" && o.cargoType === "bag") return false;
+      supportedArea += ox * oz;
+    }
+  }
+  return supportedArea / baseArea >= minSupportRatio;
+}
+
+/**
+ * Local Search Cavity Relocation (Parreno et al. 2010):
+ * 1. Extracts exact 3D internal cavities inside [0, maxUsedX] using EMS subtraction.
+ * 2. Pulls exposed outer/top boxes (with nothing resting on them) from near the door
+ *    and packs them tightly into internal cavities (testing all allowed orientations
+ *    of that box's SKU, including 6-way rotation when `rotatable`).
+ * 3. Guarantees zero overlaps, >= 85% bottom support, no carton-on-bag, and corner-casting safety.
+ */
+export function relocateIntoInternalCavities(params: {
+  boxes: PlacedBox[];
+  blocks: PlacedBlock[];
+  usableH: number;
+  usableW: number;
+  innerH: number;
+  innerW: number;
+  innerL: number;
+  gap: number;
+  gapV: number;
+  cornerCasting: { l: number; w: number; h: number };
+  avoidCornerCastings: boolean;
+  getOrientationsBySkuId: (skuId: string) => { dx: number; dy: number; dz: number; label: string }[];
+  maxRelocations?: number;
+}): number {
+  const {
+    boxes,
+    blocks,
+    usableH,
+    usableW,
+    innerH,
+    innerW,
+    innerL,
+    gap,
+    gapV,
+    cornerCasting,
+    avoidCornerCastings,
+    getOrientationsBySkuId,
+    maxRelocations = 60,
+  } = params;
+
+  if (boxes.length < 4 || blocks.length < 2) return 0;
+
+  let maxUsedX = 0;
+  for (const b of boxes) {
+    if (b.x + b.dx > maxUsedX) maxUsedX = b.x + b.dx;
+  }
+  if (maxUsedX <= 400) return 0;
+
+  // 1. Extract exact internal cavities inside [0, maxUsedX] by subtracting every placed block
+  let cavities: Cuboid[] = [
+    { x: 0, y: 0, z: 0, l: maxUsedX, h: usableH, w: usableW },
+  ];
+  for (const blk of blocks) {
+    const blkL = blk.nx * blk.dx + Math.max(0, blk.nx - 1) * gap;
+    const blkH = blk.ny * blk.dy + Math.max(0, blk.ny - 1) * gapV;
+    const blkW = blk.nz * blk.dz + Math.max(0, blk.nz - 1) * gap;
+    cavities = pruneDominatedEms(
+      subtractCuboidFromEms(
+        cavities,
+        { x: blk.x, y: blk.y, z: blk.z, l: blkL + gap, h: blkH + gapV, w: blkW + gap },
+        140
+      ),
+      140,
+      90
+    );
+  }
+
+  if (cavities.length === 0) return 0;
+
+  const hitsCC = (x: number, y: number, z: number, dx: number, dy: number, dz: number) => {
+    if (!avoidCornerCastings) return false;
+    if (y + dy <= innerH - cornerCasting.h) return false;
+    const nearLeft = z < cornerCasting.w;
+    const nearRight = z + dz > innerW - cornerCasting.w;
+    if (!nearLeft && !nearRight) return false;
+    return x < cornerCasting.l || x + dx > innerL - cornerCasting.l;
+  };
+
+  const hasRiderOnTop = (b: PlacedBox): boolean => {
+    const topY = b.y + b.dy;
+    for (let i = 0; i < boxes.length; i++) {
+      const o = boxes[i];
+      if (o === b) continue;
+      if (o.y >= topY - 2.5 && o.y <= topY + gapV + 2.5) {
+        const ox = Math.min(b.x + b.dx, o.x + o.dx) - Math.max(b.x, o.x);
+        const oz = Math.min(b.z + b.dz, o.z + o.dz) - Math.max(b.z, o.z);
+        if (ox > 1 && oz > 1) return true;
+      }
+    }
+    return false;
+  };
+
+  const overlapsAnyBox = (
+    x: number,
+    y: number,
+    z: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    exclude: PlacedBox
+  ): boolean => {
+    const eps = 0.5;
+    for (let i = 0; i < boxes.length; i++) {
+      const o = boxes[i];
+      if (o === exclude) continue;
+      if (
+        x < o.x + o.dx - eps &&
+        x + dx > o.x + eps &&
+        y < o.y + o.dy - eps &&
+        y + dy > o.y + eps &&
+        z < o.z + o.dz - eps &&
+        z + dz > o.z + eps
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  let movedCount = 0;
+
+  for (let step = 0; step < maxRelocations && cavities.length > 0; step++) {
+    // Deepest (smallest x), lowest (smallest y) internal cavities first
+    cavities.sort((a, b) => a.x - b.x || a.y - b.y || a.z - b.z);
+
+    // Candidate donor boxes: furthest toward the door (largest x), highest layer (largest y)
+    const donors = [...boxes]
+      .filter((b) => !hasRiderOnTop(b))
+      .sort((a, b) => b.x + b.dx - (a.x + a.dx) || b.y - a.y);
+
+    let relocatedInStep = false;
+
+    for (let cIdx = 0; cIdx < cavities.length; cIdx++) {
+      const cav = cavities[cIdx];
+
+      for (let dIdx = 0; dIdx < Math.min(donors.length, 40); dIdx++) {
+        const donor = donors[dIdx];
+        // Only relocate if it genuinely moves the box deeper toward the back wall!
+        if (cav.x + 150 >= donor.x) continue;
+
+        const orients = getOrientationsBySkuId(donor.skuId);
+        let placedOrient: { dx: number; dy: number; dz: number; label: string } | null = null;
+
+        for (const o of orients) {
+          if (o.dx > cav.l || o.dy > cav.h || o.dz > cav.w) continue;
+          if (cav.x + o.dx > innerL || cav.y + o.dy > usableH || cav.z + o.dz > usableW) continue;
+          if (hitsCC(cav.x, cav.y, cav.z, o.dx, o.dy, o.dz)) continue;
+          if (overlapsAnyBox(cav.x, cav.y, cav.z, o.dx, o.dy, o.dz, donor)) continue;
+          if (
+            !hasSingleBoxSupport(
+              cav.x,
+              cav.y,
+              cav.z,
+              o.dx,
+              o.dz,
+              donor.cargoType,
+              boxes,
+              donor,
+              gapV
+            )
+          ) {
+            continue;
+          }
+
+          // Mixed Load guard: never move a floor bag strictly behind a carton in the same Z lane
+          if (donor.cargoType === "bag" && cav.y <= 1) {
+            let behindCarton = false;
+            for (let k = 0; k < boxes.length; k++) {
+              const other = boxes[k];
+              if (other === donor || other.cargoType !== "carton" || other.y > 1) continue;
+              const overlapZ = cav.z < other.z + other.dz - 1 && cav.z + o.dz > other.z + 1;
+              if (overlapZ && cav.x + o.dx < other.x + 1) {
+                behindCarton = true;
+                break;
+              }
+            }
+            if (behindCarton) continue;
+          }
+
+          placedOrient = o;
+          break;
+        }
+
+        if (placedOrient) {
+          donor.x = cav.x;
+          donor.y = cav.y;
+          donor.z = cav.z;
+          donor.dx = placedOrient.dx;
+          donor.dy = placedOrient.dy;
+          donor.dz = placedOrient.dz;
+          donor.orientationLabel = placedOrient.label;
+
+          cavities = pruneDominatedEms(
+            subtractCuboidFromEms(
+              cavities,
+              {
+                x: cav.x,
+                y: cav.y,
+                z: cav.z,
+                l: placedOrient.dx + gap,
+                h: placedOrient.dy + gapV,
+                w: placedOrient.dz + gap,
+              },
+              140
+            ),
+            140,
+            90
+          );
+
+          movedCount++;
+          relocatedInStep = true;
+          break;
+        }
+      }
+
+      if (relocatedInStep) break;
+    }
+
+    if (!relocatedInStep) break;
+  }
+
+  return movedCount;
+}
