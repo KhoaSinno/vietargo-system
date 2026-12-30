@@ -7,6 +7,7 @@ import {
   subtractCuboidFromEms,
   type Cuboid,
 } from "./ems";
+import { runPisingerWallBuilding } from "./pisinger-wall";
 import type {
   CargoMode,
   CargoType,
@@ -33,12 +34,39 @@ interface MultiStartStrategy {
   spaceSort: "x-y-z" | "x-z-y" | "y-x-z";
   widthWeight: number;
   heightWeight: number;
-  spaceMode: "strict-wall" | "ems" | "wall";
+  spaceMode: "pisinger" | "strict-wall" | "ems" | "wall";
   flushSideCap?: boolean;
   forceFlatLayers?: boolean;
 }
 
 const MULTI_START_STRATEGIES: MultiStartStrategy[] = [
+  {
+    id: "pisinger-weight",
+    label: "Pisinger Knapsack · Nặng trước",
+    skuSort: "weight-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.85,
+    heightWeight: 0.15,
+    spaceMode: "pisinger",
+  },
+  {
+    id: "pisinger-volume",
+    label: "Pisinger Knapsack · Thể tích lớn",
+    skuSort: "volume-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.85,
+    heightWeight: 0.15,
+    spaceMode: "pisinger",
+  },
+  {
+    id: "pisinger-qty",
+    label: "Pisinger Knapsack · SL lớn",
+    skuSort: "qty-desc",
+    spaceSort: "x-y-z",
+    widthWeight: 0.85,
+    heightWeight: 0.15,
+    spaceMode: "pisinger",
+  },
   {
     id: "strict-wall-weight",
     label: "Tường kín ngang · Nặng trước",
@@ -52,24 +80,6 @@ const MULTI_START_STRATEGIES: MultiStartStrategy[] = [
     id: "strict-wall-volume",
     label: "Tường kín ngang · Thể tích lớn",
     skuSort: "volume-desc",
-    spaceSort: "x-y-z",
-    widthWeight: 0.85,
-    heightWeight: 0.15,
-    spaceMode: "strict-wall",
-  },
-  {
-    id: "strict-wall-tightest",
-    label: "Tường kín ngang · Khít bề ngang",
-    skuSort: "tightest-width",
-    spaceSort: "x-y-z",
-    widthWeight: 0.9,
-    heightWeight: 0.1,
-    spaceMode: "strict-wall",
-  },
-  {
-    id: "strict-wall-qty",
-    label: "Tường kín ngang · SL lớn",
-    skuSort: "qty-desc",
     spaceSort: "x-y-z",
     widthWeight: 0.85,
     heightWeight: 0.15,
@@ -103,15 +113,6 @@ const MULTI_START_STRATEGIES: MultiStartStrategy[] = [
     heightWeight: 0.15,
     spaceMode: "ems",
     flushSideCap: true,
-  },
-  {
-    id: "wall-volume",
-    label: "Wall · Thể tích lớn · Ép ngang",
-    skuSort: "volume-desc",
-    spaceSort: "x-z-y",
-    widthWeight: 0.78,
-    heightWeight: 0.22,
-    spaceMode: "wall",
   },
 ];
 
@@ -1453,6 +1454,96 @@ function packIntoContainerState(
   input: ContainerPlanInput,
   strategy: MultiStartStrategy = MULTI_START_STRATEGIES[0]
 ): void {
+  if (strategy.spaceMode === "pisinger") {
+    const { deductL, deductW, deductH } = getCharcoalDeductions(input);
+    const usableL = Math.max(0, state.spec.innerL - Math.max(0, input.doorClearanceMm) - deductL);
+    const baseW = input.respectDoorFrame
+      ? Math.min(state.spec.innerW, state.spec.doorW + 12)
+      : state.spec.innerW;
+    const usableW = Math.max(0, baseW - deductW);
+    const usableH = Math.max(0, state.spec.innerH - deductH);
+
+    const hasCartons = Array.from(remainingMap.entries()).some(
+      ([id, q]) => q > 0 && (skuById.get(id)?.cargoType ?? "carton") === "carton"
+    );
+    const hasBags = Array.from(remainingMap.entries()).some(
+      ([id, q]) => q > 0 && skuById.get(id)?.cargoType === "bag"
+    );
+
+    const skuOrderMode =
+      strategy.skuSort === "volume-desc" ||
+      strategy.skuSort === "qty-desc" ||
+      strategy.skuSort === "tightest-width"
+        ? strategy.skuSort
+        : "weight-desc";
+
+    const { finalWallX, topDecks } = runPisingerWallBuilding({
+      state,
+      remainingMap,
+      skuById,
+      input,
+      usableL,
+      usableW,
+      usableH,
+      getOrientations,
+      passesDoorCheck: (dx, dy, dz) =>
+        passesDoorCheck(dx, dy, dz, state.spec, input.respectDoorFrame),
+      hitsCornerCasting: (x, y, z, spanL, spanH, spanW) =>
+        hitsCornerCasting(
+          x,
+          y,
+          z,
+          spanL,
+          spanH,
+          spanW,
+          state.spec,
+          input.avoidCornerCastings
+        ),
+      skuOrderMode,
+    });
+
+    // Populate remaining clean front space + flat top decks
+    const finalSpaces: FreeSpace[] = [];
+    if (usableL - finalWallX >= 100) {
+      finalSpaces.push({
+        x: finalWallX,
+        y: 0,
+        z: 0,
+        l: usableL - finalWallX,
+        h: usableH,
+        w: usableW,
+      });
+    }
+    for (const td of topDecks) {
+      finalSpaces.push({
+        x: td.x,
+        y: td.y,
+        z: td.z,
+        l: td.l,
+        h: td.h,
+        w: td.w,
+      });
+    }
+    state.spaces = pruneDominatedEms(finalSpaces, 20, 120);
+
+    const anyLeft = Array.from(remainingMap.values()).some((v) => v > 0);
+    if (anyLeft && state.spaces.length > 0) {
+      const remainingPhase: CargoType | "any" =
+        hasCartons &&
+        hasBags &&
+        !Array.from(remainingMap.entries()).some(
+          ([id, q]) => q > 0 && (skuById.get(id)?.cargoType ?? "carton") === "carton"
+        )
+          ? "bag"
+          : "any";
+      packPhaseIntoState(state, remainingMap, skuById, input, remainingPhase, false, {
+        ...strategy,
+        spaceMode: "wall",
+      });
+    }
+    return;
+  }
+
   if (strategy.spaceMode === "strict-wall") {
     packStrictWallByWall(state, remainingMap, skuById, input, strategy);
     return;
@@ -1652,8 +1743,9 @@ function packIntoContainerOptimal(
     packIntoContainerState(candidateState, candidateRem, skuById, input, strat);
     strategiesTried++;
 
-    const score =
-      scoreContainerState(candidateState) + (strat.spaceMode === "strict-wall" ? 15 : 0);
+    const structuralBonus =
+      strat.spaceMode === "pisinger" ? 5 : strat.spaceMode === "strict-wall" ? 3 : 0;
+    const score = scoreContainerState(candidateState) + structuralBonus;
     if (!bestState || score > bestScore) {
       bestScore = score;
       bestState = candidateState;

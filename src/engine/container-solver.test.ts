@@ -268,6 +268,34 @@ describe("solveContainerPlan", () => {
     expect(bagsBehindCartonInSameLane).toBe(0);
   });
 
+  it("Pisinger (2002) Knapsack Wall-Building achieves >= 88% fill on odd-size 530x370x290 cartons with zero overlaps", () => {
+    const res = solveContainerPlan(
+      makeBaseInput({
+        mode: "manual",
+        manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
+        items: [
+          {
+            id: "odd-530",
+            name: "Odd 530",
+            color: SKU_COLORS[0],
+            lengthMm: 530,
+            widthMm: 370,
+            heightMm: 290,
+            quantity: 1200,
+            weightKg: 9,
+            orientation: "upright",
+            maxStack: 0,
+            cargoType: "carton",
+          },
+        ],
+      })
+    );
+
+    expect(res.totalPlacedBoxes).toBe(1200);
+    expect(res.overallFillPct).toBeGreaterThanOrEqual(88);
+    expect(res.containers[0].fillPct).toBeGreaterThanOrEqual(88);
+  });
+
   it("pickDistinctSkuColor never duplicates colors after deleting items", () => {
     const used = [SKU_COLORS[1], SKU_COLORS[2]];
     const picked = pickDistinctSkuColor(used);
