@@ -96,4 +96,35 @@ describe("VietArgo Costing Engine (Excel parity)", () => {
     expect(res.fxVarianceVnd).not.toBeNull();
     expect(res.fxVarianceVnd!).toBeGreaterThan(0);
   });
+
+  it("calculates factory and packaging taxes by percentage (%)", () => {
+    const res = calculateShipmentCosting({
+      containerCount: 1,
+      estimatedFxRate: 26000,
+      hasPackagingCost: true,
+      factoryCosts: [
+        {
+          productName: "Than đòn",
+          quantityKg: 1000,
+          unitPrice: 20000, // 20,000,000 VND
+          currency: "VND",
+          manualTax: 8, // 8% = 1,600,000 VND -> 21,600,000 VND
+        },
+      ],
+      packagingCosts: [
+        {
+          packagingType: "Thùng carton",
+          quantity: 100,
+          unitPrice: 10000, // 1,000,000 VND
+          currency: "VND",
+          manualTax: 10, // 10% = 100,000 VND -> 1,100,000 VND
+        },
+      ],
+      localCharges: [],
+    });
+
+    expect(res.factoryTotalVnd).toBe(21600000);
+    expect(res.packagingTotalVnd).toBe(1100000);
+    expect(res.fobTotalVnd).toBe(22700000);
+  });
 });

@@ -744,7 +744,8 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                     <th className="px-2 py-2 text-right">SL (kg)</th>
                     <th className="px-2 py-2 text-right">Đơn giá</th>
                     <th className="px-2 py-2">Tiền tệ</th>
-                    <th className="px-2 py-2 text-right">Thuế nhập tay (VNĐ)</th>
+                    <th className="px-2 py-2 text-right">Thuế (%)</th>
+                    <th className="px-2 py-2 text-right">Thành tiền (VNĐ)</th>
                     <th className="px-2 py-2"></th>
                   </tr>
                 </thead>
@@ -846,16 +847,29 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                       <td className="px-2 py-1.5 text-right">
                         <input
                           type="number"
+                          min={0}
+                          max={100}
+                          step="0.5"
                           value={fc.manualTax}
                           onChange={(e) =>
                             setFactoryCosts((prev) =>
                               prev.map((r, i) =>
-                                i === idx ? { ...r, manualTax: Number(e.target.value || 0) } : r
+                                i === idx
+                                  ? { ...r, manualTax: Math.min(100, Math.max(0, Number(e.target.value || 0))) }
+                                  : r
                               )
                             )
                           }
-                          className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                          className="w-16 rounded border border-[#d6cfc2] px-2 py-1 text-right"
                         />
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono font-bold text-[#0d1b2a]">
+                        {fmtVnd(
+                          (fc.currency === "USD"
+                            ? fc.quantityKg * fc.unitPrice * costing.fxRateUsed
+                            : fc.quantityKg * fc.unitPrice) *
+                            (1 + (fc.manualTax || 0) / 100)
+                        )}
                       </td>
                       <td className="px-2 py-1.5 text-right">
                         <button
@@ -918,7 +932,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                       <th className="px-2 py-2">Loại bao bì</th>
                       <th className="px-2 py-2 text-right">Số lượng</th>
                       <th className="px-2 py-2 text-right">Đơn giá</th>
-                      <th className="px-2 py-2 text-right">Thuế (VNĐ)</th>
+                      <th className="px-2 py-2 text-right">Thuế (%)</th>
                       <th className="px-2 py-2 text-right">Thành tiền</th>
                       <th className="px-2 py-2"></th>
                     </tr>
@@ -975,19 +989,24 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                         <td className="px-2 py-1.5 text-right">
                           <input
                             type="number"
+                            min={0}
+                            max={100}
+                            step="0.5"
                             value={pk.manualTax}
                             onChange={(e) =>
                               setPackagingCosts((prev) =>
                                 prev.map((r, i) =>
-                                  i === idx ? { ...r, manualTax: Number(e.target.value || 0) } : r
+                                  i === idx
+                                    ? { ...r, manualTax: Math.min(100, Math.max(0, Number(e.target.value || 0))) }
+                                    : r
                                 )
                               )
                             }
-                            className="w-24 rounded border border-[#d6cfc2] px-2 py-1 text-right"
+                            className="w-16 rounded border border-[#d6cfc2] px-2 py-1 text-right"
                           />
                         </td>
                         <td className="px-2 py-1.5 text-right font-bold">
-                          {fmtVnd(pk.quantity * pk.unitPrice + pk.manualTax)} VNĐ
+                          {fmtVnd(pk.quantity * pk.unitPrice * (1 + (pk.manualTax || 0) / 100))} VNĐ
                         </td>
                         <td className="px-2 py-1.5 text-right">
                           <button

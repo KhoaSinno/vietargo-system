@@ -24,7 +24,7 @@ export interface FactoryCostInputRow {
   quantityKg: number;
   unitPrice: number;
   currency: CurrencyType;
-  manualTax: number; // VND fixed manual tax
+  manualTax: number; // Percentage (%) tax, e.g. 8 = 8%
 }
 
 export interface PackagingCostInputRow {
@@ -33,7 +33,7 @@ export interface PackagingCostInputRow {
   quantity: number;
   unitPrice: number;
   currency: CurrencyType;
-  manualTax: number;
+  manualTax: number; // Percentage (%) tax, e.g. 8 = 8%
 }
 
 export interface ComputedChargeRow extends LocalChargeInputRow {
@@ -194,7 +194,8 @@ export function calculateShipmentCosting(params: {
       fc.currency === "USD"
         ? Math.round(fc.quantityKg * fc.unitPrice * fxRateUsed)
         : Math.round(fc.quantityKg * fc.unitPrice);
-    factoryTotalVnd += base + Math.round(fc.manualTax || 0);
+    const taxVnd = Math.round(base * (Math.max(0, fc.manualTax || 0) / 100));
+    factoryTotalVnd += base + taxVnd;
     factoryKgSum += fc.quantityKg;
   }
 
@@ -205,7 +206,8 @@ export function calculateShipmentCosting(params: {
         pk.currency === "USD"
           ? Math.round(pk.quantity * pk.unitPrice * fxRateUsed)
           : Math.round(pk.quantity * pk.unitPrice);
-      packagingTotalVnd += base + Math.round(pk.manualTax || 0);
+      const taxVnd = Math.round(base * (Math.max(0, pk.manualTax || 0) / 100));
+      packagingTotalVnd += base + taxVnd;
     }
   }
 

@@ -25,17 +25,24 @@ export async function PATCH(
       );
     }
 
-    // Prevent Super Admin from accidentally deactivating themselves
-    if (id === auth.session.userId && parsed.data.isActive === false) {
+    // Strictly protect SUPER_ADMIN accounts from any modification
+    const targetUser = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true },
+    });
+    if (!targetUser) {
+      return NextResponse.json({ error: "Không tìm thấy tài khoản" }, { status: 404 });
+    }
+    if (targetUser.role === "SUPER_ADMIN") {
       return NextResponse.json(
-        { error: "Không thể tự vô hiệu hóa tài khoản Super Admin đang đăng nhập" },
-        { status: 400 }
+        { error: "Tài khoản Super Admin được bảo vệ, không thể chỉnh sửa" },
+        { status: 403 }
       );
     }
 
     const data: {
       fullName?: string;
-      role?: "SUPER_ADMIN" | "ADMIN" | "STAFF";
+      role?: "ADMIN" | "STAFF";
       isActive?: boolean;
       passwordHash?: string;
     } = {};

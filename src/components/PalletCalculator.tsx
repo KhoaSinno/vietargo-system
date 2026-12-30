@@ -199,7 +199,7 @@ export function PalletCalculator() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="mb-0.5 block text-xs text-slate-600">
-                    Một thùng nặng (kg)
+                    Kg / đơn vị
                   </label>
                   <input
                     type="number"
@@ -214,7 +214,7 @@ export function PalletCalculator() {
                 </div>
                 <div>
                   <label className="mb-0.5 block text-xs text-slate-600">
-                    Đơn có bao nhiêu thùng
+                    Số lượng
                   </label>
                   <input
                     type="number"

@@ -151,7 +151,6 @@ export function UsersManager() {
           >
             <option value="STAFF">{ROLE_LABELS_VI.STAFF}</option>
             <option value="ADMIN">{ROLE_LABELS_VI.ADMIN}</option>
-            <option value="SUPER_ADMIN">{ROLE_LABELS_VI.SUPER_ADMIN}</option>
           </select>
         </div>
         <button
@@ -194,7 +193,6 @@ export function UsersManager() {
                     >
                       <option value="STAFF">Nhân viên</option>
                       <option value="ADMIN">Admin</option>
-                      <option value="SUPER_ADMIN">Super Admin</option>
                     </select>
                   </td>
                   <td className="px-3 py-2.5">

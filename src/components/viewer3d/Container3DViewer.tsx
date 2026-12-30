@@ -140,7 +140,9 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
   const doorLabelRef = useRef<HTMLDivElement | null>(null);
   const gapLabelRef = useRef<HTMLDivElement | null>(null);
 
-  const [visibleCount, setVisibleCount] = useState<number>(container.totalBoxes);
+  const [visibleCount, setVisibleCount] = useState<number>(
+    container.totalBoxes,
+  );
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [activePreset, setActivePreset] = useState<CameraPreset>("iso");
 
@@ -152,12 +154,12 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
   const bagOrderRef = useRef<number[]>([]);
   const edgeLinesRef = useRef<THREE.LineSegments | null>(null);
   const sortedBoxesRef = useRef(
-    [...container.boxes].sort((a, b) => a.loadOrder - b.loadOrder)
+    [...container.boxes].sort((a, b) => a.loadOrder - b.loadOrder),
   );
 
   useEffect(() => {
     sortedBoxesRef.current = [...container.boxes].sort(
-      (a, b) => a.loadOrder - b.loadOrder
+      (a, b) => a.loadOrder - b.loadOrder,
     );
     setVisibleCount(container.totalBoxes);
     setIsPlaying(false);
@@ -263,7 +265,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     // Wooden plank container floor
     const floorMesh = new THREE.Mesh(
       new THREE.BoxGeometry(L + 0.08, 0.08, W + 0.08),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 }),
     );
     floorMesh.position.set(L / 2, -0.04, W / 2);
     floorMesh.receiveShadow = true;
@@ -277,12 +279,18 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
       side: THREE.DoubleSide,
     });
 
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(W, H), corrugatedMat);
+    const backWall = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, H),
+      corrugatedMat,
+    );
     backWall.rotation.y = Math.PI / 2;
     backWall.position.set(-0.01, H / 2, W / 2);
     scene.add(backWall);
 
-    const farSideWall = new THREE.Mesh(new THREE.PlaneGeometry(L, H), corrugatedMat);
+    const farSideWall = new THREE.Mesh(
+      new THREE.PlaneGeometry(L, H),
+      corrugatedMat,
+    );
     farSideWall.position.set(L / 2, H / 2, -0.01);
     scene.add(farSideWall);
 
@@ -294,7 +302,14 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     });
     const railThick = 0.07;
 
-    const addBeam = (sx: number, sy: number, sz: number, px: number, py: number, pz: number) => {
+    const addBeam = (
+      sx: number,
+      sy: number,
+      sz: number,
+      px: number,
+      py: number,
+      pz: number,
+    ) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), railMat);
       m.position.set(px, py, pz);
       scene.add(m);
@@ -309,7 +324,14 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     addBeam(railThick, H + railThick, railThick, L, H / 2, 0);
     addBeam(railThick, H + railThick, railThick, L, H / 2, W);
     addBeam(railThick, railThick, W + railThick, 0, H + railThick / 2, W / 2);
-    addBeam(railThick, railThick * 1.4, W + railThick, L, H + railThick / 2, W / 2);
+    addBeam(
+      railThick,
+      railThick * 1.4,
+      W + railThick,
+      L,
+      H + railThick / 2,
+      W / 2,
+    );
 
     // Charcoal mode: translucent nylon liner ceiling plane (-20 cm)
     if (container.cargoMode === "charcoal" && container.nylonDeductHMm > 0) {
@@ -321,7 +343,7 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
           transparent: true,
           opacity: 0.14,
           side: THREE.DoubleSide,
-        })
+        }),
       );
       linerPlane.rotation.x = Math.PI / 2;
       linerPlane.position.set(L / 2, linerY, W / 2);
@@ -347,13 +369,13 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     farDoorPivot.position.set(L, 0, 0);
     const farLeaf = new THREE.Mesh(
       new THREE.BoxGeometry(0.05, doorPanelH, doorPanelW),
-      doorPanelMat
+      doorPanelMat,
     );
     farLeaf.position.set(0, doorPanelH / 2, doorPanelW / 2);
     farDoorPivot.add(farLeaf);
     const farRod = new THREE.Mesh(
       new THREE.CylinderGeometry(0.015, 0.015, doorPanelH * 0.94, 8),
-      lockBarMat
+      lockBarMat,
     );
     farRod.position.set(0.04, doorPanelH / 2, doorPanelW * 0.7);
     farDoorPivot.add(farRod);
@@ -364,13 +386,13 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     nearDoorPivot.position.set(L, 0, W);
     const nearLeaf = new THREE.Mesh(
       new THREE.BoxGeometry(0.05, doorPanelH, doorPanelW),
-      doorPanelMat
+      doorPanelMat,
     );
     nearLeaf.position.set(0, doorPanelH / 2, -doorPanelW / 2);
     nearDoorPivot.add(nearLeaf);
     const nearRod = new THREE.Mesh(
       new THREE.CylinderGeometry(0.015, 0.015, doorPanelH * 0.94, 8),
-      lockBarMat
+      lockBarMat,
     );
     nearRod.position.set(0.04, doorPanelH / 2, -doorPanelW * 0.7);
     nearDoorPivot.add(nearRod);
@@ -379,7 +401,11 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
 
     // Top interior corner castings
     const cc = container.spec.cornerCasting;
-    const ccGeo = new THREE.BoxGeometry(cc.l * SCALE, cc.h * SCALE, cc.w * SCALE);
+    const ccGeo = new THREE.BoxGeometry(
+      cc.l * SCALE,
+      cc.h * SCALE,
+      cc.w * SCALE,
+    );
     const ccMat = new THREE.MeshStandardMaterial({
       color: "#475569",
       roughness: 0.4,
@@ -400,10 +426,16 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     // Orange lashing straps when door gap > 100 mm
     if (container.doorGapMm > 100 && container.maxUsedL > 0) {
       const strapX = Math.min(L - 0.04, container.maxUsedL * SCALE + 0.025);
-      const strapMat = new THREE.MeshStandardMaterial({ color: "#f97316", roughness: 0.45 });
+      const strapMat = new THREE.MeshStandardMaterial({
+        color: "#f97316",
+        roughness: 0.45,
+      });
       for (const hFrac of [0.35, 0.68]) {
         const strapY = Math.min(H * 0.82, container.maxUsedH * SCALE * hFrac);
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.055, W * 0.99), strapMat);
+        const strap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.025, 0.055, W * 0.99),
+          strapMat,
+        );
         strap.position.set(strapX, strapY, W / 2);
         scene.add(strap);
       }
@@ -426,16 +458,24 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     if (cartonIndices.length > 0) {
       const mesh = new THREE.InstancedMesh(
         new THREE.BoxGeometry(1, 1, 1),
-        new THREE.MeshStandardMaterial({ map: cartonTex, roughness: 0.68, metalness: 0.02 }),
-        cartonIndices.length
+        new THREE.MeshStandardMaterial({
+          map: cartonTex,
+          roughness: 0.68,
+          metalness: 0.02,
+        }),
+        cartonIndices.length,
       );
       cartonIndices.forEach((boxIdx, i) => {
         const b = boxes[boxIdx];
-        dummy.position.set((b.x + b.dx / 2) * SCALE, (b.y + b.dy / 2) * SCALE, (b.z + b.dz / 2) * SCALE);
+        dummy.position.set(
+          (b.x + b.dx / 2) * SCALE,
+          (b.y + b.dy / 2) * SCALE,
+          (b.z + b.dz / 2) * SCALE,
+        );
         dummy.scale.set(
           Math.max(0.005, b.dx * SCALE - 0.004),
           Math.max(0.005, b.dy * SCALE - 0.004),
-          Math.max(0.005, b.dz * SCALE - 0.004)
+          Math.max(0.005, b.dz * SCALE - 0.004),
         );
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
@@ -453,16 +493,24 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     if (bagIndices.length > 0) {
       const mesh = new THREE.InstancedMesh(
         new THREE.BoxGeometry(1, 1, 1),
-        new THREE.MeshStandardMaterial({ map: bagTex, roughness: 0.85, metalness: 0.0 }),
-        bagIndices.length
+        new THREE.MeshStandardMaterial({
+          map: bagTex,
+          roughness: 0.85,
+          metalness: 0.0,
+        }),
+        bagIndices.length,
       );
       bagIndices.forEach((boxIdx, i) => {
         const b = boxes[boxIdx];
-        dummy.position.set((b.x + b.dx / 2) * SCALE, (b.y + b.dy / 2) * SCALE, (b.z + b.dz / 2) * SCALE);
+        dummy.position.set(
+          (b.x + b.dx / 2) * SCALE,
+          (b.y + b.dy / 2) * SCALE,
+          (b.z + b.dz / 2) * SCALE,
+        );
         dummy.scale.set(
           Math.max(0.005, b.dx * SCALE - 0.006),
           Math.max(0.005, b.dy * SCALE - 0.006),
-          Math.max(0.005, b.dz * SCALE - 0.006)
+          Math.max(0.005, b.dz * SCALE - 0.006),
         );
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
@@ -489,27 +537,47 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
         const px = (b.x + b.dx / 2) * SCALE;
         const py = (b.y + b.dy / 2) * SCALE;
         const pz = (b.z + b.dz / 2) * SCALE;
-        const x0 = px - sx / 2, x1 = px + sx / 2;
-        const y0 = py - sy / 2, y1 = py + sy / 2;
-        const z0 = pz - sz / 2, z1 = pz + sz / 2;
+        const x0 = px - sx / 2,
+          x1 = px + sx / 2;
+        const y0 = py - sy / 2,
+          y1 = py + sy / 2;
+        const z0 = pz - sz / 2,
+          z1 = pz + sz / 2;
         const segs: [number, number, number, number, number, number][] = [
-          [x0, y0, z0, x1, y0, z0], [x1, y0, z0, x1, y0, z1],
-          [x1, y0, z1, x0, y0, z1], [x0, y0, z1, x0, y0, z0],
-          [x0, y1, z0, x1, y1, z0], [x1, y1, z0, x1, y1, z1],
-          [x1, y1, z1, x0, y1, z1], [x0, y1, z1, x0, y1, z0],
-          [x0, y0, z0, x0, y1, z0], [x1, y0, z0, x1, y1, z0],
-          [x1, y0, z1, x1, y1, z1], [x0, y0, z1, x0, y1, z1],
+          [x0, y0, z0, x1, y0, z0],
+          [x1, y0, z0, x1, y0, z1],
+          [x1, y0, z1, x0, y0, z1],
+          [x0, y0, z1, x0, y0, z0],
+          [x0, y1, z0, x1, y1, z0],
+          [x1, y1, z0, x1, y1, z1],
+          [x1, y1, z1, x0, y1, z1],
+          [x0, y1, z1, x0, y1, z0],
+          [x0, y0, z0, x0, y1, z0],
+          [x1, y0, z0, x1, y1, z0],
+          [x1, y0, z1, x1, y1, z1],
+          [x0, y0, z1, x0, y1, z1],
         ];
         for (const [ax, ay, az, bx, by, bz] of segs) {
-          edgePositions[ep++] = ax; edgePositions[ep++] = ay; edgePositions[ep++] = az;
-          edgePositions[ep++] = bx; edgePositions[ep++] = by; edgePositions[ep++] = bz;
+          edgePositions[ep++] = ax;
+          edgePositions[ep++] = ay;
+          edgePositions[ep++] = az;
+          edgePositions[ep++] = bx;
+          edgePositions[ep++] = by;
+          edgePositions[ep++] = bz;
         }
       }
       const edgeGeo = new THREE.BufferGeometry();
-      edgeGeo.setAttribute("position", new THREE.BufferAttribute(edgePositions, 3));
+      edgeGeo.setAttribute(
+        "position",
+        new THREE.BufferAttribute(edgePositions, 3),
+      );
       const edges = new THREE.LineSegments(
         edgeGeo,
-        new THREE.LineBasicMaterial({ color: "#0f172a", transparent: true, opacity: 0.2 })
+        new THREE.LineBasicMaterial({
+          color: "#0f172a",
+          transparent: true,
+          opacity: 0.2,
+        }),
       );
       scene.add(edges);
       edgeLinesRef.current = edges;
@@ -522,11 +590,14 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
     const gapAnchor = new THREE.Vector3(
       Math.min(L - 0.15, (container.maxUsedL * SCALE + L) / 2),
       0.15,
-      W * 0.7
+      W * 0.7,
     );
     const projVec = new THREE.Vector3();
 
-    const updateBadgePos = (div: HTMLDivElement | null, anchor: THREE.Vector3) => {
+    const updateBadgePos = (
+      div: HTMLDivElement | null,
+      anchor: THREE.Vector3,
+    ) => {
       if (!div) return;
       projVec.copy(anchor).project(camera);
       const cw = renderer.domElement.clientWidth;
@@ -627,7 +698,8 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
 
         {container.cargoMode === "charcoal" && container.nylonDeductHMm > 0 && (
           <div className="pointer-events-none absolute right-3 top-3 rounded bg-[#217d3d]/90 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
-            Hàng than · Trừ {Math.round(container.nylonDeductHMm / 10)} cm trần (bọc nilon)
+            Hàng than · Trừ {Math.round(container.nylonDeductHMm / 10)} cm trần
+            (bọc nilon)
           </div>
         )}
 
@@ -648,7 +720,11 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
           onClick={handleTogglePlay}
           className="inline-flex items-center gap-1.5 rounded-full bg-[#f26b1d] px-4 py-1.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#d95b14]"
         >
-          {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+          {isPlaying ? (
+            <Pause className="h-4 w-4" />
+          ) : (
+            <Play className="h-4 w-4 fill-current" />
+          )}
           {isPlaying ? "Dừng" : "Chạy"}
         </button>
 
@@ -708,14 +784,18 @@ export function Container3DViewer({ container }: Container3DViewerProps) {
       </div>
 
       <p className="text-xs leading-relaxed text-slate-600">
-        Bấm <strong>Chạy</strong> để coi xếp từng kiện: <strong>thùng cứng xếp sát vách trong trước, bao mềm xếp phía ngoài</strong>, hàng dưới trước, lấn dần ra cửa.
-        Bốn khối sắt xám ở góc trên là cục gù nóc container.
+        Bấm <strong>Chạy</strong> để coi xếp từng kiện:{" "}
+        <strong>thùng xếp sát vách trong trước, bao xếp phía ngoài</strong>,
+        hàng dưới trước, lấn dần ra cửa. Bốn khối sắt xám ở góc trên là cục gù
+        nóc container.
       </p>
 
       {container.doorGapMm > 80 && (
         <div className="rounded-lg border border-[#ebd79c] bg-[#fef7e0] p-3.5 text-xs leading-relaxed text-[#3d2e08]">
           Xếp xong, mặt hàng ngoài cùng còn cách cửa{" "}
-          <strong>{Math.round(container.doorGapMm)} mm</strong>. Phải chặn hàng lại (túi khí cho khe vừa hoặc thanh gỗ/dây chằng cho khe rộng) để tránh hàng xô đổ khi mở cửa.
+          <strong>{Math.round(container.doorGapMm)} mm</strong>. Phải chặn hàng
+          lại (túi khí cho khe vừa hoặc thanh gỗ/dây chằng cho khe rộng) để
+          tránh hàng xô đổ khi mở cửa.
         </div>
       )}
     </div>

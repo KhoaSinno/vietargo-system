@@ -9,12 +9,12 @@ export const createUserSchema = z.object({
   email: z.string().trim().email("Email không hợp lệ").toLowerCase(),
   fullName: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự").max(120),
   password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự").max(128),
-  role: z.enum(["SUPER_ADMIN", "ADMIN", "STAFF"]),
+  role: z.enum(["ADMIN", "STAFF"]),
 });
 
 export const updateUserSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
-  role: z.enum(["SUPER_ADMIN", "ADMIN", "STAFF"]).optional(),
+  role: z.enum(["ADMIN", "STAFF"]).optional(),
   isActive: z.boolean().optional(),
   password: z.string().min(8).max(128).optional(),
 });

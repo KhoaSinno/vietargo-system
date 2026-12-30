@@ -28,7 +28,8 @@ export function Container2DViews({ container }: Container2DViewsProps) {
       {/* 1. Top View (Từ trên xuống) */}
       <div>
         <h4 className="mb-1.5 text-sm font-semibold text-slate-800">
-          Nhìn từ trên xuống (Dài {(L / 1000).toFixed(2)} m × Rộng {(W / 1000).toFixed(2)} m)
+          Nhìn từ trên xuống (Dài {(L / 1000).toFixed(2)} m × Rộng{" "}
+          {(W / 1000).toFixed(2)} m)
         </h4>
         <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white p-3">
           <svg
@@ -81,18 +82,28 @@ export function Container2DViews({ container }: Container2DViewsProps) {
               );
             })}
             {/* Back wall / Door markers */}
-            <line x1={1000} y1={0} x2={1000} y2={topW} stroke="#dc2626" strokeWidth={3} strokeDasharray="6 4" />
+            <line
+              x1={1000}
+              y1={0}
+              x2={1000}
+              y2={topW}
+              stroke="#dc2626"
+              strokeWidth={3}
+              strokeDasharray="6 4"
+            />
           </svg>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          Mỗi ô là một khối hàng, con số là tổng số thùng của cả khối (trong ngoặc là số lớp chồng). Vạch đỏ nét đứt bên phải là cửa cont.
+          Mỗi ô là một khối hàng, con số là tổng số thùng của cả khối (trong
+          ngoặc là số lớp chồng). Vạch đỏ nét đứt bên phải là cửa cont.
         </p>
       </div>
 
       {/* 2. Side View (Từ hông) */}
       <div>
         <h4 className="mb-1.5 text-sm font-semibold text-slate-800">
-          Nhìn từ hông (Dài {(L / 1000).toFixed(2)} m × Cao {(H / 1000).toFixed(2)} m)
+          Nhìn từ hông (Dài {(L / 1000).toFixed(2)} m × Cao{" "}
+          {(H / 1000).toFixed(2)} m)
         </h4>
         <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white p-3">
           <svg
@@ -175,7 +186,8 @@ export function Container2DViews({ container }: Container2DViewsProps) {
       {/* 3. Front / Door View (Từ cửa vào) */}
       <div>
         <h4 className="mb-1.5 text-sm font-semibold text-slate-800">
-          Nhìn từ cửa vào (Rộng {(W / 1000).toFixed(2)} m × Cao {(H / 1000).toFixed(2)} m)
+          Nhìn từ cửa vào (Rộng {(W / 1000).toFixed(2)} m × Cao{" "}
+          {(H / 1000).toFixed(2)} m)
         </h4>
         <div className="inline-block rounded-lg border border-stone-200 bg-white p-3">
           <svg
@@ -248,9 +260,6 @@ export function Container2DViews({ container }: Container2DViewsProps) {
             />
           </svg>
         </div>
-        <p className="mt-1 text-xs text-slate-500">
-          Hai ô xám ở góc trên là cục gù ở vách trong container.
-        </p>
       </div>
     </div>
   );
