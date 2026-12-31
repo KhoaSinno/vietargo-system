@@ -72,7 +72,7 @@ export default async function AdminDashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Link
-          href="/xep-container"
+          href="/container-packing"
           className="flex items-start gap-3 rounded-xl border border-[#e9e2d5] bg-white p-4 transition hover:border-[#217d3d]"
         >
           <Box className="mt-0.5 h-5 w-5 text-[#217d3d]" />
@@ -87,7 +87,7 @@ export default async function AdminDashboardPage() {
         </Link>
 
         <Link
-          href="/xep-pallet"
+          href="/pallet-packing"
           className="flex items-start gap-3 rounded-xl border border-[#e9e2d5] bg-white p-4 transition hover:border-[#217d3d]"
         >
           <Layers className="mt-0.5 h-5 w-5 text-[#217d3d]" />

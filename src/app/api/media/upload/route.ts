@@ -10,7 +10,7 @@ import { MAX_IMAGE_UPLOAD_BYTES, validateAndSanitizeImage } from "@/lib/upload-v
 const uploadMetaSchema = z.object({
   shipmentId: z.string().trim().min(1).max(64),
   containerSeqNo: z.coerce.number().int().min(1).max(50),
-  slotIndex: z.coerce.number().int().min(1).max(6),
+  slotIndex: z.coerce.number().int().min(1).max(120),
 });
 
 export async function POST(request: Request) {

@@ -19,8 +19,8 @@ const WORDPRESS_NAV_LINKS = [
 ];
 
 const APP_TOOL_LINKS = [
-  { label: "Xếp Container", href: "/xep-container", icon: Box },
-  { label: "Xếp Pallet", href: "/xep-pallet", icon: Layers },
+  { label: "Xếp Container", href: "/container-packing", icon: Box },
+  { label: "Xếp Pallet", href: "/pallet-packing", icon: Layers },
   { label: "Tracking", href: "/tracking", icon: Ship },
   { label: "Quản trị", href: "/admin", icon: ShieldCheck, accent: true },
 ];

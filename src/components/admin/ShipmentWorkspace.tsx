@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -94,6 +94,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
     images: LightboxImageItem[];
     index: number;
   } | null>(null);
+  const didAutoSelectTabRef = useRef(false);
 
   const [canViewCosts, setCanViewCosts] = useState(false);
   const [catalog, setCatalog] = useState<CatalogLists>({
@@ -266,6 +267,93 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
       0,
     );
   }, [containers]);
+
+  // Tab completion rules (left -> right):
+  // Green when complete; on first load automatically opens first incomplete tab
+  const tabCompletion = useMemo(() => {
+    const overviewDone =
+      buyerName.trim().length >= 2 &&
+      Boolean(shippingLineId) &&
+      polPort.trim().length > 0 &&
+      podPort.trim().length > 0 &&
+      (bookingNumber.trim().length > 0 || billOfLading.trim().length > 0);
+
+    const factoryDone =
+      factoryCosts.length > 0 &&
+      factoryCosts.every((r) => r.quantityKg > 0 && r.unitPrice > 0);
+
+    const needsActualFx =
+      stage === "EXPORTED" || stage === "IN_TRANSIT" || stage === "DELIVERED";
+    const localDone =
+      localCharges.some((r) => r.rateAmount > 0) &&
+      (!needsActualFx || parseFloat(actualFxRate) > 0);
+
+    const actualsDone =
+      containers.length > 0 &&
+      containers.every((c) => {
+        const contPhotosCount = c.photos.filter((p) => p.slotIndex <= 6).length;
+        const hasActualQty = c.loadItems.some((li) => li.actualQty > 0);
+        return (
+          c.containerNumber.trim().length > 0 &&
+          c.sealNumber.trim().length > 0 &&
+          hasActualQty &&
+          contPhotosCount >= 6
+        );
+      });
+
+    return {
+      overview: overviewDone,
+      factory: factoryDone,
+      local: localDone,
+      actuals: actualsDone,
+    };
+  }, [
+    buyerName,
+    shippingLineId,
+    polPort,
+    podPort,
+    bookingNumber,
+    billOfLading,
+    factoryCosts,
+    localCharges,
+    stage,
+    actualFxRate,
+    containers,
+  ]);
+
+  // Auto-open the first incomplete tab (left -> right) once initial load finishes
+  useEffect(() => {
+    if (loading || didAutoSelectTabRef.current) return;
+    didAutoSelectTabRef.current = true;
+    const orderedTabs: ("overview" | "factory" | "local" | "actuals")[] =
+      canViewCosts
+        ? ["overview", "factory", "local", "actuals"]
+        : ["overview", "actuals"];
+    const firstIncomplete = orderedTabs.find((t) => !tabCompletion[t]);
+    setTab(firstIncomplete ?? "overview");
+  }, [loading, canViewCosts, tabCompletion]);
+
+  // Stage transition readiness hints
+  const stageMissingHints = useMemo(() => {
+    const hints: string[] = [];
+    if (stage === "EXPORTED" || stage === "IN_TRANSIT" || stage === "DELIVERED") {
+      if (!tabCompletion.actuals) {
+        hints.push("Tab 4 chưa đủ Số Cont/Seal, sản lượng thực đóng hoặc đủ 6 ảnh đóng CONT");
+      }
+      if (canViewCosts && !(parseFloat(actualFxRate) > 0)) {
+        hints.push("Tab 3 chưa nhập Tỷ giá thực xuất (GĐ 2) để chốt lãi thực tế");
+      }
+    }
+    if (stage === "IN_TRANSIT" || stage === "DELIVERED") {
+      if (!bookingNumber.trim() && !billOfLading.trim()) {
+        hints.push("Cần nhập Số Booking hoặc Số B/L để khách tra cứu được trên trang /tracking");
+      }
+      if (!etd || !eta) {
+        hints.push("Nên điền đủ ngày ETD và ETA để hiển thị lịch tàu");
+      }
+    }
+    return hints;
+  }, [stage, tabCompletion.actuals, canViewCosts, actualFxRate, bookingNumber, billOfLading, etd, eta]);
 
   const costing = useMemo(() => {
     const parsedActualFx = parseFloat(actualFxRate);
@@ -451,10 +539,72 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         }),
       );
       showToast(
-        `Đã tối ưu WebP & tải lên ${PHOTO_SLOT_LABELS[slotIndex]}. Bấm "Lưu thực đóng" để ghi vào DB.`,
+        `Đã tối ưu WebP & tải lên ${PHOTO_SLOT_LABELS[slotIndex] || `Ảnh hàng hóa`}. Bấm "Lưu đóng hàng thực tế" để ghi vào DB.`,
       );
     } catch {
       setError("Lỗi khi upload ảnh lên R2");
+    }
+  };
+
+  const handleCargoPhotosUpload = async (contIdx: number, files: FileList) => {
+    setError(null);
+    const cont = containers[contIdx];
+    const usedSlots = new Set(cont.photos.map((p) => p.slotIndex));
+    let nextSlot = 101;
+    const uploadedNew: ContainerPhotoRow[] = [];
+
+    for (const file of Array.from(files)) {
+      while (usedSlots.has(nextSlot) && nextSlot <= 120) nextSlot++;
+      if (nextSlot > 120) {
+        setError("Mỗi container chỉ hỗ trợ tối đa 20 ảnh hàng hóa bổ sung.");
+        break;
+      }
+      const slot = nextSlot;
+      usedSlots.add(slot);
+
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("shipmentId", shipmentId);
+        formData.append("containerSeqNo", String(cont.seqNo));
+        formData.append("slotIndex", String(slot));
+
+        const uploadRes = await fetch("/api/media/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const uploadData = await uploadRes.json();
+        if (!uploadRes.ok) {
+          setError(uploadData.error || "Không thể tải ảnh hàng hóa lên R2.");
+          continue;
+        }
+        uploadedNew.push({
+          slotIndex: slot,
+          caption: `Ảnh hàng hóa #${slot - 100}`,
+          storageKey: uploadData.storageKey,
+          url: uploadData.publicUrl,
+        });
+      } catch {
+        setError("Lỗi mạng khi upload ảnh hàng hóa");
+      }
+    }
+
+    if (uploadedNew.length > 0) {
+      setContainers((prev) =>
+        prev.map((c, idx) =>
+          idx === contIdx
+            ? {
+                ...c,
+                photos: [...c.photos, ...uploadedNew].sort(
+                  (a, b) => a.slotIndex - b.slotIndex,
+                ),
+              }
+            : c,
+        ),
+      );
+      showToast(
+        `Đã tối ưu WebP & thêm ${uploadedNew.length} ảnh hàng hóa. Bấm "Lưu đóng hàng thực tế" để ghi vào DB.`,
+      );
     }
   };
 
@@ -521,64 +671,84 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         </div>
       )}
 
-      {/* 4 Workspace Tabs */}
+      {/* 4 Workspace Tabs — Green when complete, dark when active-incomplete */}
       <div className="flex flex-wrap gap-2 border-b border-[#e9e2d5] pb-3">
-        <button
-          type="button"
-          onClick={() => setTab("overview")}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-            tab === "overview"
-              ? "bg-[#217d3d] text-white"
-              : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
-          }`}
-        >
-          <Package className="h-3.5 w-3.5" /> 1. Tổng quan &amp; Vòng đời
-        </button>
-
-        {canViewCosts && (
-          <>
-            <button
-              type="button"
-              onClick={() => setTab("factory")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                tab === "factory"
-                  ? "bg-[#217d3d] text-white"
-                  : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
-              }`}
-            >
-              <DollarSign className="h-3.5 w-3.5" /> 2. Giá vốn tiền hàng
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("local")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                tab === "local"
-                  ? "bg-[#217d3d] text-white"
-                  : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
-              }`}
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" /> 3. Chi phí nội địa
-              &amp; FOB/CFR
-            </button>
-          </>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setTab("actuals")}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-            tab === "actuals"
-              ? "bg-[#217d3d] text-white"
-              : "border border-[#d6cfc2] bg-white text-[#0d1b2a]"
-          }`}
-        >
-          <Camera className="h-3.5 w-3.5" /> 4. Đóng hàng thực tế &amp; 6 Ảnh
-        </button>
+        {(
+          [
+            {
+              id: "overview" as const,
+              label: "1. Tổng quan & Vòng đời",
+              icon: Package,
+              show: true,
+              done: tabCompletion.overview,
+            },
+            {
+              id: "factory" as const,
+              label: "2. Giá vốn tiền hàng",
+              icon: DollarSign,
+              show: canViewCosts,
+              done: tabCompletion.factory,
+            },
+            {
+              id: "local" as const,
+              label: "3. Chi phí nội địa & FOB/CFR",
+              icon: FileSpreadsheet,
+              show: canViewCosts,
+              done: tabCompletion.local,
+            },
+            {
+              id: "actuals" as const,
+              label: "4. Đóng hàng thực tế & Ảnh",
+              icon: Camera,
+              show: true,
+              done: tabCompletion.actuals,
+            },
+          ] as const
+        )
+          .filter((t) => t.show)
+          .map((t) => {
+            const Icon = t.icon;
+            const isActive = tab === t.id;
+            const cls = t.done
+              ? isActive
+                ? "bg-[#217d3d] text-white shadow-2xs ring-2 ring-[#217d3d]/30"
+                : "border border-[#217d3d] bg-[#eef7f1] text-[#1f5c3a] hover:bg-[#217d3d] hover:text-white"
+              : isActive
+                ? "bg-[#0d1b2a] text-white shadow-2xs"
+                : "border border-[#d6cfc2] bg-white text-[#0d1b2a] hover:border-[#0d1b2a]";
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${cls}`}
+              >
+                {t.done ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Icon className="h-3.5 w-3.5" />
+                )}
+                {t.label}
+              </button>
+            );
+          })}
       </div>
 
       {/* TAB 1: OVERVIEW */}
       {tab === "overview" && (
         <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
+          {stageMissingHints.length > 0 && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950">
+              <div className="font-bold">
+                Lưu ý khi chuyển sang trạng thái này:
+              </div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {stageMissingHints.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-600">
@@ -2371,6 +2541,106 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Additional Cargo Photos (1 or many photos of goods during loading, slotIndex >= 101) */}
+              <div className="border-t border-[#e9e2d5] pt-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-[#0d1b2a]">
+                      Ảnh hàng hóa chụp lúc đóng hàng (1 hoặc nhiều tấm)
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Chụp cận cảnh bao bì, tem nhãn, chất lượng hàng hóa khi đóng vào Cont #{c.seqNo}.
+                    </div>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#217d3d] bg-[#eef7f1] px-3 py-1.5 text-xs font-bold text-[#1f5c3a] transition hover:bg-[#217d3d] hover:text-white">
+                    <Upload className="h-3.5 w-3.5" />
+                    Thêm ảnh hàng hóa
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files.length > 0) {
+                          handleCargoPhotosUpload(contIdx, e.target.files);
+                          e.target.value = "";
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {(() => {
+                  const cargoPhotos = c.photos.filter((p) => p.slotIndex >= 101);
+                  if (cargoPhotos.length === 0) {
+                    return (
+                      <div className="rounded-lg border border-dashed border-[#d6cfc2] bg-[#fffbf6]/60 p-4 text-center text-xs text-slate-400">
+                        Chưa có ảnh hàng hóa nào — bấm &ldquo;Thêm ảnh hàng hóa&rdquo; để chọn 1 hoặc nhiều tấm.
+                      </div>
+                    );
+                  }
+                  const cargoLbImages: LightboxImageItem[] = cargoPhotos
+                    .filter((p) => Boolean(p.url))
+                    .map((p, i) => ({
+                      url: p.url!,
+                      caption: p.caption || `Ảnh hàng hóa #${i + 1}`,
+                    }));
+                  return (
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      {cargoPhotos.map((ph, i) => (
+                        <div
+                          key={ph.slotIndex}
+                          className="group relative overflow-hidden rounded-lg border border-[#e9e2d5] bg-white"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightboxState({
+                                images: cargoLbImages,
+                                index: i,
+                              })
+                            }
+                            className="block w-full cursor-zoom-in"
+                            title="Bấm để xem phóng to"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={ph.url}
+                              alt={ph.caption || `Ảnh hàng hóa #${i + 1}`}
+                              className="h-28 w-full object-cover transition group-hover:brightness-90"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setContainers((prev) =>
+                                prev.map((item, idx) =>
+                                  idx === contIdx
+                                    ? {
+                                        ...item,
+                                        photos: item.photos.filter(
+                                          (x) => x.slotIndex !== ph.slotIndex,
+                                        ),
+                                      }
+                                    : item,
+                                ),
+                              )
+                            }
+                            title="Xóa ảnh này"
+                            className="absolute right-1.5 top-1.5 rounded-full bg-black/65 p-1 text-white hover:bg-red-600"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                          <div className="truncate bg-stone-50 px-2 py-1 text-center text-[10px] font-semibold text-slate-700">
+                            {ph.caption || `Ảnh hàng hóa #${i + 1}`}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           ))}

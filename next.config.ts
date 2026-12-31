@@ -44,6 +44,20 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: "standalone",
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: "/xep-container",
+        destination: "/container-packing",
+        permanent: true,
+      },
+      {
+        source: "/xep-pallet",
+        destination: "/pallet-packing",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

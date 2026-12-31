@@ -422,6 +422,15 @@ export default async function PrintBossReportPage({
           ) : (
             <BossPhotoGallery photos={r.photos} />
           )}
+
+          {r.cargoPhotos.length > 0 && (
+            <div className="mt-5 border-t border-slate-200 pt-4">
+              <h3 className="mb-2.5 text-xs font-extrabold uppercase tracking-wide text-[#217d3d]">
+                Ảnh hàng hóa chụp lúc đóng hàng ({r.cargoPhotos.length} ảnh)
+              </h3>
+              <BossPhotoGallery photos={r.cargoPhotos} />
+            </div>
+          )}
         </section>
       ))}
     </div>

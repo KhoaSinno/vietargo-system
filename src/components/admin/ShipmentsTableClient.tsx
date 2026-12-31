@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Camera, Package, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -165,13 +164,22 @@ export function ShipmentsTableClient({
               return (
                 <div
                   key={s.id}
-                  className="rounded-xl border border-[#e9e2d5] bg-white p-4 transition hover:border-[#217d3d]"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => router.push(`/admin/shipments/${s.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      router.push(`/admin/shipments/${s.id}`);
+                    }
+                  }}
+                  className="cursor-pointer rounded-xl border border-[#e9e2d5] bg-white p-4 transition hover:border-[#217d3d] hover:bg-[#fffbf6]/40"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <Link href={`/admin/shipments/${s.id}`} className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1">
                       <div className="font-extrabold text-[#0d1b2a]">{s.code}</div>
                       <div className="truncate text-xs text-slate-600">{s.buyerName}</div>
-                    </Link>
+                    </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
                     >
@@ -196,20 +204,20 @@ export function ShipmentsTableClient({
                       {canDelete && (
                         <button
                           type="button"
-                          onClick={() => setDeleteTarget(s)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(s);
+                          }}
                           className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
                           aria-label={`Xóa ${s.code}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
-                      <Link
-                        href={`/admin/shipments/${s.id}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#d6cfc2] px-2.5 py-1 font-bold text-[#217d3d]"
-                      >
+                      <span className="inline-flex items-center gap-1 font-bold text-[#217d3d]">
                         Chi tiết
                         <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -238,7 +246,11 @@ export function ShipmentsTableClient({
                   };
                   const expectedPhotos = s.containerCount * 6;
                   return (
-                    <tr key={s.id} className="hover:bg-stone-50/70">
+                    <tr
+                      key={s.id}
+                      onClick={() => router.push(`/admin/shipments/${s.id}`)}
+                      className="cursor-pointer transition hover:bg-[#eef7f1]/50"
+                    >
                       <td className="px-4 py-3">
                         <div className="font-bold text-[#0d1b2a]">{s.code}</div>
                         <div className="text-xs text-slate-600">{s.buyerName}</div>
@@ -269,17 +281,17 @@ export function ShipmentsTableClient({
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          <Link
-                            href={`/admin/shipments/${s.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#d6cfc2] px-3 py-1.5 text-xs font-bold text-[#0d1b2a] hover:bg-stone-100"
-                          >
-                            Chi tiết
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#217d3d]">
+                            Mở
                             <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
+                          </span>
                           {canDelete && (
                             <button
                               type="button"
-                              onClick={() => setDeleteTarget(s)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(s);
+                              }}
                               title={`Xóa hồ sơ ${s.code}`}
                               className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
                             >

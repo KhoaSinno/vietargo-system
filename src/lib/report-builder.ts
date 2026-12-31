@@ -9,6 +9,7 @@ export interface BossReportContainerRow {
   quantitiesBySku: Record<string, number>;
   netWeightBySkuKg: Record<string, number>;
   photos: { slotIndex: number; caption: string; url: string }[];
+  cargoPhotos: { slotIndex: number; caption: string; url: string }[];
 }
 
 export interface BossReportDTO {
@@ -213,11 +214,21 @@ export function buildBossReportDTO(s: ShipmentRecordForReport): BossReportDTO {
         quantitiesBySku,
         netWeightBySkuKg,
         photos: c.photos
+          .filter((p) => p.slotIndex <= 6)
           .slice()
           .sort((a, b) => a.slotIndex - b.slotIndex)
           .map((p) => ({
             slotIndex: p.slotIndex,
             caption: p.caption || `Ảnh ${p.slotIndex}`,
+            url: resolveMediaUrl(p.storageKey),
+          })),
+        cargoPhotos: c.photos
+          .filter((p) => p.slotIndex >= 101)
+          .slice()
+          .sort((a, b) => a.slotIndex - b.slotIndex)
+          .map((p, idx) => ({
+            slotIndex: p.slotIndex,
+            caption: p.caption || `Ảnh hàng hóa #${idx + 1}`,
             url: resolveMediaUrl(p.storageKey),
           })),
       };

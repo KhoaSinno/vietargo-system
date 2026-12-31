@@ -22,7 +22,7 @@ const saveActualsSchema = z.object({
       photos: z
         .array(
           z.object({
-            slotIndex: z.number().int().min(1).max(6),
+            slotIndex: z.number().int().min(1).max(120),
             caption: z.string().trim().max(160).nullable().optional(),
             storageKey: z.string().trim().min(1),
           })
@@ -81,6 +81,17 @@ export async function PUT(
         }
 
         if (c.photos) {
+          // Remove deleted cargo photos (slotIndex >= 101) that are no longer in the submitted list
+          const keptCargoSlots = c.photos
+            .filter((ph) => ph.slotIndex >= 101)
+            .map((ph) => ph.slotIndex);
+          await tx.containerPhoto.deleteMany({
+            where: {
+              containerId: c.id,
+              slotIndex: { gte: 101, notIn: keptCargoSlots },
+            },
+          });
+
           for (const ph of c.photos) {
             await tx.containerPhoto.upsert({
               where: {
