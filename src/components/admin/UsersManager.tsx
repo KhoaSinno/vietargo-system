@@ -350,6 +350,7 @@ export function UsersManager() {
               className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
             >
               <option value="STAFF">{ROLE_LABELS_VI.STAFF}</option>
+              <option value="ACCOUNTANT">{ROLE_LABELS_VI.ACCOUNTANT}</option>
               <option value="ADMIN">{ROLE_LABELS_VI.ADMIN}</option>
             </select>
           </div>
@@ -417,6 +418,7 @@ export function UsersManager() {
                       className="rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs font-semibold"
                     >
                       <option value="STAFF">Nhân viên</option>
+                      <option value="ACCOUNTANT">Kế toán</option>
                       <option value="ADMIN">Admin</option>
                     </select>
                     <div className="flex items-center gap-1.5">
@@ -472,6 +474,7 @@ export function UsersManager() {
                           className="rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs font-semibold"
                         >
                           <option value="STAFF">Nhân viên</option>
+                          <option value="ACCOUNTANT">Kế toán</option>
                           <option value="ADMIN">Admin</option>
                         </select>
                       </td>

@@ -87,7 +87,14 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
     const { payload } = await jwtVerify(token, getAuthSecretBytes());
     if (!payload.sub || !payload.email || !payload.role) return null;
     const role = String(payload.role) as AppRole;
-    if (role !== "SUPER_ADMIN" && role !== "ADMIN" && role !== "STAFF") return null;
+    if (
+      role !== "SUPER_ADMIN" &&
+      role !== "ADMIN" &&
+      role !== "ACCOUNTANT" &&
+      role !== "STAFF"
+    ) {
+      return null;
+    }
     const tv = typeof payload.tv === "number" ? payload.tv : 0;
     return {
       userId: payload.sub,

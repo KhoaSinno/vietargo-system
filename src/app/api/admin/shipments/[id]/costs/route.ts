@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
@@ -16,15 +17,18 @@ const saveCostsSchema = z.object({
       quantityKg: z.number().nonnegative(),
       unitPrice: z.number().nonnegative(),
       currency: z.enum(["USD", "VND"]),
+      taxMode: z.enum(["PERCENT", "FIXED_AMOUNT"]).default("PERCENT"),
       manualTax: z.number().nonnegative().default(0),
     })
   ),
   packagingCosts: z.array(
     z.object({
+      packagingSkuId: z.string().nullable().optional(),
       packagingType: z.string().trim().min(1),
       quantity: z.number().int().nonnegative(),
       unitPrice: z.number().nonnegative(),
       currency: z.enum(["USD", "VND"]),
+      taxMode: z.enum(["PERCENT", "FIXED_AMOUNT"]).default("PERCENT"),
       manualTax: z.number().nonnegative().default(0),
     })
   ),
@@ -38,7 +42,9 @@ const saveCostsSchema = z.object({
       quantity: z.number().nonnegative(),
       rateAmount: z.number().nonnegative(),
       currency: z.enum(["USD", "VND"]),
+      taxMode: z.enum(["PERCENT", "FIXED_AMOUNT"]).default("PERCENT"),
       vatPct: z.number().min(0).max(100),
+      fixedVatAmount: z.number().nonnegative().default(0),
       notes: z.string().nullable().optional(),
     })
   ),
@@ -48,8 +54,8 @@ export async function PUT(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  // Strict RBAC: STAFF receives 403 Forbidden
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  // Strict RBAC: SUPER_ADMIN, ADMIN, ACCOUNTANT can write costs; STAFF receives 403
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   if (!isDatabaseConfigured()) {
@@ -69,9 +75,9 @@ export async function PUT(
 
     const d = parsed.data;
 
-    // Atomic transaction: estimatedFxRate is NEVER overwritten!
+    // Atomic transaction: estimatedFxRate is NEVER overwritten; packaging ledger synced idempotently
     await prisma.$transaction(async (tx) => {
-      await tx.shipment.update({
+      const ship = await tx.shipment.update({
         where: { id },
         data: {
           hasPackagingCost: d.hasPackagingCost,
@@ -84,6 +90,7 @@ export async function PUT(
               }
             : {}),
         },
+        select: { code: true },
       });
 
       await tx.shipmentCostItem.deleteMany({ where: { shipmentId: id } });
@@ -97,6 +104,7 @@ export async function PUT(
             quantityKg: fc.quantityKg,
             unitPrice: fc.unitPrice,
             currency: fc.currency,
+            taxMode: fc.taxMode,
             manualTax: fc.manualTax,
           })),
         });
@@ -107,13 +115,39 @@ export async function PUT(
         await tx.shipmentPackagingItem.createMany({
           data: d.packagingCosts.map((pk) => ({
             shipmentId: id,
+            packagingSkuId: pk.packagingSkuId || null,
             packagingType: pk.packagingType,
             quantity: pk.quantity,
             unitPrice: pk.unitPrice,
             currency: pk.currency,
+            taxMode: pk.taxMode,
             manualTax: pk.manualTax,
           })),
         });
+      }
+
+      // Idempotent Packaging Inventory Stock-Out reconciliation (never double-deducts on re-save!)
+      await tx.packagingLedgerEntry.deleteMany({
+        where: { shipmentId: id, entryType: "SHIPMENT_OUT" },
+      });
+      if (d.hasPackagingCost) {
+        const linkedPkg = d.packagingCosts.filter(
+          (pk) => pk.packagingSkuId && pk.quantity > 0
+        );
+        if (linkedPkg.length > 0) {
+          await tx.packagingLedgerEntry.createMany({
+            data: linkedPkg.map((pk) => ({
+              packagingSkuId: pk.packagingSkuId!,
+              entryType: "SHIPMENT_OUT",
+              quantityDelta: -Math.abs(pk.quantity),
+              shipmentId: id,
+              shipmentCode: ship.code,
+              unitCostVnd: pk.currency === "VND" ? pk.unitPrice : null,
+              note: `Xuất bao bì cho CONT ${ship.code} (${pk.packagingType})`,
+              createdById: auth.session.userId,
+            })),
+          });
+        }
       }
 
       await tx.shipmentLocalCharge.deleteMany({ where: { shipmentId: id } });
@@ -129,13 +163,17 @@ export async function PUT(
             quantity: ch.quantity,
             rateAmount: ch.rateAmount,
             currency: ch.currency,
+            taxMode: ch.taxMode,
             vatPct: ch.vatPct,
+            fixedVatAmount: ch.fixedVatAmount,
             notes: ch.notes || null,
           })),
         });
       }
     });
 
+    revalidatePath(`/admin/shipments/${id}`);
+    revalidatePath("/admin/packaging");
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[PUT /api/admin/shipments/:id/costs]", err);

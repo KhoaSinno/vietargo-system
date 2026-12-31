@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
+import { executeOrRequestDeletion } from "@/lib/deletion-guard";
 import { prisma } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/audit";
 import { customerSchema } from "@/lib/commercial/schemas";
@@ -11,7 +12,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -55,7 +56,7 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -75,20 +76,29 @@ export async function DELETE(
     );
   }
 
-  await prisma.customer.delete({ where: { id } });
-
-  await logSecurityEvent({
-    action: "CUSTOMER_DELETED",
-    actorId: auth.session.userId,
-    actorEmail: auth.session.email,
-    actorRole: auth.session.role,
-    targetType: "Customer",
-    targetId: id,
+  return executeOrRequestDeletion({
+    session: auth.session,
     request,
-    metadata: { companyName: existing.companyName },
-  });
+    targetType: "CUSTOMER",
+    targetId: id,
+    targetLabel: `Khách hàng ${existing.companyName}`,
+    onDirectDelete: async () => {
+      await prisma.customer.delete({ where: { id } });
 
-  revalidatePath("/admin/catalog");
-  revalidatePath("/admin/commercial");
-  return NextResponse.json({ deleted: true });
+      await logSecurityEvent({
+        action: "CUSTOMER_DELETED",
+        actorId: auth.session.userId,
+        actorEmail: auth.session.email,
+        actorRole: auth.session.role,
+        targetType: "Customer",
+        targetId: id,
+        request,
+        metadata: { companyName: existing.companyName },
+      });
+
+      revalidatePath("/admin/catalog");
+      revalidatePath("/admin/commercial");
+      return NextResponse.json({ deleted: true });
+    },
+  });
 }

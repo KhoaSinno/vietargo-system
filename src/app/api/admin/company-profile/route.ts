@@ -11,7 +11,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const profile = await ensureVietArgoCompanyDefaults();
@@ -19,7 +19,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const raw = await request.json().catch(() => null);

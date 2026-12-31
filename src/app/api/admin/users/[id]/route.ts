@@ -45,7 +45,7 @@ export async function PATCH(
 
     const data: {
       fullName?: string;
-      role?: "ADMIN" | "STAFF";
+      role?: "ADMIN" | "ACCOUNTANT" | "STAFF";
       isActive?: boolean;
       passwordHash?: string;
       tokenVersion?: { increment: number };

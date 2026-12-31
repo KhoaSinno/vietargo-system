@@ -79,7 +79,7 @@ async function main() {
     {
       id: "var-don-sike-15",
       productId: thanDon.id,
-      name: "Sì ke (Thùng 15kg)",
+      name: "Xì ke (Thùng 15kg)",
       packagingType: "CARTON_15KG",
       lengthMm: 600,
       widthMm: 400,

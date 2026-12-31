@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { requireRole } from "@/lib/auth";
+import { executeOrRequestDeletion } from "@/lib/deletion-guard";
 import { prisma } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/audit";
 import { commercialDocUpsertSchema } from "@/lib/commercial/schemas";
@@ -13,7 +14,7 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -37,7 +38,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -168,7 +169,7 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -177,19 +178,28 @@ export async function DELETE(
     return NextResponse.json({ error: "Không tìm thấy chứng từ." }, { status: 404 });
   }
 
-  await prisma.commercialDocument.delete({ where: { id } });
-
-  await logSecurityEvent({
-    action: "COMMERCIAL_DOC_DELETED",
-    actorId: auth.session.userId,
-    actorEmail: auth.session.email,
-    actorRole: auth.session.role,
-    targetType: "CommercialDocument",
-    targetId: id,
+  return executeOrRequestDeletion({
+    session: auth.session,
     request,
-    metadata: { docNumber: existing.docNumber, docType: existing.docType },
-  });
+    targetType: "COMMERCIAL_DOCUMENT",
+    targetId: id,
+    targetLabel: `Chứng từ ${existing.docNumber} (${existing.docType})`,
+    onDirectDelete: async () => {
+      await prisma.commercialDocument.delete({ where: { id } });
 
-  revalidatePath("/admin/commercial");
-  return NextResponse.json({ deleted: true });
+      await logSecurityEvent({
+        action: "COMMERCIAL_DOC_DELETED",
+        actorId: auth.session.userId,
+        actorEmail: auth.session.email,
+        actorRole: auth.session.role,
+        targetType: "CommercialDocument",
+        targetId: id,
+        request,
+        metadata: { docNumber: existing.docNumber, docType: existing.docType },
+      });
+
+      revalidatePath("/admin/commercial");
+      return NextResponse.json({ deleted: true });
+    },
+  });
 }

@@ -131,6 +131,9 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
   const [packagingCosts, setPackagingCosts] = useState<PackagingCostInputRow[]>(
     [],
   );
+  const [packagingSkus, setPackagingSkus] = useState<
+    { id: string; skuCode: string; name: string; balanceQty: number; defaultUnitPrice: string | number }[]
+  >([]);
   const [localCharges, setLocalCharges] = useState<LocalChargeInputRow[]>([]);
 
   // Stage 2 Actuals & 6 Photos
@@ -196,15 +199,18 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
             quantityKg: Number(f.quantityKg || 0),
             unitPrice: Number(f.unitPrice || 0),
             currency: (f.currency as CurrencyType) || "VND",
+            taxMode: (f.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
             manualTax: Number(f.manualTax || 0),
           })),
         );
         setPackagingCosts(
           ((s.packagingCosts as Record<string, unknown>[]) || []).map((p) => ({
+            packagingSkuId: (p.packagingSkuId as string) || null,
             packagingType: String(p.packagingType || "Thùng carton"),
             quantity: Number(p.quantity || 0),
             unitPrice: Number(p.unitPrice || 0),
             currency: (p.currency as CurrencyType) || "VND",
+            taxMode: (p.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
             manualTax: Number(p.manualTax || 0),
           })),
         );
@@ -218,10 +224,27 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
             quantity: Number(c.quantity || 1),
             rateAmount: Number(c.rateAmount || 0),
             currency: (c.currency as CurrencyType) || "VND",
+            taxMode: (c.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
             vatPct: Number(c.vatPct ?? 8),
+            fixedVatAmount: Number(c.fixedVatAmount ?? 0),
             notes: (c.notes as string) || "",
           })),
         );
+        if (shipRes.data.canViewCosts) {
+          apiFetch<{
+            skus?: {
+              id: string;
+              skuCode: string;
+              name: string;
+              balanceQty: number;
+              defaultUnitPrice: string | number;
+            }[];
+          }>("/api/admin/packaging").then((pkgRes) => {
+            if (pkgRes.ok && pkgRes.data?.skus) {
+              setPackagingSkus(pkgRes.data.skus);
+            }
+          });
+        }
 
         setContainers(
           ((s.containers as Record<string, unknown>[]) || []).map((c) => ({
@@ -677,7 +700,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
           [
             {
               id: "overview" as const,
-              label: "1. Tổng quan & Vòng đời",
+              label: "1. Thông tin tổng quan",
               icon: Package,
               show: true,
               done: tabCompletion.overview,
@@ -1257,26 +1280,58 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                         </div>
                       </td>
                       <td className="px-1.5 py-1.5 text-right">
-                        <CleanNumberInput
-                          value={fc.manualTax}
-                          allowDecimal
-                          max={100}
-                          onChange={(val) =>
-                            setFactoryCosts((prev) =>
-                              prev.map((r, i) =>
-                                i === idx ? { ...r, manualTax: val } : r,
-                              ),
-                            )
-                          }
-                          className="w-14 rounded border border-[#d6cfc2] px-1.5 py-1 text-right font-mono"
-                        />
+                        <div className="inline-flex items-center overflow-hidden rounded border border-[#d6cfc2] bg-white">
+                          <CleanNumberInput
+                            value={fc.manualTax}
+                            allowDecimal
+                            max={fc.taxMode === "FIXED_AMOUNT" ? undefined : 100}
+                            onChange={(val) =>
+                              setFactoryCosts((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, manualTax: val } : r,
+                                ),
+                              )
+                            }
+                            className="w-16 px-1.5 py-1 text-right font-mono focus:outline-none"
+                          />
+                          <select
+                            value={fc.taxMode || "PERCENT"}
+                            onChange={(e) =>
+                              setFactoryCosts((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? {
+                                        ...r,
+                                        taxMode: e.target.value as
+                                          | "PERCENT"
+                                          | "FIXED_AMOUNT",
+                                      }
+                                    : r,
+                                ),
+                              )
+                            }
+                            className="border-l border-[#d6cfc2] bg-stone-50 px-1 py-1 text-[10px] font-bold"
+                          >
+                            <option value="PERCENT">%</option>
+                            <option value="FIXED_AMOUNT">VNĐ</option>
+                          </select>
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold tabular-nums text-[#0d1b2a]">
                         {fmtVnd(
-                          (fc.currency === "USD"
-                            ? fc.quantityKg * fc.unitPrice * costing.fxRateUsed
-                            : fc.quantityKg * fc.unitPrice) *
-                            (1 + (fc.manualTax || 0) / 100),
+                          (() => {
+                            const base =
+                              fc.currency === "USD"
+                                ? fc.quantityKg * fc.unitPrice * costing.fxRateUsed
+                                : fc.quantityKg * fc.unitPrice;
+                            const tax =
+                              fc.taxMode === "FIXED_AMOUNT"
+                                ? fc.currency === "USD"
+                                  ? (fc.manualTax || 0) * costing.fxRateUsed
+                                  : fc.manualTax || 0
+                                : base * ((fc.manualTax || 0) / 100);
+                            return base + tax;
+                          })(),
                         )}
                       </td>
                       <td className="px-1 py-1.5 text-right">
@@ -1481,6 +1536,42 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                                 Bao giấy Kraft
                               </option>
                             </select>
+                            {packagingSkus.length > 0 && (
+                              <select
+                                value={pk.packagingSkuId || ""}
+                                onChange={(e) => {
+                                  const sku = packagingSkus.find(
+                                    (s) => s.id === e.target.value,
+                                  );
+                                  setPackagingCosts((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx
+                                        ? {
+                                            ...r,
+                                            packagingSkuId: e.target.value || null,
+                                            ...(sku
+                                              ? {
+                                                  packagingType: sku.name,
+                                                  unitPrice:
+                                                    Number(sku.defaultUnitPrice) ||
+                                                    r.unitPrice,
+                                                }
+                                              : {}),
+                                          }
+                                        : r,
+                                    ),
+                                  );
+                                }}
+                                className="mt-1 block w-full rounded border border-[#cbe3d4] bg-[#eef7f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#1f5c3a]"
+                              >
+                                <option value="">-- Không trừ Kho Bao bì --</option>
+                                {packagingSkus.map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    Kho: {s.skuCode} (Tồn {s.balanceQty.toLocaleString("vi-VN")})
+                                  </option>
+                                ))}
+                              </select>
+                            )}
                           </td>
                           <td className="px-2 py-1.5 text-right">
                             <CleanNumberInput
@@ -1510,25 +1601,53 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                             />
                           </td>
                           <td className="px-2 py-1.5 text-right">
-                            <CleanNumberInput
-                              value={pk.manualTax}
-                              allowDecimal
-                              max={100}
-                              onChange={(val) =>
-                                setPackagingCosts((prev) =>
-                                  prev.map((r, i) =>
-                                    i === idx ? { ...r, manualTax: val } : r,
-                                  ),
-                                )
-                              }
-                              className="w-16 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
-                            />
+                            <div className="inline-flex items-center overflow-hidden rounded border border-[#d6cfc2] bg-white">
+                              <CleanNumberInput
+                                value={pk.manualTax}
+                                allowDecimal
+                                max={pk.taxMode === "FIXED_AMOUNT" ? undefined : 100}
+                                onChange={(val) =>
+                                  setPackagingCosts((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, manualTax: val } : r,
+                                    ),
+                                  )
+                                }
+                                className="w-16 px-1.5 py-1 text-right font-mono focus:outline-none"
+                              />
+                              <select
+                                value={pk.taxMode || "PERCENT"}
+                                onChange={(e) =>
+                                  setPackagingCosts((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx
+                                        ? {
+                                            ...r,
+                                            taxMode: e.target.value as
+                                              | "PERCENT"
+                                              | "FIXED_AMOUNT",
+                                          }
+                                        : r,
+                                    ),
+                                  )
+                                }
+                                className="border-l border-[#d6cfc2] bg-stone-50 px-1 py-1 text-[10px] font-bold"
+                              >
+                                <option value="PERCENT">%</option>
+                                <option value="FIXED_AMOUNT">VNĐ</option>
+                              </select>
+                            </div>
                           </td>
                           <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono font-bold tabular-nums">
                             {fmtVnd(
-                              pk.quantity *
-                                pk.unitPrice *
-                                (1 + (pk.manualTax || 0) / 100),
+                              (() => {
+                                const base = pk.quantity * pk.unitPrice;
+                                const tax =
+                                  pk.taxMode === "FIXED_AMOUNT"
+                                    ? pk.manualTax || 0
+                                    : base * ((pk.manualTax || 0) / 100);
+                                return base + tax;
+                              })(),
                             )}{" "}
                             VNĐ
                           </td>
@@ -1896,12 +2015,18 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {costing.charges.map((row, idx) => {
-                    const isOF = row.costGroup === "OCEAN_FREIGHT";
+                    const isOceanOrIns =
+                      row.costGroup === "OCEAN_FREIGHT" ||
+                      row.costGroup === "INSURANCE_CIF";
                     const isGreen = row.chargeBasis === "PER_SHIPMENT";
                     return (
                       <tr
                         key={idx}
-                        className={isOF ? "bg-sky-100/70 font-semibold" : ""}
+                        className={
+                          isOceanOrIns
+                            ? "bg-sky-100/70 font-semibold"
+                            : "bg-emerald-50/30"
+                        }
                       >
                         <td className="px-1.5 py-1.5">
                           <input
@@ -2025,18 +2150,49 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                           </div>
                         </td>
                         <td className="px-1 py-1.5 text-right">
-                          <CleanNumberInput
-                            value={row.vatPct}
-                            max={20}
-                            onChange={(val) =>
-                              setLocalCharges((prev) =>
-                                prev.map((r, i) =>
-                                  i === idx ? { ...r, vatPct: val } : r,
-                                ),
-                              )
-                            }
-                            className="w-11 rounded border border-[#d6cfc2] bg-white px-1 py-1 text-right font-mono"
-                          />
+                          <div className="inline-flex items-center overflow-hidden rounded border border-[#d6cfc2] bg-white">
+                            <CleanNumberInput
+                              value={
+                                row.taxMode === "FIXED_AMOUNT"
+                                  ? row.fixedVatAmount || 0
+                                  : row.vatPct
+                              }
+                              max={row.taxMode === "FIXED_AMOUNT" ? undefined : 20}
+                              onChange={(val) =>
+                                setLocalCharges((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? row.taxMode === "FIXED_AMOUNT"
+                                        ? { ...r, fixedVatAmount: val }
+                                        : { ...r, vatPct: val }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              className="w-14 bg-white px-1 py-1 text-right font-mono focus:outline-none"
+                            />
+                            <select
+                              value={row.taxMode || "PERCENT"}
+                              onChange={(e) =>
+                                setLocalCharges((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? {
+                                          ...r,
+                                          taxMode: e.target.value as
+                                            | "PERCENT"
+                                            | "FIXED_AMOUNT",
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              className="border-l border-[#d6cfc2] bg-stone-50 px-0.5 py-1 text-[10px] font-bold"
+                            >
+                              <option value="PERCENT">%</option>
+                              <option value="FIXED_AMOUNT">₫</option>
+                            </select>
+                          </div>
                         </td>
                         <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono tabular-nums">
                           {fmtVnd(row.netVnd)}

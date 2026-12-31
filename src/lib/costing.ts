@@ -1,6 +1,7 @@
 export type ChargeBasisType = "PER_SHIPMENT" | "PER_CONTAINER" | "PER_DAY" | "MANUAL";
 export type CostGroupType = "LOCAL_FOB" | "OCEAN_FREIGHT" | "INSURANCE_CIF";
 export type CurrencyType = "USD" | "VND";
+export type CostTaxMode = "PERCENT" | "FIXED_AMOUNT";
 
 export interface LocalChargeInputRow {
   id?: string;
@@ -12,7 +13,9 @@ export interface LocalChargeInputRow {
   quantity: number;
   rateAmount: number;
   currency: CurrencyType;
+  taxMode?: CostTaxMode;
   vatPct: number;
+  fixedVatAmount?: number;
   notes?: string | null;
 }
 
@@ -24,16 +27,19 @@ export interface FactoryCostInputRow {
   quantityKg: number;
   unitPrice: number;
   currency: CurrencyType;
-  manualTax: number; // Percentage (%) tax, e.g. 8 = 8%
+  taxMode?: CostTaxMode;
+  manualTax: number; // PERCENT (%) OR FIXED_AMOUNT (in row currency)
 }
 
 export interface PackagingCostInputRow {
   id?: string;
+  packagingSkuId?: string | null;
   packagingType: string;
   quantity: number;
   unitPrice: number;
   currency: CurrencyType;
-  manualTax: number; // Percentage (%) tax, e.g. 8 = 8%
+  taxMode?: CostTaxMode;
+  manualTax: number; // PERCENT (%) OR FIXED_AMOUNT (in row currency)
 }
 
 export interface ComputedChargeRow extends LocalChargeInputRow {
@@ -71,9 +77,10 @@ export interface CostingSummary {
 }
 
 /**
- * Exact 17-row default template matching VietArgo's Excel sheet + add_rows.md
- * Green cells (PER_SHIPMENT): BILL, TELEX, C/O, Phyto, DHL waybill (fixed qty = 1 regardless of containerCount)
- * Blue row (OCEAN_FREIGHT): O.F (0% VAT)
+ * Exact 17-row default template matching VietArgo's Excel sheet + Phase 10 re-grouping:
+ * - Top Group (Ocean & Insurance — Blue): 1. O.F, 2. Insurance (CIF)
+ * - FOB Group (Local FOB — Green): 3. THC -> 17. DHL waybill
+ * - Green cells (PER_SHIPMENT): BILL, TELEX, C/O, Phyto, DHL waybill (fixed qty = 1 regardless of containerCount)
  */
 export function createDefaultLocalChargesTemplate(
   polPort = "HCM",
@@ -81,23 +88,23 @@ export function createDefaultLocalChargesTemplate(
   loadingLocation = "KHO - CÁT LÁI"
 ): LocalChargeInputRow[] {
   return [
-    { sortOrder: 1, chargeName: `O.F ${polPort}-${podPort}`, costGroup: "OCEAN_FREIGHT", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 0, currency: "USD", vatPct: 0 },
-    { sortOrder: 2, chargeName: "THC", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 230, currency: "USD", vatPct: 8 },
-    { sortOrder: 3, chargeName: "BILL", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 40, currency: "USD", vatPct: 8 },
-    { sortOrder: 4, chargeName: "SEAL", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 10, currency: "USD", vatPct: 8 },
-    { sortOrder: 5, chargeName: "TELEX", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 35, currency: "USD", vatPct: 8 },
-    { sortOrder: 6, chargeName: `Trucking (${loadingLocation})`, costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 11300000, currency: "VND", vatPct: 8 },
-    { sortOrder: 7, chargeName: "BẠT", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 7700000, currency: "VND", vatPct: 8 },
-    { sortOrder: 8, chargeName: "Vanning", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 1500000, currency: "VND", vatPct: 8 },
-    { sortOrder: 9, chargeName: "Đi lại cho giám định", costGroup: "LOCAL_FOB", chargeBasis: "PER_DAY", unitLabel: "Ngày", quantity: 1, rateAmount: 1000000, currency: "VND", vatPct: 8 },
-    { sortOrder: 10, chargeName: "TEM D-G", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 200000, currency: "VND", vatPct: 8 },
-    { sortOrder: 11, chargeName: "Nâng/Hạ", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 4800000, currency: "VND", vatPct: 8 },
-    { sortOrder: 12, chargeName: "Thông Quan", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 1200000, currency: "VND", vatPct: 8 },
-    { sortOrder: 13, chargeName: "C/O", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 600000, currency: "VND", vatPct: 8 },
-    { sortOrder: 14, chargeName: "Phyto", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 0, currency: "VND", vatPct: 0 },
-    { sortOrder: 15, chargeName: "Fumi", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 0, currency: "VND", vatPct: 8 },
-    { sortOrder: 16, chargeName: "Insurance", costGroup: "INSURANCE_CIF", chargeBasis: "PER_SHIPMENT", unitLabel: "Lô", quantity: 1, rateAmount: 0, currency: "VND", vatPct: 8 },
-    { sortOrder: 17, chargeName: "DHL waybill", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 0, currency: "VND", vatPct: 8 },
+    { sortOrder: 1, chargeName: `O.F ${polPort}-${podPort}`, costGroup: "OCEAN_FREIGHT", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 0, currency: "USD", taxMode: "PERCENT", vatPct: 0, fixedVatAmount: 0 },
+    { sortOrder: 2, chargeName: "Insurance", costGroup: "INSURANCE_CIF", chargeBasis: "PER_SHIPMENT", unitLabel: "Lô", quantity: 1, rateAmount: 0, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 3, chargeName: "THC", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 230, currency: "USD", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 4, chargeName: "BILL", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 40, currency: "USD", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 5, chargeName: "SEAL", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 10, currency: "USD", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 6, chargeName: "TELEX", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 35, currency: "USD", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 7, chargeName: `Trucking (${loadingLocation})`, costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 11300000, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 8, chargeName: "BẠT", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 7700000, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 9, chargeName: "Vanning", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 1500000, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 10, chargeName: "Đi lại cho giám định", costGroup: "LOCAL_FOB", chargeBasis: "PER_DAY", unitLabel: "Ngày", quantity: 1, rateAmount: 1000000, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 11, chargeName: "TEM D-G", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 200000, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 12, chargeName: "Nâng/Hạ", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 4800000, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 13, chargeName: "Thông Quan", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 1200000, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 14, chargeName: "C/O", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 600000, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 15, chargeName: "Phyto", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 0, currency: "VND", taxMode: "PERCENT", vatPct: 0, fixedVatAmount: 0 },
+    { sortOrder: 16, chargeName: "Fumi", costGroup: "LOCAL_FOB", chargeBasis: "PER_CONTAINER", unitLabel: "Cont", quantity: 1, rateAmount: 0, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
+    { sortOrder: 17, chargeName: "DHL waybill", costGroup: "LOCAL_FOB", chargeBasis: "PER_SHIPMENT", unitLabel: "Set", quantity: 1, rateAmount: 0, currency: "VND", taxMode: "PERCENT", vatPct: 8, fixedVatAmount: 0 },
   ];
 }
 
@@ -134,7 +141,12 @@ function calcChargesAtRate(
         ? Math.round(effectiveQty * r.rateAmount * fxRate)
         : Math.round(effectiveQty * r.rateAmount);
 
-    const vatVnd = Math.round(netVnd * (Math.max(0, r.vatPct) / 100));
+    const vatVnd =
+      r.taxMode === "FIXED_AMOUNT"
+        ? r.currency === "USD"
+          ? Math.round(Math.max(0, r.fixedVatAmount || 0) * fxRate)
+          : Math.round(Math.max(0, r.fixedVatAmount || 0))
+        : Math.round(netVnd * (Math.max(0, r.vatPct) / 100));
     const totalVnd = netVnd + vatVnd;
 
     chargesNetVnd += netVnd;
@@ -194,7 +206,12 @@ export function calculateShipmentCosting(params: {
       fc.currency === "USD"
         ? Math.round(fc.quantityKg * fc.unitPrice * fxRateUsed)
         : Math.round(fc.quantityKg * fc.unitPrice);
-    const taxVnd = Math.round(base * (Math.max(0, fc.manualTax || 0) / 100));
+    const taxVnd =
+      fc.taxMode === "FIXED_AMOUNT"
+        ? fc.currency === "USD"
+          ? Math.round(Math.max(0, fc.manualTax || 0) * fxRateUsed)
+          : Math.round(Math.max(0, fc.manualTax || 0))
+        : Math.round(base * (Math.max(0, fc.manualTax || 0) / 100));
     factoryTotalVnd += base + taxVnd;
     factoryKgSum += fc.quantityKg;
   }
@@ -206,7 +223,12 @@ export function calculateShipmentCosting(params: {
         pk.currency === "USD"
           ? Math.round(pk.quantity * pk.unitPrice * fxRateUsed)
           : Math.round(pk.quantity * pk.unitPrice);
-      const taxVnd = Math.round(base * (Math.max(0, pk.manualTax || 0) / 100));
+      const taxVnd =
+        pk.taxMode === "FIXED_AMOUNT"
+          ? pk.currency === "USD"
+            ? Math.round(Math.max(0, pk.manualTax || 0) * fxRateUsed)
+            : Math.round(Math.max(0, pk.manualTax || 0))
+          : Math.round(base * (Math.max(0, pk.manualTax || 0) / 100));
       packagingTotalVnd += base + taxVnd;
     }
   }

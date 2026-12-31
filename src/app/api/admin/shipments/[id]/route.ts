@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logSecurityEvent } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
+import { executeOrRequestDeletion } from "@/lib/deletion-guard";
 import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";
@@ -31,7 +32,7 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "STAFF"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT", "STAFF"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   if (!isDatabaseConfigured()) {
@@ -101,7 +102,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "STAFF"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT", "STAFF"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   if (!isDatabaseConfigured()) {
@@ -237,7 +238,7 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   if (!isDatabaseConfigured()) {
@@ -254,22 +255,31 @@ export async function DELETE(
       return NextResponse.json({ error: "Không tìm thấy hồ sơ CONT" }, { status: 404 });
     }
 
-    await prisma.shipment.delete({ where: { id } });
-
-    await logSecurityEvent({
-      action: "SHIPMENT_DELETED",
-      actorId: auth.session.userId,
-      actorEmail: auth.session.email,
-      actorRole: auth.session.role,
-      targetType: "Shipment",
-      targetId: existing.id,
+    return executeOrRequestDeletion({
+      session: auth.session,
       request,
-      metadata: { code: existing.code, buyerName: existing.buyerName },
-    });
+      targetType: "SHIPMENT",
+      targetId: existing.id,
+      targetLabel: `Hồ sơ CONT ${existing.code} (${existing.buyerName})`,
+      onDirectDelete: async () => {
+        await prisma.shipment.delete({ where: { id } });
 
-    revalidatePath("/admin");
-    revalidatePath("/admin/shipments");
-    return noStoreJson({ ok: true, deletedCode: existing.code });
+        await logSecurityEvent({
+          action: "SHIPMENT_DELETED",
+          actorId: auth.session.userId,
+          actorEmail: auth.session.email,
+          actorRole: auth.session.role,
+          targetType: "Shipment",
+          targetId: existing.id,
+          request,
+          metadata: { code: existing.code, buyerName: existing.buyerName },
+        });
+
+        revalidatePath("/admin");
+        revalidatePath("/admin/shipments");
+        return noStoreJson({ ok: true, deletedCode: existing.code });
+      },
+    });
   } catch (err) {
     console.error("[DELETE /api/admin/shipments/:id]", err);
     return NextResponse.json({ error: "Không thể xóa hồ sơ CONT" }, { status: 500 });

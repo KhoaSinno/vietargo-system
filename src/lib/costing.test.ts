@@ -18,8 +18,9 @@ describe("VietArgo Costing Engine (Excel parity)", () => {
 
     expect(res.charges[0].netVnd).toBe(74413500);
     expect(res.charges[0].vatVnd).toBe(0);
-    expect(res.charges[1].netVnd).toBe(6005300); // THC 230 USD
-    expect(res.charges[1].vatVnd).toBe(480424);
+    expect(res.charges[1].chargeName).toBe("Insurance"); // Grouped directly under O.F
+    expect(res.charges[2].netVnd).toBe(6005300); // THC 230 USD
+    expect(res.charges[2].vatVnd).toBe(480424);
     expect(res.chargesNetVnd).toBe(110938150);
     expect(res.chargesVatVnd).toBe(2921972);
     expect(res.chargesGrandTotalVnd).toBe(113860122);
@@ -126,5 +127,53 @@ describe("VietArgo Costing Engine (Excel parity)", () => {
     expect(res.factoryTotalVnd).toBe(21600000);
     expect(res.packagingTotalVnd).toBe(1100000);
     expect(res.fobTotalVnd).toBe(22700000);
+  });
+
+  it("supports Dual Tax Mode (FIXED_AMOUNT direct VND) across Factory, Packaging, and Local Charges", () => {
+    const res = calculateShipmentCosting({
+      containerCount: 1,
+      estimatedFxRate: 26000,
+      hasPackagingCost: true,
+      factoryCosts: [
+        {
+          productName: "Than đòn - Xì ke",
+          quantityKg: 1000,
+          unitPrice: 21000, // Real price 21,000,000 VND
+          currency: "VND",
+          taxMode: "FIXED_AMOUNT",
+          manualTax: 1200000, // 8% on declared 15,000,000 VND invoice base
+        },
+      ],
+      packagingCosts: [
+        {
+          packagingType: "Thùng carton 10kg",
+          quantity: 100,
+          unitPrice: 10000,
+          currency: "VND",
+          taxMode: "FIXED_AMOUNT",
+          manualTax: 50000,
+        },
+      ],
+      localCharges: [
+        {
+          sortOrder: 1,
+          chargeName: "Trucking",
+          costGroup: "LOCAL_FOB",
+          chargeBasis: "PER_CONTAINER",
+          unitLabel: "Cont",
+          quantity: 1,
+          rateAmount: 10000000,
+          currency: "VND",
+          taxMode: "FIXED_AMOUNT",
+          vatPct: 0,
+          fixedVatAmount: 600000,
+        },
+      ],
+    });
+
+    expect(res.factoryTotalVnd).toBe(22200000);
+    expect(res.packagingTotalVnd).toBe(1050000);
+    expect(res.localFobChargesVnd).toBe(10600000);
+    expect(res.fobTotalVnd).toBe(33850000);
   });
 });

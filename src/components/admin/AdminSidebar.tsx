@@ -4,12 +4,14 @@ import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Boxes,
   Database,
   FileSignature,
   FolderArchive,
   LayoutDashboard,
   LogOut,
   Package,
+  ShieldAlert,
   Users,
 } from "lucide-react";
 import type { SessionPayload } from "@/lib/auth";
@@ -48,6 +50,20 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
       label: "Hợp đồng & Hóa đơn",
       icon: FileSignature,
       show: hasPermission(session.role, "costing:read"),
+    },
+    {
+      href: "/admin/packaging",
+      label: "Kho Bao bì",
+      icon: Boxes,
+      show: hasPermission(session.role, "packaging:manage"),
+    },
+    {
+      href: "/admin/approvals",
+      label: "Duyệt yêu cầu xóa",
+      icon: ShieldAlert,
+      show:
+        hasPermission(session.role, "approval:review") ||
+        session.role === "ACCOUNTANT",
     },
     {
       href: "/admin/catalog",

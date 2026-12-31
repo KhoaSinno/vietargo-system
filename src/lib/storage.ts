@@ -1,4 +1,10 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import crypto from "node:crypto";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export const ALLOWED_IMAGE_MIMES = new Set([
@@ -7,7 +13,8 @@ export const ALLOWED_IMAGE_MIMES = new Set([
   "image/webp",
 ]);
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB for CONT photos
+export const MAX_VAULT_BYTES = 25 * 1024 * 1024; // 25 MB for scanned contracts/PDFs
 
 export function isStorageConfigured(): boolean {
   return Boolean(
@@ -30,6 +37,10 @@ function getS3Client(): S3Client {
       secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
     },
   });
+}
+
+function getVaultBucketName(): string {
+  return (process.env.VAULT_BUCKET_NAME || process.env.R2_BUCKET_NAME || "").trim();
 }
 
 export function resolveMediaUrl(storageKey: string): string {
@@ -104,4 +115,71 @@ export async function uploadSanitizedPhotoBuffer(params: {
     storageKey,
     publicUrl: resolveMediaUrl(storageKey),
   };
+}
+
+/**
+ * Uploads a validated document (PDF, WebP scan, DOCX, XLSX) to the Private
+ * Cloudflare R2 Vault bucket (`VAULT_BUCKET_NAME`, or `R2_BUCKET_NAME` fallback
+ * with unguessable `private-vault/` prefix).
+ */
+export async function uploadVaultFileBuffer(params: {
+  buffer: Buffer;
+  contentType: string;
+  ext: string;
+}): Promise<{ storageKey: string }> {
+  const year = new Date().getFullYear();
+  const randomHex = crypto.randomBytes(12).toString("hex");
+  const cleanExt = params.ext.replace(/[^a-z0-9]/gi, "").toLowerCase() || "bin";
+  const storageKey = `private-vault/${year}/${Date.now()}-${randomHex}.${cleanExt}`;
+
+  const client = getS3Client();
+  const bucket = getVaultBucketName();
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: storageKey,
+      Body: params.buffer,
+      ContentType: params.contentType,
+      ContentLength: params.buffer.length,
+      CacheControl: "private, no-store",
+    })
+  );
+
+  return { storageKey };
+}
+
+/** Reads a private vault object from Cloudflare R2 for authenticated same-origin streaming. */
+export async function getVaultObjectBytes(storageKey: string): Promise<{
+  bytes: Uint8Array;
+  contentType: string | undefined;
+}> {
+  const client = getS3Client();
+  const bucket = getVaultBucketName();
+  const res = await client.send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: storageKey,
+    })
+  );
+  if (!res.Body) {
+    throw new Error("Vault object body is empty.");
+  }
+  const bytes = await res.Body.transformToByteArray();
+  return { bytes, contentType: res.ContentType };
+}
+
+export async function deleteVaultObject(storageKey: string): Promise<void> {
+  if (!isStorageConfigured()) return;
+  try {
+    const client = getS3Client();
+    const bucket = getVaultBucketName();
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: bucket,
+        Key: storageKey,
+      })
+    );
+  } catch (err) {
+    console.error("[deleteVaultObject]", err instanceof Error ? err.message : "error");
+  }
 }

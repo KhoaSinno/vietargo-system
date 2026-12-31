@@ -11,6 +11,8 @@ const createCatalogSchema = z.discriminatedUnion("entity", [
     name: z.string().trim().min(2).max(160),
     phone: z.string().trim().max(40).optional(),
     address: z.string().trim().max(240).optional(),
+    warehouseMapUrl: z.string().trim().max(500).optional().nullable(),
+    weighbridgeMapUrl: z.string().trim().max(500).optional().nullable(),
   }),
   z.object({
     entity: z.literal("shippingLine"),
@@ -23,6 +25,8 @@ const createCatalogSchema = z.discriminatedUnion("entity", [
     name: z.string().trim().min(2).max(160),
     province: z.string().trim().max(80).optional(),
     address: z.string().trim().max(240).optional(),
+    warehouseMapUrl: z.string().trim().max(500).optional().nullable(),
+    weighbridgeMapUrl: z.string().trim().max(500).optional().nullable(),
   }),
   z.object({
     entity: z.literal("productVariant"),
@@ -41,7 +45,7 @@ const createCatalogSchema = z.discriminatedUnion("entity", [
 ]);
 
 export async function GET() {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "STAFF"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT", "STAFF"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   if (!isDatabaseConfigured()) {
@@ -77,7 +81,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   if (!isDatabaseConfigured()) {
@@ -97,7 +101,13 @@ export async function POST(request: Request) {
     const d = parsed.data;
     if (d.entity === "supplier") {
       const created = await prisma.supplier.create({
-        data: { name: d.name, phone: d.phone || null, address: d.address || null },
+        data: {
+          name: d.name,
+          phone: d.phone || null,
+          address: d.address || null,
+          warehouseMapUrl: d.warehouseMapUrl || null,
+          weighbridgeMapUrl: d.weighbridgeMapUrl || null,
+        },
       });
       revalidatePath("/admin");
       revalidatePath("/admin/catalog");
@@ -117,7 +127,13 @@ export async function POST(request: Request) {
 
     if (d.entity === "location") {
       const created = await prisma.loadingLocation.create({
-        data: { name: d.name, province: d.province || null, address: d.address || null },
+        data: {
+          name: d.name,
+          province: d.province || null,
+          address: d.address || null,
+          warehouseMapUrl: d.warehouseMapUrl || null,
+          weighbridgeMapUrl: d.weighbridgeMapUrl || null,
+        },
       });
       revalidatePath("/admin");
       revalidatePath("/admin/catalog");
@@ -163,6 +179,8 @@ const updateCatalogSchema = z.discriminatedUnion("entity", [
     name: z.string().trim().min(2).max(160),
     phone: z.string().trim().max(40).nullable().optional(),
     address: z.string().trim().max(240).nullable().optional(),
+    warehouseMapUrl: z.string().trim().max(500).nullable().optional(),
+    weighbridgeMapUrl: z.string().trim().max(500).nullable().optional(),
   }),
   z.object({
     entity: z.literal("shippingLine"),
@@ -177,6 +195,8 @@ const updateCatalogSchema = z.discriminatedUnion("entity", [
     name: z.string().trim().min(2).max(160),
     province: z.string().trim().max(80).nullable().optional(),
     address: z.string().trim().max(240).nullable().optional(),
+    warehouseMapUrl: z.string().trim().max(500).nullable().optional(),
+    weighbridgeMapUrl: z.string().trim().max(500).nullable().optional(),
   }),
   z.object({
     entity: z.literal("productVariant"),
@@ -199,7 +219,7 @@ const deleteCatalogSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "DATABASE_URL chưa được cấu hình" }, { status: 503 });
@@ -220,7 +240,13 @@ export async function PATCH(request: Request) {
     if (d.entity === "supplier") {
       item = await prisma.supplier.update({
         where: { id: d.id },
-        data: { name: d.name, phone: d.phone || null, address: d.address || null },
+        data: {
+          name: d.name,
+          phone: d.phone || null,
+          address: d.address || null,
+          warehouseMapUrl: d.warehouseMapUrl || null,
+          weighbridgeMapUrl: d.weighbridgeMapUrl || null,
+        },
       });
     } else if (d.entity === "shippingLine") {
       item = await prisma.shippingLine.update({
@@ -238,6 +264,8 @@ export async function PATCH(request: Request) {
           name: d.name,
           province: d.province || null,
           address: d.address || null,
+          warehouseMapUrl: d.warehouseMapUrl || null,
+          weighbridgeMapUrl: d.weighbridgeMapUrl || null,
         },
       });
     } else {

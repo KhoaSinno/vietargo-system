@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Package, Pencil, Plus, RefreshCw, Ship, Trash2, Truck, Users } from "lucide-react";
+import { Copy, MapPin, Package, Pencil, Plus, RefreshCw, Ship, Trash2, Truck, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
 import { CustomersTab } from "./CustomersTab";
@@ -12,6 +12,8 @@ interface SupplierRow {
   name: string;
   phone: string | null;
   address: string | null;
+  warehouseMapUrl?: string | null;
+  weighbridgeMapUrl?: string | null;
 }
 interface ShippingLineRow {
   id: string;
@@ -24,6 +26,8 @@ interface LocationRow {
   name: string;
   province: string | null;
   address: string | null;
+  warehouseMapUrl?: string | null;
+  weighbridgeMapUrl?: string | null;
 }
 interface CategoryRow {
   id: string;
@@ -66,12 +70,36 @@ export function CatalogManager() {
   const [supName, setSupName] = useState("");
   const [supPhone, setSupPhone] = useState("");
   const [supAddress, setSupAddress] = useState("");
+  const [supWarehouseMap, setSupWarehouseMap] = useState("");
+  const [supWeighbridgeMap, setSupWeighbridgeMap] = useState("");
 
   const [lineName, setLineName] = useState("");
   const [lineScac, setLineScac] = useState("");
 
   const [locName, setLocName] = useState("");
   const [locProvince, setLocProvince] = useState("");
+  const [locWarehouseMap, setLocWarehouseMap] = useState("");
+  const [locWeighbridgeMap, setLocWeighbridgeMap] = useState("");
+
+  const copyZaloMaps = async (
+    label: string,
+    warehouseMapUrl?: string | null,
+    weighbridgeMapUrl?: string | null,
+    address?: string | null,
+  ) => {
+    const lines = [
+      `📍 ĐỊA ĐIỂM ĐÓNG HÀNG: ${label}`,
+      ...(address ? [`- Địa chỉ: ${address}`] : []),
+      ...(warehouseMapUrl ? [`- Vị trí kho đóng hàng: ${warehouseMapUrl}`] : []),
+      ...(weighbridgeMapUrl ? [`- Vị trí trạm cân: ${weighbridgeMapUrl}`] : []),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setMsg(`Đã copy link Google Maps của "${label}" để dán gửi Zalo tài xế.`);
+    } catch {
+      setErrorMsg("Trình duyệt không cho phép copy tự động.");
+    }
+  };
 
   const [catId, setCatId] = useState("");
   const [prodName, setProdName] = useState("Than đòn");
@@ -491,6 +519,8 @@ export function CatalogManager() {
                     setSupName("");
                     setSupPhone("");
                     setSupAddress("");
+                    setSupWarehouseMap("");
+                    setSupWeighbridgeMap("");
                     setModalError(null);
                     setModalOpen(true);
                   }}
@@ -517,11 +547,15 @@ export function CatalogManager() {
                         name: supName,
                         phone: supPhone,
                         address: supAddress,
+                        warehouseMapUrl: supWarehouseMap.trim() || null,
+                        weighbridgeMapUrl: supWeighbridgeMap.trim() || null,
                       },
                       () => {
                         setSupName("");
                         setSupPhone("");
                         setSupAddress("");
+                        setSupWarehouseMap("");
+                        setSupWeighbridgeMap("");
                       },
                     );
                   }}
@@ -564,6 +598,30 @@ export function CatalogManager() {
                       className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
                     />
                   </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Google Maps — Vị trí kho đóng hàng
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://maps.app.goo.gl/..."
+                      value={supWarehouseMap}
+                      onChange={(e) => setSupWarehouseMap(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Google Maps — Vị trí trạm cân
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://maps.app.goo.gl/..."
+                      value={supWeighbridgeMap}
+                      onChange={(e) => setSupWeighbridgeMap(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
                   <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
                     <button
                       type="button"
@@ -593,6 +651,22 @@ export function CatalogManager() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#0d1b2a]">{s.name}</span>
                       <div className="flex items-center gap-1">
+                        {(s.warehouseMapUrl || s.weighbridgeMapUrl) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyZaloMaps(
+                                s.name,
+                                s.warehouseMapUrl,
+                                s.weighbridgeMapUrl,
+                                s.address,
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-[#217d3d] bg-[#eef7f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#217d3d]"
+                          >
+                            <Copy className="h-2.5 w-2.5" /> Zalo
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -600,6 +674,8 @@ export function CatalogManager() {
                             setSupName(s.name);
                             setSupPhone(s.phone || "");
                             setSupAddress(s.address || "");
+                            setSupWarehouseMap(s.warehouseMapUrl || "");
+                            setSupWeighbridgeMap(s.weighbridgeMapUrl || "");
                             setModalError(null);
                             setModalOpen(true);
                           }}
@@ -647,6 +723,23 @@ export function CatalogManager() {
                         </td>
                         <td className="whitespace-nowrap py-2 pl-3 text-right">
                           <div className="inline-flex items-center gap-1">
+                            {(s.warehouseMapUrl || s.weighbridgeMapUrl) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyZaloMaps(
+                                    s.name,
+                                    s.warehouseMapUrl,
+                                    s.weighbridgeMapUrl,
+                                    s.address,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded border border-[#217d3d] bg-[#eef7f1] px-2 py-1 text-[11px] font-semibold text-[#217d3d] hover:bg-[#dcf0e3]"
+                                title="Copy link Maps gửi Zalo tài xế"
+                              >
+                                <Copy className="h-3 w-3" /> Zalo
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -654,6 +747,8 @@ export function CatalogManager() {
                                 setSupName(s.name);
                                 setSupPhone(s.phone || "");
                                 setSupAddress(s.address || "");
+                                setSupWarehouseMap(s.warehouseMapUrl || "");
+                                setSupWeighbridgeMap(s.weighbridgeMapUrl || "");
                                 setModalError(null);
                                 setModalOpen(true);
                               }}
@@ -958,10 +1053,14 @@ export function CatalogManager() {
                         entity: "location",
                         name: locName,
                         province: locProvince,
+                        warehouseMapUrl: locWarehouseMap.trim() || null,
+                        weighbridgeMapUrl: locWeighbridgeMap.trim() || null,
                       },
                       () => {
                         setLocName("");
                         setLocProvince("");
+                        setLocWarehouseMap("");
+                        setLocWeighbridgeMap("");
                       },
                     );
                   }}
@@ -989,6 +1088,30 @@ export function CatalogManager() {
                       placeholder="VD: Hậu Giang / TP.HCM"
                       value={locProvince}
                       onChange={(e) => setLocProvince(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Google Maps — Vị trí kho đóng hàng
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://maps.app.goo.gl/..."
+                      value={locWarehouseMap}
+                      onChange={(e) => setLocWarehouseMap(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Google Maps — Vị trí trạm cân
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://maps.app.goo.gl/..."
+                      value={locWeighbridgeMap}
+                      onChange={(e) => setLocWeighbridgeMap(e.target.value)}
                       className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
                     />
                   </div>
@@ -1028,12 +1151,31 @@ export function CatalogManager() {
                       )}
                     </div>
                     <div className="inline-flex items-center gap-1">
+                      {(loc.warehouseMapUrl || loc.weighbridgeMapUrl) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyZaloMaps(
+                              loc.name,
+                              loc.warehouseMapUrl,
+                              loc.weighbridgeMapUrl,
+                              loc.province,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded border border-[#217d3d] bg-[#eef7f1] px-2 py-1 text-[11px] font-semibold text-[#217d3d] hover:bg-[#dcf0e3]"
+                          title="Copy link Maps gửi Zalo tài xế"
+                        >
+                          <Copy className="h-3 w-3" /> Zalo
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
                           setEditingId(loc.id);
                           setLocName(loc.name);
                           setLocProvince(loc.province || "");
+                          setLocWarehouseMap(loc.warehouseMapUrl || "");
+                          setLocWeighbridgeMap(loc.weighbridgeMapUrl || "");
                           setModalError(null);
                           setModalOpen(true);
                         }}

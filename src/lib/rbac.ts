@@ -1,4 +1,4 @@
-export type AppRole = "SUPER_ADMIN" | "ADMIN" | "STAFF";
+export type AppRole = "SUPER_ADMIN" | "ADMIN" | "ACCOUNTANT" | "STAFF";
 
 export type Permission =
   | "packing:use"
@@ -10,6 +10,11 @@ export type Permission =
   | "report:buyer"
   | "report:boss"
   | "catalog:manage"
+  | "packaging:manage"
+  | "vault:read"
+  | "vault:write"
+  | "approval:review"
+  | "record:delete_direct"
   | "users:manage";
 
 const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<Permission>> = {
@@ -23,6 +28,11 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<Permission>> = {
     "report:buyer",
     "report:boss",
     "catalog:manage",
+    "packaging:manage",
+    "vault:read",
+    "vault:write",
+    "approval:review",
+    "record:delete_direct",
     "users:manage",
   ]),
   ADMIN: new Set<Permission>([
@@ -35,6 +45,26 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<Permission>> = {
     "report:buyer",
     "report:boss",
     "catalog:manage",
+    "packaging:manage",
+    "vault:read",
+    "vault:write",
+    "approval:review",
+    "record:delete_direct",
+  ]),
+  ACCOUNTANT: new Set<Permission>([
+    "packing:use",
+    "shipment:read",
+    "shipment:write_actuals",
+    "shipment:upload_photos",
+    "costing:read",
+    "costing:write",
+    "report:buyer",
+    "report:boss",
+    "catalog:manage",
+    "packaging:manage",
+    "vault:read",
+    "vault:write",
+    // NOTE: NO "record:delete_direct" and NO "approval:review" — deletions submit a DeletionRequest
   ]),
   STAFF: new Set<Permission>([
     "packing:use",
@@ -42,6 +72,7 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<Permission>> = {
     "shipment:write_actuals",
     "shipment:upload_photos",
     "report:buyer",
+    "vault:read",
   ]),
 };
 
@@ -56,5 +87,6 @@ export function isRoleAllowed(role: AppRole, allowed: readonly AppRole[]): boole
 export const ROLE_LABELS_VI: Record<AppRole, string> = {
   SUPER_ADMIN: "Super Admin",
   ADMIN: "Admin",
+  ACCOUNTANT: "Kế toán",
   STAFF: "Nhân viên",
 };

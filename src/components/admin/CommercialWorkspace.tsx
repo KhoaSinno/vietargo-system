@@ -80,6 +80,11 @@ export function CommercialWorkspace() {
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [banks, setBanks] = useState<BankAccountRow[]>([]);
   const [company, setCompany] = useState<CompanyProfileDto | null>(null);
+  const [shipments, setShipments] = useState<
+    { id: string; code: string; buyerName: string; containerCount: number; containerType: string }[]
+  >([]);
+  const [shipmentId, setShipmentId] = useState("");
+  const [pullingCont, setPullingCont] = useState(false);
 
   // Print preview modal
   const [previewDoc, setPreviewDoc] = useState<CommercialDocDto | null>(null);
@@ -166,16 +171,26 @@ export function CommercialWorkspace() {
   const loadAll = async (spinner = false) => {
     if (spinner) setLoading(true);
     try {
-      const [docsRes, custRes, banksRes, compRes] = await Promise.all([
+      const [docsRes, custRes, banksRes, compRes, shipsRes] = await Promise.all([
         apiFetch<{ documents: CommercialDocDto[] }>("/api/admin/commercial"),
         apiFetch<{ customers: CustomerRow[] }>("/api/admin/customers"),
         apiFetch<{ banks: BankAccountRow[] }>("/api/admin/banks"),
         apiFetch<{ profile: CompanyProfileDto }>("/api/admin/company-profile"),
+        apiFetch<{
+          shipments: {
+            id: string;
+            code: string;
+            buyerName: string;
+            containerCount: number;
+            containerType: string;
+          }[];
+        }>("/api/admin/shipments"),
       ]);
       if (docsRes.ok && docsRes.data) setDocuments(docsRes.data.documents || []);
       if (custRes.ok && custRes.data) setCustomers(custRes.data.customers || []);
       if (banksRes.ok && banksRes.data) setBanks(banksRes.data.banks || []);
       if (compRes.ok && compRes.data) setCompany(compRes.data.profile);
+      if (shipsRes.ok && shipsRes.data) setShipments(shipsRes.data.shipments || []);
     } finally {
       if (spinner) setLoading(false);
     }
@@ -248,6 +263,7 @@ export function CommercialWorkspace() {
   ) => {
     setEditingId(null);
     setParentDocId(null);
+    setShipmentId("");
     setEditorError(null);
     setScope(targetScope);
     setDocType(targetType);
@@ -334,6 +350,7 @@ export function CommercialWorkspace() {
   const openEditDoc = (d: CommercialDocDto) => {
     setEditingId(d.id);
     setParentDocId(d.parentDocId);
+    setShipmentId(d.shipmentId || "");
     setEditorError(null);
     setScope(d.scope);
     setDocType(d.docType);
@@ -428,6 +445,80 @@ export function CommercialWorkspace() {
     }
   };
 
+  /** Optional 1-click helper: pull actual loaded tonnage (MT) from a CONT Shipment Tab 4 into CI/PI lines */
+  const handlePullFromCont = async (targetShipmentId: string) => {
+    if (!targetShipmentId) return;
+    setPullingCont(true);
+    setEditorError(null);
+    try {
+      const res = await apiFetch<{
+        shipment?: {
+          id: string;
+          code: string;
+          buyerName: string;
+          polPort: string | null;
+          podPort: string | null;
+          containers: {
+            loadItems: {
+              skuLabel: string;
+              actualQty: number;
+              plannedQty: number;
+              unitNetWeightKg: string | number;
+              totalNetWeightKg: string | number;
+            }[];
+          }[];
+        };
+      }>(`/api/admin/shipments/${targetShipmentId}`);
+      if (!res.ok || !res.data?.shipment) {
+        setEditorError(res.error || "Không tải được dữ liệu sản lượng từ CONT.");
+        return;
+      }
+      const ship = res.data.shipment;
+      const bySku = new Map<string, { qty: number; netKg: number }>();
+      for (const cont of ship.containers || []) {
+        for (const item of cont.loadItems || []) {
+          const effectiveQty = item.actualQty > 0 ? item.actualQty : item.plannedQty;
+          const netKg =
+            Number(item.totalNetWeightKg) > 0
+              ? Number(item.totalNetWeightKg)
+              : effectiveQty * Number(item.unitNetWeightKg || 0);
+          const prev = bySku.get(item.skuLabel) || { qty: 0, netKg: 0 };
+          bySku.set(item.skuLabel, {
+            qty: prev.qty + effectiveQty,
+            netKg: prev.netKg + netKg,
+          });
+        }
+      }
+
+      if (bySku.size === 0) {
+        setEditorError(`Hồ sơ ${ship.code} chưa có sản lượng đóng hàng ở Tab 4.`);
+        return;
+      }
+
+      const existingPrice = lines[0]?.unitPrice || "930";
+      const pulledLines: LineFormRow[] = Array.from(bySku.entries()).map(([sku, agg]) => ({
+        itemName: sku,
+        specification: `${agg.qty.toLocaleString("en-US")} pcs/bags (${Math.round(agg.netKg).toLocaleString("en-US")} kg Net)`,
+        unitLabel: "MT",
+        quantity: String(Math.round((agg.netKg / 1000) * 1000) / 1000),
+        unitPrice: existingPrice,
+      }));
+
+      setLines(pulledLines);
+      if (ship.polPort && (!portOfLoading || portOfLoading === DEFAULT_POL)) {
+        setPortOfLoading(ship.polPort);
+      }
+      if (ship.podPort && (!portOfDischarge || portOfDischarge === "TBA")) {
+        setPortOfDischarge(ship.podPort);
+      }
+      if (!cpName.trim()) {
+        setCpName(ship.buyerName);
+      }
+    } finally {
+      setPullingCont(false);
+    }
+  };
+
   const handleSaveDoc = async (e: React.FormEvent) => {
     e.preventDefault();
     setEditorError(null);
@@ -461,6 +552,7 @@ export function CommercialWorkspace() {
         issueDate,
         validUntilDate: validUntilDate || null,
         customerId: customerId || null,
+        shipmentId: shipmentId || null,
         parentDocId,
         bankAccountId: bankAccountId || null,
         counterpartySnapshot: {
@@ -1275,28 +1367,54 @@ export function CommercialWorkspace() {
 
           {/* Line Items */}
           <div className="space-y-2 rounded-xl border border-[#e9e2d5] bg-white p-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-[#0d1b2a]">
                 Danh sách Hàng hóa / Dịch vụ ({currency})
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  setLines([
-                    ...lines,
-                    {
-                      itemName: "",
-                      specification: "",
-                      unitLabel: scope === "EXPORT" ? "MT" : "KG",
-                      quantity: "1",
-                      unitPrice: "0",
-                    },
-                  ])
-                }
-                className="inline-flex items-center gap-1 rounded border border-[#217d3d] px-2 py-1 text-[11px] font-semibold text-[#217d3d]"
-              >
-                <Plus className="h-3 w-3" /> Thêm dòng
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {scope === "EXPORT" && shipments.length > 0 && (
+                  <>
+                    <select
+                      value={shipmentId}
+                      onChange={(e) => setShipmentId(e.target.value)}
+                      className="max-w-[210px] rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                    >
+                      <option value="">-- Kéo SL từ Hồ sơ CONT (tùy chọn) --</option>
+                      {shipments.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.code} · {s.buyerName}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!shipmentId || pullingCont}
+                      onClick={() => handlePullFromCont(shipmentId)}
+                      className="rounded border border-sky-300 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-40"
+                    >
+                      {pullingCont ? "Đang kéo..." : "Kéo SL thực đóng"}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLines([
+                      ...lines,
+                      {
+                        itemName: "",
+                        specification: "",
+                        unitLabel: scope === "EXPORT" ? "MT" : "KG",
+                        quantity: "1",
+                        unitPrice: "0",
+                      },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 rounded border border-[#217d3d] px-2 py-1 text-[11px] font-semibold text-[#217d3d]"
+                >
+                  <Plus className="h-3 w-3" /> Thêm dòng
+                </button>
+              </div>
             </div>
 
             {lines.map((row, idx) => (
