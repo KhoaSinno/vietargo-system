@@ -1,7 +1,7 @@
 # VietArgo System — Implementation Roadmap & Phase Index
 
 > **Product:** VietArgo Export Management & 3D Container/Pallet Packing System (`app.vietargo.com`)  
-> **Architecture:** Unified All-in-One Next.js 15 (App Router) + PostgreSQL 16 + Prisma `6.19.3` + Self-Hosted VPS MinIO S3 *(with Dokploy S3 Off-Site Backup to Cloudflare R2)* + Client-Side Web Worker 3D Engine  
+> **Architecture:** Unified All-in-One Next.js 15 (App Router) + PostgreSQL 16 + Prisma `6.19.3` + Cloudflare R2 *(Public Media + Private Document Vault + Dokploy Daily DB Backups)* + Client-Side Web Worker 3D Engine  
 > **Reference Standards:** See [AGENTS.md](../../AGENTS.md) for engineering guardrails, brand tokens, and security rules.
 
 ---
@@ -24,7 +24,7 @@
 | **Phase 8.1** | [phase_8_1_3d_to_cont_bridge_ux_polish.md](./phase_8_1_3d_to_cont_bridge_ux_polish.md) | Workflow & UX Polish: direct `/xep-container` -> `"Lưu vào Hồ sơ CONT"` bridge (`packingPlanJson` + `plannedQty` sync), Tab 4 `CleanNumberInput` & Factory-to-Actuals sync, Admin Reset Password modal, and Live Carrier Tracking (`JSONCARGO_API_KEY` / `MAERSK_CONSUMER_KEY`) Dokploy runbook. | Done |
 | **Phase 9 (Demo)** | [phase_9_documents_contracts_commercial_demo.md](./phase_9_documents_contracts_commercial_demo.md) | *Superseded Client Prototype (Zero-DB):* Initial interactive prototype for Document Vault, Contracts, and QT/PI/CI in `localStorage`. | Superseded |
 | **Phase 9** | [phase_9_commercial_docs_banks_customers.md](./phase_9_commercial_docs_banks_customers.md) | **Production Commercial Docs, Customers & Banks:** Export (`Quotation -> Sales Contract -> PI -> CI` with Incoterms 2020, Deposit & Actual Received bank-shortfall override, EN Say-in-Words, 3×2 Required Docs), Domestic 6-page `TN` bundle (Dịch vụ / Mua / Bán + auto Bên A/B swap), editable `.docx` + A4 `.pdf` parity, RBAC Customer Directory, Company Bank Accounts, and inline Quick-Create modals. | Planned |
-| **Phase 10** | [phase_10_packaging_inventory_vault_accountant_storage.md](./phase_10_packaging_inventory_vault_accountant_storage.md) | **Packaging Inventory, Digital Vault, Accountant Role & VPS Storage:** Packaging Stock-In/Out (MOQ 5,000 linked to CONT Tab 2), Production Digital Vault with fast search, 4-Tier RBAC (`ACCOUNTANT` + Admin Deletion Approval Queue), Dual Tax Mode (`%` OR direct `VNĐ`), Local Charges color re-grouping (`O.F + Insurance` / `FOB`), Supplier/Location Dual Google Maps + Zalo copy, and VPS MinIO + Dokploy S3 R2 Off-Site Backup migration. | Planned |
+| **Phase 10** | [phase_10_packaging_inventory_vault_accountant_storage.md](./phase_10_packaging_inventory_vault_accountant_storage.md) | **Packaging Inventory, Digital Vault, Accountant Role & Private R2:** Packaging Stock-In/Out (MOQ 5,000 linked to CONT Tab 2), Production Digital Vault with fast search & Private Cloudflare R2 (`vietargo-vault`), 4-Tier RBAC (`ACCOUNTANT` + Admin Deletion Approval Queue), Dual Tax Mode (`%` OR direct `VNĐ`), Local Charges color re-grouping (`O.F + Insurance` / `FOB`), Supplier/Location Dual Google Maps + Zalo copy, and Dokploy Daily DB Backup to R2. | Planned |
 | **Phase 11** | [phase_11_electronic_loading_log_pallet_i18n_tracking.md](./phase_11_electronic_loading_log_pallet_i18n_tracking.md) | **Electronic Loading Log, 2-Page A4 Report, Pallet Upsell & Tracking:** Tab 4 row-by-row tally (`Hàng 1 -> Hàng cuối`, Truck Plate/Driver/Staff for `STAFF`), 2-Stage `9:16` photos (Before 4–6 + After 6 + Cargo), Separate 2-Page A4 Loading Report (VN + EN buyer-safe), `cm` default unit, Full-Pallet Upsell Advisor, Public VI/EN toggle, Top-3 shipping lines (Maersk/MSC/Hapag-Lloyd), Phaata schedules, and JSONCargo Live Tracking API. | Planned |
 
 ---
@@ -44,7 +44,7 @@ flowchart LR
     P7 --> P8["Phase 8<br/>Business Integrity · Full CRUD · CIF"]
     P8 --> P81["Phase 8.1<br/>3D-to-CONT Bridge · UX · Live Tracking"]
     P81 --> P9["Phase 9<br/>Commercial Docs (.docx/.pdf) · Customers · Banks"]
-    P9 --> P10["Phase 10<br/>Packaging Stock · Vault · Accountant · VPS MinIO"]
+    P9 --> P10["Phase 10<br/>Packaging Stock · Vault · Accountant · Private R2"]
     P10 --> P11["Phase 11<br/>Loading Log · 2-Page Report · Pallet Upsell · Tracking"]
 ```
 
@@ -78,7 +78,7 @@ Yes — all 4 phases deliver a **complete, responsive UI** split cleanly into **
   4. `Đóng hàng thực tế & Ảnh` *(All roles incl. `STAFF`)* — Electronic Loading Log (`Hàng 1 → Hàng cuối`), Truck Plate / Driver / Staff, 2-Stage `9:16` photos (Before 4–6 + After 6 + Cargo 1..N)
 - `/admin/shipments/[id]/print-boss`, `/print-loading` & `/print-loading-en` — **Separated Print-Ready A4 Reports** (Boss Costing Report vs. 2-Page VN/EN Container Loading Report with zero pricing).
 - `/admin/commercial` — **Commercial Documents Suite** (Export `QT / SC / PI / CI`, Domestic 6-page `TN` bundles, `.docx` + A4 `.pdf` exporters, Company Bank Accounts, Company Profile).
-- `/admin/documents` — **Digital Document Vault** (VPS MinIO private bucket, instant search by Customer/Supplier/Date/Contract No).
+- `/admin/documents` — **Digital Document Vault** (Private Cloudflare R2 bucket `vietargo-vault` streamed via authenticated API, instant search by Customer/Supplier/Date/Contract No).
 - `/admin/packaging` — **Packaging Inventory (`Kho Bao bì`)** (MOQ 5,000 stock-in, CONT auto stock-out ledger, low-stock alerts).
 - `/admin/approvals` — **Deletion Approval Queue** (`ADMIN` / `SUPER_ADMIN` review `ACCOUNTANT` delete requests).
 - `/admin/catalog` — **Master Data Management** (Customers [RBAC-protected], Suppliers & Loading Locations with Dual Google Maps + Zalo copy, Shipping Lines with Maersk/MSC/Hapag-Lloyd pinned, Products & Variants).
@@ -92,6 +92,6 @@ Yes — all 4 phases deliver a **complete, responsive UI** split cleanly into **
 | --- | --- | --- |
 | **All-in-One Next.js 15** | One codebase & deployment for public SEO tools, white-label tracking, and Admin CMS; halves maintenance overhead for an SME team. | Never block server routes with heavy 3D math or large photo uploads. |
 | **PostgreSQL + Prisma `6.19.3`** | ACID relational integrity for multi-supplier costing, `Decimal` precision for VND/USD/FX, and commodity-agnostic schema ready for fresh fruit expansion. | Keep Prisma pinned to `6.19.3`; never use `Float` for money. |
-| **VPS MinIO S3 + Dokploy R2 Backup** | Zero egress, `0 ms` internal Docker latency, full data sovereignty on company VPS for photos & scanned contracts, paired with automated daily encrypted off-site backups to Cloudflare R2 via Dokploy S3 Destinations. | Use separate internal (`R2_ENDPOINT`) vs public (`S3_PUBLIC_ENDPOINT`) clients for presigned URLs; store only relative `storageKey` in PostgreSQL. |
+| **Cloudflare R2 (Public + Private Vault)** | 10 GB free tier + `$0` egress, zero VPS RAM/SSD overhead, 99.999999999% durability; supports public `media.vietargo.com` for CONT photos, private `vietargo-vault` for scanned contracts, and Dokploy daily PostgreSQL backups. | Stream private vault files only via authenticated `GET /api/admin/vault/[id]/file` (never attach a public domain to `vietargo-vault`); store only relative `storageKey` in PostgreSQL. |
 | **Web Worker 3D Engine** | `$0` server CPU cost for public 3D packing traffic; keeps Three.js smooth at 60 FPS on desktop & warehouse tablets. | Keep `src/engine/` 100% pure TypeScript (zero DOM/React/Prisma imports). |
 | **No Redis / No BullMQ** | Intentionally omitted (YAGNI) — VietArgo's traffic & workload do not require distributed queues or Redis ops overhead. | Use PostgreSQL + 1-hour in-memory TTL cache for FX API calls. |

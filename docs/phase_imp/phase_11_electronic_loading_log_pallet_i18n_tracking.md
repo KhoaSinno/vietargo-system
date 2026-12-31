@@ -91,7 +91,7 @@ flowchart TB
 // supervisorName       String?
 // loadingStartedAt     DateTime?
 // loadingFinishedAt    DateTime?
-// loading3dSnapshotKey String?               // Optional 3D canvas screenshot stored in MinIO
+// loading3dSnapshotKey String?               // Optional 3D canvas screenshot stored in Cloudflare R2
 // loadingRows          ContainerLoadingRow[]
 
 model ContainerLoadingRow {

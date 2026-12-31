@@ -1,23 +1,26 @@
-# Phase 10 — Packaging Inventory, Digital Vault, Accountant Role, Dual Tax & VPS MinIO Storage
+# Phase 10 — Packaging Inventory, Digital Vault, Accountant Role, Dual Tax & Private R2 Storage
 
 > **Status:** Planned  
 > **Depends On:** Phase 9 (replaces the demo `/admin/documents` vault and extends Phase 1–8 RBAC, costing, catalog, and storage)  
-> **Source Specifications:** `docs/session/ss_31_12/ss.md` + user requirements (VPS storage migration + Dokploy S3 backup)
+> **Source Specifications:** `docs/session/ss_31_12/ss.md` + user decision (keep Cloudflare R2 for media & private document vault + Dokploy S3 PostgreSQL backups)
 
 ---
 
 ## 1. Module Goal & Architecture Diagram
 
-Deliver the five core back-office operational upgrades required for day-to-day VietArgo accounting, warehouse control, and self-hosted data sovereignty:
+Deliver the five core back-office operational upgrades required for day-to-day VietArgo accounting, warehouse control, and secure document archiving:
 
 1. **Packaging Inventory Module (`Kho Bao bì` — MOQ 5,000):** Track cartons & PP bags ordered in bulk (e.g., 5,000 pcs left at factory), linked directly to Shipment Tab 2 `"Giá bao bì"` so every exported container auto-deducts packaging stock and flags factory counting discrepancies.
-2. **Digital Document Vault (`Kho chứng từ số hóa`):** Production PostgreSQL + self-hosted VPS MinIO vault storing scanned signed contracts, Quotations, PIs, CIs, B/Ls, C/Os, Phyto, Fumi, and customs declarations with instant search by Customer/Supplier name, Date, Contract No, and Doc Type.
+2. **Digital Document Vault (`Kho chứng từ số hóa`):** Production PostgreSQL + **Private Cloudflare R2** vault storing scanned signed contracts, Quotations, PIs, CIs, B/Ls, C/Os, Phyto, Fumi, and customs declarations with instant search by Customer/Supplier name, Date, Contract No, and Doc Type.
 3. **4-Tier RBAC (`ACCOUNTANT` Role + Deletion Approval Workflow):** Grant `ACCOUNTANT` full View/Create/Edit access to costing, commercial docs, vault, and packaging inventory, while intercepting every critical `DELETE` action into a `DeletionRequest` queue that requires `ADMIN` or `SUPER_ADMIN` approval.
 4. **Costing & Master Data Refinements:**
    - **Dual Tax Mode (`%` OR direct `VNĐ` amount)** on **ALL** tax fields (Factory Cost, Packaging Cost, and Local Charges).
    - **Local Charges Re-grouping & Copy Fixes:** Move `Insurance` directly under `O.F` with one shared Ocean/Insurance color group; group `THC → Fumi + DHL waybill` into one `FOB` color group; fix `"Sì ke"` → `"Xì ke"`; rename Tab 1 `"Tổng quan & Vòng đời"` → `"Thông tin tổng quan"`.
    - **Supplier & Loading Location Dual Google Maps + Zalo Copy:** Store **2 Google Maps URLs** (`Vị trí kho đóng hàng` + `Vị trí trạm cân`) with a 1-click **"Copy gửi Zalo tài xế"** button.
-5. **VPS Self-Hosted MinIO Storage + Dokploy S3 Off-Site Backup:** Migrate object storage from Cloudflare R2 to a self-hosted S3-compatible **MinIO** container inside Dokploy on VietArgo's VPS (reusing `src/lib/storage.ts` AWS SDK v3), while configuring **Dokploy S3 Destinations → Cloudflare R2** for automated encrypted off-site backups of both PostgreSQL and MinIO data.
+5. **Cloudflare R2 Two-Bucket Architecture + Dokploy PostgreSQL Backup:** Keep existing **Cloudflare R2** (`$0` egress, 10 GB free tier, zero VPS RAM/SSD overhead) with:
+   - Existing public-read bucket (`R2_BUCKET_NAME`, served at `https://media.vietargo.com`) for container photos (`shipments/*`).
+   - Dedicated **Private R2 bucket** (`VAULT_BUCKET_NAME=vietargo-vault`, zero public domain / zero `r2.dev`) streamed exclusively through authenticated Next.js route `GET /api/admin/vault/[id]/file`.
+   - **Dokploy S3 Destinations → Cloudflare R2** (`vietargo-db-backups`) for automated daily PostgreSQL 16 database backups.
 
 ```mermaid
 flowchart TB
@@ -27,25 +30,26 @@ flowchart TB
         STF["STAFF<br/>Tab 4 Loading Log & Photos"]
     end
 
-    subgraph App["Next.js 15 App (Dokploy VPS)"]
+    subgraph App["Next.js 15 App (Dokploy)"]
         PKG["Packaging Inventory<br/>Stock-In (MOQ 5,000)<br/>Auto Stock-Out <- CONT Tab 2"]
-        VLT["Digital Document Vault<br/>Fast Search + Signed Download"]
+        VLT["Digital Document Vault<br/>Fast Search + Auth Stream Proxy"]
         DEL["Deletion Approval Queue<br/>/admin/approvals"]
         CST["Dual-Tax Costing Engine<br/>% OR Direct VNĐ + FOB/CIF Groups"]
     end
 
-    subgraph Storage["VPS Storage + Off-Site Backup"]
+    subgraph Storage["PostgreSQL + Cloudflare R2 (Zero Egress)"]
         PG["PostgreSQL 16<br/>(Dokploy Internal)"]
-        MINIO["MinIO S3 Container<br/>(VPS SSD Volume)<br/>media.vietargo.com"]
-        R2BAK["Cloudflare R2 (Backup Only)<br/>via Dokploy S3 Destination<br/>Daily Encrypted Off-Site Backup"]
+        R2PUB["Cloudflare R2 Public Bucket<br/>media.vietargo.com (CONT Photos)"]
+        R2PRIV["Cloudflare R2 Private Bucket<br/>vietargo-vault (Scanned Contracts/PDFs)"]
+        R2BAK["Cloudflare R2 Backup Bucket<br/>Dokploy Daily DB Backup"]
     end
 
     ACC -->|"Delete Request"| DEL
     SA -->|"Approve / Reject"| DEL
     App --> PG
-    VLT -->|"Upload WebP / PDF"| MINIO
-    PG -.->|"Dokploy Scheduled Backup"| R2BAK
-    MINIO -.->|"Cron rclone / mc mirror"| R2BAK
+    VLT -->|"Upload WebP / PDF<br/>Stream via requireRole"| R2PRIV
+    App -->|"CONT Photos (WebP)"| R2PUB
+    PG -.->|"Dokploy Scheduled S3 Backup"| R2BAK
 ```
 
 ---
@@ -58,7 +62,7 @@ flowchart TB
 | `src/lib/rbac.ts` | Edit | Upgrade to 4-tier RBAC (`SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT`, `STAFF`), add granular permissions (`vault:read`, `vault:write`, `packaging:manage`, `approval:review`, `record:delete_direct`), and Vietnamese label `"Kế toán"`. |
 | `src/lib/auth.ts` | Edit | Allow `ACCOUNTANT` in `verifySessionToken`. |
 | `src/lib/audit.ts` | Edit | Extend `SecurityAuditAction` union with `DELETION_REQUESTED`, `DELETION_APPROVED`, `DELETION_REJECTED`, `VAULT_UPLOADED`, `VAULT_DOWNLOADED`, `PACKAGING_LEDGER_UPDATED`. |
-| `src/lib/storage.ts` | Edit | Add `forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true"`, generic `S3_*` env aliases (backwards-compatible with `R2_*`), private vault upload (`uploadVaultFileBuffer` supporting PDF/WebP/DOCX/XLSX up to 25 MB), and authenticated stream reader (`getVaultObjectStream`) so private vault files NEVER need public bucket exposure. |
+| `src/lib/storage.ts` | Edit | Keep existing Cloudflare R2 AWS SDK v3 client (`R2_*` env vars); add `uploadVaultFileBuffer` (targeting private `VAULT_BUCKET_NAME` or `R2_BUCKET_NAME` fallback under `private-vault/<year>/<id>.<ext>`, supporting PDF/WebP/DOCX/XLSX up to 25 MB), `getVaultObjectStream` (server-side authenticated streaming), and `deleteVaultObject` (cleanup on approved delete). |
 | `src/lib/costing.ts` | Edit | Support `taxMode: "PERCENT" \| "FIXED_AMOUNT"` across Factory, Packaging, and Local Charges; reorder default 17 rows so `Insurance` sits at `sortOrder: 2` directly under `O.F` (`sortOrder: 1`), and `THC..DHL waybill` form one contiguous `LOCAL_FOB` block (`sortOrder: 3..17`). |
 | `src/lib/deletion-guard.ts` | Create | Central server helper `executeOrRequestDeletion()`: if caller is `ADMIN`/`SUPER_ADMIN`, executes delete transaction + audit log; if caller is `ACCOUNTANT`, creates a `PENDING` `DeletionRequest` and returns HTTP `202 Accepted` with `"Đã gửi yêu cầu duyệt xóa cho Admin"`. |
 | `src/app/api/admin/approvals/route.ts` | Create | `GET` pending/historical `DeletionRequest` items (`ADMIN`/`SUPER_ADMIN` see all; `ACCOUNTANT` sees own submissions). |
@@ -67,19 +71,18 @@ flowchart TB
 | `src/app/api/admin/packaging/[id]/ledger/route.ts` | Create | `GET`, `POST` (manual `STOCK_IN` for MOQ 5,000 print batch, `STOCK_OUT`, or `ADJUSTMENT` audit count). |
 | `src/app/api/admin/shipments/[id]/costs/route.ts` | Edit | Persist `taxMode` on factory/packaging items; when saving packaging items linked to a `packagingSkuId`, atomically sync idempotent `SHIPMENT_OUT` ledger entries in `PackagingLedgerEntry` (preventing double-deduction on re-save). |
 | `src/app/api/admin/shipments/[id]/charges/route.ts` | Edit | Persist `taxMode` (`PERCENT` / `FIXED_AMOUNT`) and `manualTaxAmount` on `ShipmentLocalCharge`. |
-| `src/app/api/admin/vault/route.ts` | Create | `GET` (fast multi-field search by `q` matching customer/supplier/docNumber/title, `docType`, `scope`, `dateFrom`, `dateTo`), `POST` (multipart upload -> image auto-converted to WebP via `sharp`, PDF/DOCX/XLSX validated by magic bytes -> stored in MinIO `vault/<year>/<id>.<ext>`). |
+| `src/app/api/admin/vault/route.ts` | Create | `GET` (fast multi-field search by `q` matching customer/supplier/docNumber/title, `docType`, `scope`, `dateFrom`, `dateTo`), `POST` (multipart upload -> image auto-converted to WebP via `sharp`, PDF/DOCX/XLSX validated by magic bytes -> stored in Private Cloudflare R2 `private-vault/<year>/<id>.<ext>`). |
 | `src/app/api/admin/vault/[id]/route.ts` | Create | `GET` (metadata), `PATCH` (update metadata), `DELETE` (uses `executeOrRequestDeletion` so `ACCOUNTANT` triggers approval). |
-| `src/app/api/admin/vault/[id]/file/route.ts` | Create | `GET` RBAC-authenticated same-origin streaming proxy (`Content-Disposition: inline` or `attachment`) reading from private MinIO bucket `vietargo-vault` over internal Docker network — keeps `vietargo-vault` 100% private and compatible with strict CSP (`default-src 'self'`). |
+| `src/app/api/admin/vault/[id]/file/route.ts` | Create | `GET` RBAC-authenticated same-origin streaming proxy (`Content-Disposition: inline` or `attachment`) reading from Private Cloudflare R2 (`VAULT_BUCKET_NAME`) — keeps sensitive contracts 100% private and compatible with strict CSP (`default-src 'self'`). |
 | `src/components/admin/PackagingInventoryManager.tsx` | Create | Full **Kho Bao bì** UI: SKU cards with remaining balance, low-stock alert badge, Stock-In modal (MOQ 5,000), Ledger history drawer showing which CONT consumed how many cartons/bags. |
 | `src/app/admin/packaging/page.tsx` | Create | RBAC page (`packaging:manage`) for Packaging Inventory. |
-| `src/components/admin/DocumentsVaultClient.tsx` | Create | Production replacement for `DocumentsVaultDemo.tsx`: fast search bar + 1-click Copy buttons from Customer/Supplier directory, date/type filters, real MinIO file upload (auto-WebP for scans, native PDF), inline preview lightbox, and Accountant delete-request feedback. |
+| `src/components/admin/DocumentsVaultClient.tsx` | Create | Production replacement for `DocumentsVaultDemo.tsx`: fast search bar + 1-click Copy buttons from Customer/Supplier directory, date/type filters, real Cloudflare R2 file upload (auto-WebP for scans, native PDF), inline preview lightbox, and Accountant delete-request feedback. |
 | `src/app/admin/documents/page.tsx` | Edit | Mount `DocumentsVaultClient` hydrated from PostgreSQL. |
 | `src/components/admin/DeletionApprovalsClient.tsx` | Create | Admin approval queue showing requester, target entity summary, reason, timestamp, and **Duyệt xóa / Từ chối** actions. |
 | `src/app/admin/approvals/page.tsx` | Create | `ADMIN`/`SUPER_ADMIN` approval dashboard (with pending badge count in `AdminSidebar.tsx`). |
 | `src/components/admin/ShipmentWorkspace.tsx` | Edit | Rename Tab 1 to **`"Thông tin tổng quan"`**; add Dual Tax Mode (`%` / `VNĐ`) toggle on Tab 2 (Factory + Packaging) & Tab 3 (Local Charges); link Tab 2 Packaging row to `PackagingSku` dropdown showing live remaining stock; group Tab 3 table visually into **Cước biển & Bảo hiểm (`O.F + Insurance`)** (blue/sky group) and **Chi phí nội địa FOB (`THC → Fumi + DHL waybill`)** (emerald/green group) with a final Summary Review card. |
 | `src/components/admin/CatalogManager.tsx` | Edit | Add `warehouseMapUrl` (`Vị trí kho đóng hàng`) & `weighbridgeMapUrl` (`Vị trí trạm cân`) to Suppliers & Loading Locations + 1-click **"Copy gửi Zalo"** button; fix `"Sì ke"` → `"Xì ke"` across seed & UI copy. |
 | `src/components/admin/AdminSidebar.tsx` | Edit | Add **Kho Bao bì**, **Duyệt yêu cầu xóa** (with live pending count badge for Admin/Super Admin), and show/hide tabs properly for `ACCOUNTANT`. |
-| `next.config.ts` | Edit | Ensure CSP `img-src` & `connect-src` allow the VPS MinIO media domain (`https://media.vietargo.com` or `MEDIA_CDN_BASE_URL`). |
 
 ---
 
@@ -183,7 +186,7 @@ model VaultDocument {
   docDate          DateTime      @default(now())
   expiryDate       DateTime?     // Optional for MSDS / Phytosanitary / Contract end date
   isSensitive      Boolean       @default(false) // Restrict from STAFF
-  storageKey       String        // Relative S3/MinIO key: vault/2026/<id>.pdf or .webp
+  storageKey       String        // Relative Cloudflare R2 key: private-vault/2026/<id>.pdf or .webp
   originalFileName String
   mimeType         String
   fileSizeBytes    Int
@@ -272,83 +275,36 @@ For every cost item (Factory, Packaging, and Local Charge):
 ### Part C — Packaging Inventory (`Kho Bao bì`) & Digital Vault (`Kho chứng từ`)
 8. Build `/api/admin/packaging` + `/admin/packaging` UI (`PackagingInventoryManager.tsx`).
 9. In `POST/PUT /api/admin/shipments/[id]/costs`, whenever a packaging item references `packagingSkuId`, replace previous `SHIPMENT_OUT` ledger rows for that `shipmentId` inside a single Prisma transaction so editing Tab 2 never double-deducts stock.
-10. Upgrade `src/lib/storage.ts` to support generic S3 / MinIO (`forcePathStyle: true`) + Vault uploads (images auto-converted to WebP via `sharp`, PDF/DOCX/XLSX checked via magic bytes up to 25 MB, served via 5-minute presigned `GET` URLs).
-11. Build `/api/admin/vault` + replace `DocumentsVaultDemo.tsx` with `DocumentsVaultClient.tsx`.
+10. Extend `src/lib/storage.ts` on top of existing Cloudflare R2 (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) with `uploadVaultFileBuffer`, `getVaultObjectStream`, and `deleteVaultObject` (images auto-converted to WebP via `sharp`, PDF/DOCX/XLSX checked via magic bytes up to 25 MB, stored in private `VAULT_BUCKET_NAME` and streamed via authenticated `GET /api/admin/vault/[id]/file`).
+11. Build `/api/admin/vault` + `/api/admin/vault/[id]/file` + replace `DocumentsVaultDemo.tsx` with `DocumentsVaultClient.tsx`.
 
-### Part D — VPS Self-Hosted MinIO Deployment & Dokploy S3 Off-Site Backup Runbook
+### Part D — Cloudflare R2 Private Vault Setup & Dokploy PostgreSQL Backup Runbook
 
-#### 1. VPS Pre-Flight Check (Run via SSH or Dokploy Terminal BEFORE deploying MinIO)
-```bash
-# Check RAM, Disk Space, CPU cores, and current Docker usage in one command
-free -h && echo "---DISK---" && df -h / && echo "---CPU---" && nproc && echo "---DOCKER---" && docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
-```
-- **Minimum Safe Thresholds for All-in-One VPS (Next.js + PostgreSQL 16 + MinIO):**
-  - **RAM:** `>= 4 GB` total (with `>= 1 GB` available before MinIO; MinIO idles at `~120–250 MB` RAM and spikes to `~400 MB` during heavy uploads). If VPS has only `2 GB` RAM, add `2 GB` swap OR stay on Cloudflare R2 (`10 GB` free).
-  - **SSD Free Space:** `>= 25–30 GB` free on `/` (1 CONT with 12 WebP photos ≈ `2–3 MB`, scanned contracts ≈ `1–5 MB` each → 1,000 CONTs ≈ `~8 GB` total).
-  - **CPU:** `>= 2 vCPU`.
+> **Zero VPS Overhead:** Keeping Cloudflare R2 requires **0 MB VPS RAM**, **0 GB VPS SSD**, and **zero DNS changes** (`https://media.vietargo.com` stays untouched).
 
-#### 2. Deploy MinIO Service inside Dokploy (Same Project as `vietargo-web`)
-1. In Dokploy → Project `vietargo-system` → **Create Service → Docker Compose** (name: `vietargo-minio`):
-   ```yaml
-   services:
-     minio:
-       image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-       container_name: vietargo-minio
-       command: server /data --console-address ":9001"
-       restart: unless-stopped
-       environment:
-         MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-         MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-         MINIO_BROWSER_REDIRECT_URL: https://s3-console.vietargo.com
-       volumes:
-         - minio_data:/data
-       networks:
-         - dokploy-network
-       healthcheck:
-         test: ["CMD", "mc", "ready", "local"]
-         interval: 30s
-         timeout: 10s
-         retries: 3
-   volumes:
-     minio_data:
-   networks:
-     dokploy-network:
-       external: true
+#### 1. Create Dedicated Private R2 Bucket for Sensitive Documents (Recommended — 1 Minute)
+1. In **Cloudflare Dashboard → R2 Object Storage → Create bucket**:
+   - Bucket name: `vietargo-vault`
+   - **Do NOT attach any custom domain** and keep **`r2.dev` Public Access DISABLED** (100% private).
+2. Ensure your existing R2 API Token has **Object Read & Write** permissions on both `vietargo-media` and `vietargo-vault` (or create a scoped token for both buckets).
+3. In **Dokploy → `vietargo-web` → Environment**, add **1 single env var** (all existing `R2_*` vars remain unchanged):
+   ```env
+   VAULT_BUCKET_NAME=vietargo-vault
    ```
-   > **Dokploy Network Note:** Attaching `dokploy-network` (`external: true`) guarantees `vietargo-web` can resolve `http://vietargo-minio:9000` over Docker's private internal network with `0 ms` latency and without exposing port `9000` directly to the host firewall.
-2. Attach **2 Domains** in Dokploy Traefik:
-   - `media.vietargo.com` → port `9000` (S3 API & public media CDN with HTTPS Let's Encrypt).
-   - `s3-console.vietargo.com` → port `9001` (MinIO Admin Console — protect with strong password).
-3. Inside MinIO Console (`https://s3-console.vietargo.com`):
-   - Create **2 buckets**:
-     1. `vietargo-media` → **Public Read (download-only)** for `shipments/*` container photos (zero auth overhead for A4 print views).
-     2. `vietargo-vault` → **Private** for sensitive contracts, invoices, B/Ls, and customs scans (only accessible via 5-min presigned URLs from authenticated API).
-   - Create a dedicated **Service Account Access Key & Secret Key** scoped only to those two buckets (never put `MINIO_ROOT_PASSWORD` in Next.js env!).
+   > **Graceful Fallback:** If `VAULT_BUCKET_NAME` is not set yet, `src/lib/storage.ts` logs a warning and falls back to `R2_BUCKET_NAME` under a non-guessable UUID key `private-vault/<year>/<cuid>-<randomHex>.<ext>`, though using a separate private `vietargo-vault` bucket is strongly recommended for production compliance.
 
-#### 3. Switch Next.js Environment Variables in Dokploy (`vietargo-web`)
-```env
-# S3 / MinIO Self-Hosted on VPS (Internal Docker network = 0ms latency, $0 egress)
-R2_ENDPOINT=http://vietargo-minio:9000
-S3_PUBLIC_ENDPOINT=https://media.vietargo.com
-S3_FORCE_PATH_STYLE=true
-R2_ACCESS_KEY_ID=<minio-service-account-key>
-R2_SECRET_ACCESS_KEY=<minio-service-account-secret>
-R2_BUCKET_NAME=vietargo-media
-VAULT_BUCKET_NAME=vietargo-vault
-MEDIA_CDN_BASE_URL=https://media.vietargo.com/vietargo-media
-```
-> **Existing Photos Migration:** Run `mc mirror r2/vietargo-media local/vietargo-media` once to copy all existing Cloudflare R2 photos onto the VPS MinIO volume with identical `storageKey` paths (zero DB rows need changing!).
-
-#### 4. Configure Automated Off-Site Backups via Dokploy S3 Destinations → Cloudflare R2
-> **Critical Rule:** Storing primary media on the same VPS as PostgreSQL is fast and free, **ONLY IF** off-site backups run automatically so a VPS disk failure cannot destroy contracts or photos.
-1. In **Dokploy → Settings → S3 Destinations → Add Destination**:
-   - Name: `Cloudflare-R2-Offsite-Backup`
-   - Provider: `Cloudflare R2` (using your existing free 10 GB R2 bucket `vietargo-backups`)
+#### 2. Configure Automated Daily PostgreSQL Backups via Dokploy S3 Destinations → Cloudflare R2
+1. In Cloudflare R2, create one private bucket `vietargo-db-backups` (zero public access).
+2. In **Dokploy → Settings → S3 Destinations → Add Destination**:
+   - Name: `Cloudflare-R2-DB-Backup`
+   - Bucket: `vietargo-db-backups`
+   - Region: `auto`
    - Endpoint: `https://<account-id>.r2.cloudflarestorage.com`
-2. In **Dokploy → PostgreSQL Service → Backups**:
-   - Enable daily cron `0 2 * * *` (02:00 VN time) → Destination `Cloudflare-R2-Offsite-Backup`, Keep Last `14` backups.
-3. In **Dokploy → Schedules (or VPS cron)** for MinIO volume off-site sync:
-   - Daily `0 3 * * *`: run `mc mirror --overwrite local/vietargo-vault r2-backup/vietargo-backups/vault && mc mirror --overwrite local/vietargo-media r2-backup/vietargo-backups/media`.
+   - Access Key / Secret Key: your R2 S3 API credentials
+3. In **Dokploy → PostgreSQL Service → Backups → Add Backup**:
+   - Schedule: `0 2 * * *` (02:00 VN time daily)
+   - Destination: `Cloudflare-R2-DB-Backup`
+   - Keep Latest: `14` backups
 
 ---
 
@@ -356,7 +312,7 @@ MEDIA_CDN_BASE_URL=https://media.vietargo.com/vietargo-media
 
 - **Accountant Deletion Bypass Prevention:** Enforce `executeOrRequestDeletion()` strictly on the **server API route** — never rely on hiding a Delete button in React. Even if an `ACCOUNTANT` crafts a direct `DELETE` HTTP request, the server intercepts it and creates a `DeletionRequest` (`202 Accepted`).
 - **Vault File Magic-Byte Validation:** Inspect actual file magic bytes (`%PDF-`, ZIP PK header for `.docx`/`.xlsx`, PNG/JPEG/WebP signatures) on upload — reject `.exe`, `.html`, `.svg`, or `.js` files masquerading as PDFs to prevent Stored XSS.
-- **MinIO Presigned URL Hostname Pitfall:** When Next.js talks to MinIO over internal Docker network (`http://vietargo-minio:9000`), presigned URLs generated with that internal endpoint will fail in the user's browser! Always instantiate a separate `publicS3Client` using `S3_PUBLIC_ENDPOINT=https://media.vietargo.com` exclusively for `getSignedUrl(...)`, while server-side `PutObjectCommand` uses the fast internal endpoint.
+- **Private Bucket Isolation (`vietargo-vault`):** NEVER expose `vietargo-vault` via `media.vietargo.com` or `r2.dev`. Always stream sensitive scanned contracts/invoices through `GET /api/admin/vault/[id]/file` which verifies `requireRole`, enforces `isSensitive` (`STAFF` blocked from sensitive docs), and sets `Cache-Control: private, no-store` + `X-Content-Type-Options: nosniff`.
 - **Packaging Stock Idempotency:** Never blindly `CREATE` a `-qty` ledger entry every time a user clicks "Save" on Tab 2. Always reconcile (`deleteMany({ where: { shipmentId, entryType: "SHIPMENT_OUT" } })` + re-insert inside `prisma.$transaction`) so repeated edits keep exact balance.
 
 ---
@@ -378,5 +334,5 @@ pnpm build
 - [ ] Tab 3 Local Charges displays `O.F` + `Insurance` together at the top in one color group and `THC → Fumi + DHL waybill` together in the FOB color group; `"Xì ke"` spelling and `"Thông tin tổng quan"` tab name are applied.
 - [ ] Packaging Stock-In (`+5,000`) minus CONT Tab 2 usage (`-2,180`) shows exact remaining balance `2,820`, and editing Tab 2 to `2,200` cleanly adjusts balance to `2,800` (no double deduction).
 - [ ] Suppliers & Loading Locations save both Google Maps links (Warehouse + Weighbridge) and the 1-click Zalo Copy button copies formatted text + both URLs.
-- [ ] Vault upload converts scan images to WebP, stores PDFs in private MinIO bucket `vietargo-vault`, searches instantaneously by Customer/Supplier name or Contract No, and serves previews via 5-min presigned HTTPS URLs.
-- [ ] Dokploy daily PostgreSQL backup and MinIO mirror to Cloudflare R2 both succeed with zero errors.
+- [ ] Vault upload converts scan images to WebP, stores PDFs in Private Cloudflare R2 (`vietargo-vault`), searches instantaneously by Customer/Supplier name or Contract No, and previews cleanly inline via authenticated `GET /api/admin/vault/[id]/file` (while unauthenticated requests return `401` and `STAFF` requests on `isSensitive` docs return `403`).
+- [ ] Dokploy daily PostgreSQL backup to Cloudflare R2 (`vietargo-db-backups`) succeeds with zero errors.
