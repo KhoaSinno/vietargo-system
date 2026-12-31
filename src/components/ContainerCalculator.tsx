@@ -123,13 +123,17 @@ export function ContainerCalculator() {
   // Authenticated 3D-to-CONT save bridge (hidden for public visitors)
   const [isAuthed, setIsAuthed] = useState(false);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveContTab, setSaveContTab] = useState<"create" | "existing">("create");
+  const [newBuyerName, setNewBuyerName] = useState("");
+  const [newPolPort, setNewPolPort] = useState("HCM");
+  const [newPodPort, setNewPodPort] = useState("");
   const [activeShipments, setActiveShipments] = useState<
     { id: string; code: string; buyerName: string; stage: string }[]
   >([]);
   const [selectedShipmentId, setSelectedShipmentId] = useState("");
   const [syncPlannedItems, setSyncPlannedItems] = useState(true);
   const [savingToCont, setSavingToCont] = useState(false);
-  const [saveContMsg, setSaveContMsg] = useState<{ type: "ok" | "err"; text: string; shipmentId?: string } | null>(null);
+  const [saveContMsg, setSaveContMsg] = useState<{ type: "ok" | "err"; text: string; shipmentId?: string; code?: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -146,6 +150,7 @@ export function ContainerCalculator() {
 
   const openSaveToContModal = async () => {
     setSaveContMsg(null);
+    setSaveContTab("create");
     setSaveModalOpen(true);
     const res = await apiFetch<{
       shipments: { id: string; code: string; buyerName: string; stage: string }[];
@@ -159,10 +164,51 @@ export function ContainerCalculator() {
   };
 
   const handleSaveToCont = async () => {
-    if (!selectedShipmentId || !result) return;
+    if (!result) return;
+    if (saveContTab === "create" && newBuyerName.trim().length < 2) {
+      setSaveContMsg({ type: "err", text: "Vui lòng nhập tên khách hàng (tối thiểu 2 ký tự)." });
+      return;
+    }
+    if (saveContTab === "existing" && !selectedShipmentId) {
+      setSaveContMsg({ type: "err", text: "Vui lòng chọn hồ sơ CONT có sẵn." });
+      return;
+    }
+
     setSavingToCont(true);
     setSaveContMsg(null);
     try {
+      const containerType = result.containers[0]?.spec.id || "40HC";
+      const containerCount = Math.max(1, result.containers.length);
+      let targetShipmentId = selectedShipmentId;
+      let createdCode: string | undefined;
+
+      if (saveContTab === "create") {
+        const createRes = await apiFetch<{ shipment: { id: string; code: string } }>(
+          "/api/admin/shipments",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              buyerName: newBuyerName.trim(),
+              commodityType: cargoMode === "charcoal" ? "CHARCOAL" : "GENERAL",
+              charcoalNylonWrap: cargoMode === "charcoal",
+              containerCount,
+              containerType,
+              polPort: newPolPort.trim() || "HCM",
+              podPort: newPodPort.trim() || undefined,
+            }),
+          },
+        );
+        if (!createRes.ok || !createRes.data?.shipment?.id) {
+          setSaveContMsg({
+            type: "err",
+            text: createRes.error || "Không thể khởi tạo hồ sơ CONT mới",
+          });
+          return;
+        }
+        targetShipmentId = createRes.data.shipment.id;
+        createdCode = createRes.data.shipment.code;
+      }
+
       const weightBySku = new Map(items.map((it) => [it.id, it.weightKg]));
       const plannedContainers = result.containers.map((c, idx) => ({
         seqNo: idx + 1,
@@ -173,13 +219,13 @@ export function ContainerCalculator() {
         })),
       }));
 
-      const res = await apiFetch(`/api/admin/shipments/${selectedShipmentId}/packing`, {
+      const res = await apiFetch(`/api/admin/shipments/${targetShipmentId}/packing`, {
         method: "PATCH",
         body: JSON.stringify({
           cargoMode,
-          containerType: result.containers[0]?.spec.id || "40HC",
-          containerCount: Math.max(1, result.containers.length),
-          syncPlannedItems,
+          containerType,
+          containerCount,
+          syncPlannedItems: saveContTab === "create" ? true : syncPlannedItems,
           plannedContainers,
           packingPlanJson: {
             savedAt: new Date().toISOString(),
@@ -203,10 +249,19 @@ export function ContainerCalculator() {
         setSaveContMsg({ type: "err", text: res.error || "Không thể lưu phương án 3D" });
         return;
       }
+
+      if (saveContTab === "create") {
+        setNewBuyerName("");
+        setNewPodPort("");
+      }
+
       setSaveContMsg({
         type: "ok",
-        text: "Đã lưu phương án 3D và đồng bộ số lượng dự kiến vào hồ sơ CONT.",
-        shipmentId: selectedShipmentId,
+        text: createdCode
+          ? `Đã khởi tạo mới hồ sơ ${createdCode} kèm 17 dòng chi phí, tỷ giá dự toán và sản lượng 3D!`
+          : "Đã cập nhật phương án 3D và đồng bộ số lượng dự kiến vào hồ sơ CONT.",
+        shipmentId: targetShipmentId,
+        code: createdCode,
       });
     } finally {
       setSavingToCont(false);
@@ -648,47 +703,144 @@ export function ContainerCalculator() {
         </div>
       </div>
 
-      {/* Authenticated Save 3D Plan to CONT Modal */}
+      {/* Authenticated Save 3D Plan to CONT Modal (Create New OR Attach to Existing) */}
       <Modal
         open={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
         title="Lưu phương án 3D vào Hồ sơ CONT"
-        subtitle="Gắn kết quả xếp container 3D và đồng bộ sản lượng dự kiến sang Tab 4 của hồ sơ"
+        subtitle={
+          result
+            ? `Phương án hiện tại: ${result.containers.length} × ${result.containers[0]?.spec.shortName || "40' HC"} · ${fmtInt(result.totalPlacedBoxes)} kiện · ${fmt(result.totalWeightKg / 1000, 2)} tấn`
+            : undefined
+        }
       >
         <div className="space-y-3.5 text-xs">
+          {/* Mode Switcher: Create New (Default) vs Existing */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#d6cfc2] bg-[#fffbf6] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setSaveContTab("create");
+                setSaveContMsg(null);
+              }}
+              className={`rounded-md py-1.5 text-xs font-bold transition ${
+                saveContTab === "create"
+                  ? "bg-[#217d3d] text-white"
+                  : "text-slate-600 hover:text-[#0d1b2a]"
+              }`}
+            >
+              + Khởi tạo CONT mới
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSaveContTab("existing");
+                setSaveContMsg(null);
+              }}
+              className={`rounded-md py-1.5 text-xs font-bold transition ${
+                saveContTab === "existing"
+                  ? "bg-[#0d1b2a] text-white"
+                  : "text-slate-600 hover:text-[#0d1b2a]"
+              }`}
+            >
+              Gắn vào hồ sơ có sẵn ({activeShipments.length})
+            </button>
+          </div>
+
           {saveContMsg && (
             <div
-              className={`rounded-lg border px-3 py-2 font-semibold ${
+              className={`rounded-lg border px-3 py-2.5 font-semibold ${
                 saveContMsg.type === "ok"
                   ? "border-[#cbe3d4] bg-[#eef7f1] text-[#1f5c3a]"
                   : "border-red-200 bg-red-50 text-red-800"
               }`}
             >
-              {saveContMsg.text}
+              <div>{saveContMsg.text}</div>
               {saveContMsg.shipmentId && (
                 <Link
                   href={`/admin/shipments/${saveContMsg.shipmentId}`}
-                  className="ml-2 underline"
+                  className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#217d3d] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1a6531]"
                 >
-                  Mở hồ sơ ngay →
+                  Mở hồ sơ {saveContMsg.code || "CONT"} ngay →
                 </Link>
               )}
             </div>
           )}
 
-          {activeShipments.length === 0 ? (
-            <p className="text-slate-500">
-              Chưa có hồ sơ CONT nào. Bạn có thể{" "}
-              <Link href="/admin/shipments/new" className="font-bold text-[#217d3d] underline">
-                khởi tạo CONT mới
-              </Link>{" "}
-              trước.
-            </p>
-          ) : (
-            <>
+          {saveContTab === "create" ? (
+            <div className="space-y-3">
               <div>
                 <label className="mb-1 block font-bold text-slate-600">
-                  Chọn hồ sơ CONT
+                  Tên khách hàng <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={newBuyerName}
+                  onChange={(e) => setNewBuyerName(e.target.value)}
+                  placeholder="VD: Al-Noor Trading (Dubai)"
+                  className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600">
+                    Cảng đi (POL)
+                  </label>
+                  <input
+                    type="text"
+                    value={newPolPort}
+                    onChange={(e) => setNewPolPort(e.target.value)}
+                    placeholder="HCM"
+                    className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600">
+                    Cảng đến (POD)
+                  </label>
+                  <input
+                    type="text"
+                    value={newPodPort}
+                    onChange={(e) => setNewPodPort(e.target.value)}
+                    placeholder="VD: JEBEL ALI"
+                    className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#e9e2d5] bg-[#fffbf6] p-2.5 text-[11px] text-slate-600">
+                Tự động sinh mã lô <strong>VA-{new Date().getFullYear()}-XXX</strong>, khởi tạo sẵn{" "}
+                <strong>{result?.containers.length || 1} × {result?.containers[0]?.spec.shortName || "40' HC"}</strong>,{" "}
+                tỷ giá dự toán hôm nay, 17 dòng chi phí nội địa và sản lượng 3D dự kiến.
+              </div>
+              <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setSaveModalOpen(false)}
+                  className="rounded-full border border-[#d6cfc2] px-4 py-2 font-bold text-slate-600"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  disabled={savingToCont || newBuyerName.trim().length < 2}
+                  onClick={handleSaveToCont}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 font-bold text-white hover:bg-[#1a6531] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingToCont ? "Đang khởi tạo..." : "Khởi tạo & Lưu hồ sơ CONT"}
+                </button>
+              </div>
+            </div>
+          ) : activeShipments.length === 0 ? (
+            <p className="py-3 text-center text-slate-500">
+              Chưa có hồ sơ CONT nào. Hãy chuyển sang tab{" "}
+              <strong>+ Khởi tạo CONT mới</strong> ở trên.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block font-bold text-slate-600">
+                  Chọn hồ sơ CONT có sẵn
                 </label>
                 <select
                   value={selectedShipmentId}
@@ -728,10 +880,10 @@ export function ContainerCalculator() {
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 font-bold text-white hover:bg-[#1a6531] disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  {savingToCont ? "Đang lưu..." : "Lưu phương án 3D"}
+                  {savingToCont ? "Đang lưu..." : "Cập nhật phương án 3D"}
                 </button>
               </div>
-            </>
+            </div>
           )}
         </div>
       </Modal>
