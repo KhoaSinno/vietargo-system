@@ -301,3 +301,182 @@ model SecurityAuditLog {
   @@index([actorId, createdAt(sort: Desc)])
   @@index([targetType, targetId])
 }
+
+// =============================================================================
+// Phase 9: Commercial Documents Engine, Customers & Company Bank Accounts
+// =============================================================================
+
+enum DocumentScope {
+  EXPORT
+  DOMESTIC
+}
+
+enum CommercialDocType {
+  PRICE_QUOTATION
+  PROFORMA_INVOICE
+  COMMERCIAL_INVOICE
+  SALES_CONTRACT
+  DOMESTIC_BUNDLE
+}
+
+enum DomesticCategory {
+  SERVICE_BUY
+  GOODS_BUY
+  GOODS_SELL
+}
+
+enum CommercialDocStatus {
+  DRAFT
+  ISSUED
+  SIGNED
+  CANCELLED
+}
+
+enum PaymentMethodCode {
+  TT
+  LC
+  DOMESTIC_TRANSFER
+}
+
+model CompanyProfile {
+  id                    String   @id @default("vietargo-default")
+  nameEn                String
+  nameVn                String
+  addressEn             String
+  addressVn             String
+  taxId                 String
+  phone                 String
+  email                 String
+  website               String
+  attnName              String
+  representativeNameVn  String
+  representativeNameEn  String
+  representativeTitleEn String
+  representativeTitleVn String
+  repIdCardNo           String?
+  repIdCardDate         String?
+  repIdCardPlace        String?
+  updatedAt             DateTime @updatedAt
+}
+
+model CompanyBankAccount {
+  id              String               @id @default(cuid())
+  label           String
+  bankNameEn      String
+  bankNameVn      String?
+  branchName      String?
+  beneficiaryEn   String
+  beneficiaryVn   String?
+  accountNumber   String
+  currency        CurrencyCode         @default(USD)
+  swiftCode       String?
+  bankAddressEn   String?
+  bankAddressVn   String?
+  isDefaultExport Boolean              @default(false)
+  isDefaultVnd    Boolean              @default(false)
+  isActive        Boolean              @default(true)
+  documents       CommercialDocument[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+}
+
+model Customer {
+  id                   String               @id @default(cuid())
+  companyName          String
+  address              String
+  representativeName   String
+  phone                String
+  customerScope        DocumentScope        @default(EXPORT)
+  country              String?
+  email                String?
+  website              String?
+  taxOrRegNumber       String?
+  repTitle             String?
+  repIdCardNo          String?
+  repIdCardDate        String?
+  repIdCardPlace       String?
+  businessRegFirstDate String?
+  notes                String?
+  documents            CommercialDocument[]
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([companyName])
+  @@index([customerScope])
+}
+
+model CommercialDocument {
+  id                    String                   @id @default(cuid())
+  docNumber             String                   @unique
+  scope                 DocumentScope
+  docType               CommercialDocType
+  domesticCategory      DomesticCategory?
+  vietArgoSide          String                   @default("SELLER")
+  status                CommercialDocStatus      @default(DRAFT)
+  issueDate             DateTime                 @default(now())
+  validUntilDate        DateTime?
+
+  customerId            String?
+  customer              Customer?                @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplierId            String?
+  shipmentId            String?
+  parentDocId           String?
+  bankAccountId         String?
+  bankAccount           CompanyBankAccount?      @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+
+  counterpartySnapshot  Json
+
+  incoterm              String                   @default("FOB")
+  portOfLoading         String?                  @default("HO CHI MINH PORT, VIETNAM")
+  portOfDischarge       String?
+  placeOfDelivery       String?
+  vesselVoyageFlag      String?
+  countryOfOrigin       String                   @default("Vietnam")
+  goodsDescription      String?
+  notifyParty           String?
+  paymentMethod         PaymentMethodCode        @default(TT)
+  paymentTermText       String?
+  paymentDays           Int?
+
+  requiredDocsJson      Json?
+  clausesJson           Json?
+
+  currency              CurrencyCode             @default(USD)
+  subtotalAmount        Decimal                  @db.Decimal(14, 2)
+  taxMode               String                   @default("PERCENT")
+  taxValue              Decimal                  @default(0) @db.Decimal(14, 2)
+  taxAmount             Decimal                  @default(0) @db.Decimal(14, 2)
+  totalAmount           Decimal                  @db.Decimal(14, 2)
+
+  depositMode           String                   @default("PERCENT")
+  depositRateOrFixed    Decimal                  @default(0) @db.Decimal(14, 2)
+  depositExpectedAmount Decimal                  @default(0) @db.Decimal(14, 2)
+  overrideDepositActual Boolean                  @default(false)
+  depositActualReceived Decimal?                 @db.Decimal(14, 2)
+  balanceDueAmount      Decimal                  @default(0) @db.Decimal(14, 2)
+
+  showSampleStamp       Boolean                  @default(false)
+  notes                 String?
+
+  lines                 CommercialDocumentLine[]
+  createdById           String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+
+  @@index([scope, docType, issueDate(sort: Desc)])
+  @@index([customerId])
+  @@index([shipmentId])
+}
+
+model CommercialDocumentLine {
+  id            String             @id @default(cuid())
+  documentId    String
+  document      CommercialDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  sortOrder     Int
+  itemName      String
+  specification String?
+  unitLabel     String             @default("MT")
+  quantity      Decimal            @db.Decimal(12, 3)
+  unitPrice     Decimal            @db.Decimal(14, 2)
+  lineTotal     Decimal            @db.Decimal(14, 2)
+}

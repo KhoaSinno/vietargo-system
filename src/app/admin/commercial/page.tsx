@@ -2,7 +2,7 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
-import { CommercialDocsDemo } from "@/components/admin/CommercialDocsDemo";
+import { CommercialWorkspace } from "@/components/admin/CommercialWorkspace";
 
 export const dynamic = "force-dynamic";
 
@@ -13,5 +13,5 @@ export default async function AdminCommercialPage() {
     redirect("/admin");
   }
 
-  return <CommercialDocsDemo />;
+  return <CommercialWorkspace />;
 }

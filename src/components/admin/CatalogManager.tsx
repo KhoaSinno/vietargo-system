@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Package, Pencil, Plus, RefreshCw, Ship, Trash2, Truck } from "lucide-react";
+import { MapPin, Package, Pencil, Plus, RefreshCw, Ship, Trash2, Truck, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
+import { CustomersTab } from "./CustomersTab";
 
 interface SupplierRow {
   id: string;
@@ -44,7 +45,7 @@ interface CategoryRow {
   }[];
 }
 
-type TabId = "suppliers" | "products" | "shippingLines" | "locations";
+type TabId = "customers" | "suppliers" | "products" | "shippingLines" | "locations";
 
 export function CatalogManager() {
   const router = useRouter();
@@ -212,6 +213,7 @@ export function CatalogManager() {
       <div className="flex flex-wrap gap-2">
         {(
           [
+            ["customers", "Khách hàng", Users],
             ["shippingLines", `Hãng tàu (${shippingLines.length})`, Ship],
             ["suppliers", `Nhà cung cấp (${suppliers.length})`, Truck],
             ["products", "Sản phẩm & Biến thể", Package],
@@ -240,6 +242,13 @@ export function CatalogManager() {
         </div>
       ) : (
         <>
+          {/* TAB: CUSTOMERS (Phase 9) */}
+          {tab === "customers" && (
+            <div className="rounded-xl border border-[#e9e2d5] bg-white p-5">
+              <CustomersTab />
+            </div>
+          )}
+
           {/* TAB: SHIPPING LINES */}
           {tab === "shippingLines" && (
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
