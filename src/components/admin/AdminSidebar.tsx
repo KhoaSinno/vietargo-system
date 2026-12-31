@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Database,
+  FileSignature,
+  FolderArchive,
   LayoutDashboard,
   LogOut,
   Package,
@@ -34,6 +36,18 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
       label: "Hồ sơ CONT",
       icon: Package,
       show: true,
+    },
+    {
+      href: "/admin/documents",
+      label: "Kho chứng từ",
+      icon: FolderArchive,
+      show: true,
+    },
+    {
+      href: "/admin/commercial",
+      label: "Hợp đồng & Hóa đơn",
+      icon: FileSignature,
+      show: hasPermission(session.role, "costing:read"),
     },
     {
       href: "/admin/catalog",
