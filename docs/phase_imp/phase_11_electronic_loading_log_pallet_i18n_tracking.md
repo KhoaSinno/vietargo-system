@@ -73,7 +73,7 @@ flowchart TB
 | `src/app/admin/shipments/[id]/print-loading/page.tsx` | Create | **Separate 2-Page A4 Container Loading Report (Vietnamese)** — Page 1: Trip header + Row `1..N` color-coded table + totals; Page 2: Vertical `9:16` Before + After photos + 3D visual. Zero pricing/costing fields. |
 | `src/app/admin/shipments/[id]/print-loading-en/page.tsx` | Create | **Separate 2-Page A4 Container Loading Report (English — Buyer-Safe)** — identical 2-page layout in clean English (`Container Loading Report`, `Row 1..N`, `Front Wall` / `Door End`, Before/After `9:16` photos). Zero pricing/costing fields. |
 | `src/app/admin/shipments/[id]/print-boss/page.tsx` | Edit | Keep focused as **Báo cáo Chi phí Xuất khẩu (Sếp)** (FOB / CFR / CIF & Margin) and add quick link button to open the separate 2-Page **Báo cáo Đóng CONT**. |
-| `src/lib/tracking-providers.ts` | Create | Unified live tracking client supporting **JSONCargo API** (`JSONCARGO_API_KEY`, primary multi-carrier provider covering Maersk, MSC, Hapag-Lloyd, CMA CGM, COSCO, ONE, Evergreen, etc.) + fallback to direct Maersk API + PostgreSQL `TrackingCache` (2-hour TTL to protect monthly quota) + internal `TrackingEvent` merge. |
+| `src/lib/carrier-tracking.ts` | Edit | Upgrade existing live tracking adapter (`fetchFromJsonCargo` + `fetchFromMaerskDcsa`) with PostgreSQL `TrackingCache` (2-hour TTL to protect monthly quota) and optional carrier hint parameter (`shippingLineScac`) for faster JSONCargo resolution. |
 | `src/app/api/tracking/route.ts` | Edit | Query `TrackingCache` -> live `JSONCargo` API -> internal `Shipment` milestones; return unified timeline directly on `app.vietargo.com/tracking` without forcing users off-site. |
 | `src/components/TrackingPortal.tsx` | Edit | Prioritize **Maersk, MSC, Hapag-Lloyd** at the top of carrier selector; display live multi-carrier tracking timeline inline; add **Tra cứu Lịch tàu (Phaata)** tab/panel with pre-filled route launcher (`https://phaata.com`) and VI/EN labels. |
 
@@ -177,7 +177,7 @@ export interface PalletUpsellAdvice {
    - Implement `src/engine/pallet-upsell.ts` + Vitest tests and render the interactive **Full-Pallet Upsell Card** inside `PalletApp.tsx` with a 1-click **"Tăng lên X thùng (chẵn Y pallet)"** button.
    - Add `PublicLangProvider.tsx` (`VI | EN`) in `SiteHeader.tsx` for public routes (`/container-packing`, `/pallet-packing`, `/tracking`).
 5. **Upgrade `/tracking` (JSONCargo Live API + Phaata Vessel Schedules):**
-   - Implement `src/lib/tracking-providers.ts`:
+   - Upgrade existing `src/lib/carrier-tracking.ts` (do NOT create a duplicate tracking client):
      - Primary provider: **JSONCargo API** (`https://api.jsoncargo.com/api/v1/containers/{number}` & `/bol/{number}`, header `x-api-key: $JSONCARGO_API_KEY`) — budget ~\$20–30/month, covers Maersk, MSC, Hapag-Lloyd, CMA CGM, COSCO, ONE, Evergreen, OOCL, HMM.
      - Cache responses in PostgreSQL `TrackingCache` for `2 hours` (configurable `TRACKING_CACHE_TTL_MIN=120`) so repeated buyer refreshes cost `$0` quota.
      - Gracefully fall back to internal `TrackingEvent` milestones + direct carrier portal link if API key is not configured or rate-limited.

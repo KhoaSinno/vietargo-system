@@ -57,7 +57,8 @@ flowchart TB
 | `prisma/schema.prisma` | Edit | Add `ACCOUNTANT` to `UserRole`; add `TaxMode` (`PERCENT`, `FIXED_AMOUNT`) to `ShipmentCostItem`, `ShipmentPackagingItem`, `ShipmentLocalCharge`; add `warehouseMapUrl` & `weighbridgeMapUrl` to `Supplier` and `LoadingLocation`; add `PackagingSku`, `PackagingLedgerEntry`, `VaultDocument`, `DeletionRequest` models. |
 | `src/lib/rbac.ts` | Edit | Upgrade to 4-tier RBAC (`SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT`, `STAFF`), add granular permissions (`vault:read`, `vault:write`, `packaging:manage`, `approval:review`, `record:delete_direct`), and Vietnamese label `"Kế toán"`. |
 | `src/lib/auth.ts` | Edit | Allow `ACCOUNTANT` in `verifySessionToken`. |
-| `src/lib/storage.ts` | Edit | Add `forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true"`, generic `S3_*` env aliases (backwards-compatible with `R2_*`), private vault upload (`uploadVaultFileBuffer` supporting PDF/WebP/DOCX/XLSX up to 25 MB), and short-lived presigned `GET` URL (`createPresignedVaultDownload`, 5 min TTL). |
+| `src/lib/audit.ts` | Edit | Extend `SecurityAuditAction` union with `DELETION_REQUESTED`, `DELETION_APPROVED`, `DELETION_REJECTED`, `VAULT_UPLOADED`, `VAULT_DOWNLOADED`, `PACKAGING_LEDGER_UPDATED`. |
+| `src/lib/storage.ts` | Edit | Add `forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true"`, generic `S3_*` env aliases (backwards-compatible with `R2_*`), private vault upload (`uploadVaultFileBuffer` supporting PDF/WebP/DOCX/XLSX up to 25 MB), and authenticated stream reader (`getVaultObjectStream`) so private vault files NEVER need public bucket exposure. |
 | `src/lib/costing.ts` | Edit | Support `taxMode: "PERCENT" \| "FIXED_AMOUNT"` across Factory, Packaging, and Local Charges; reorder default 17 rows so `Insurance` sits at `sortOrder: 2` directly under `O.F` (`sortOrder: 1`), and `THC..DHL waybill` form one contiguous `LOCAL_FOB` block (`sortOrder: 3..17`). |
 | `src/lib/deletion-guard.ts` | Create | Central server helper `executeOrRequestDeletion()`: if caller is `ADMIN`/`SUPER_ADMIN`, executes delete transaction + audit log; if caller is `ACCOUNTANT`, creates a `PENDING` `DeletionRequest` and returns HTTP `202 Accepted` with `"Đã gửi yêu cầu duyệt xóa cho Admin"`. |
 | `src/app/api/admin/approvals/route.ts` | Create | `GET` pending/historical `DeletionRequest` items (`ADMIN`/`SUPER_ADMIN` see all; `ACCOUNTANT` sees own submissions). |
@@ -67,7 +68,8 @@ flowchart TB
 | `src/app/api/admin/shipments/[id]/costs/route.ts` | Edit | Persist `taxMode` on factory/packaging items; when saving packaging items linked to a `packagingSkuId`, atomically sync idempotent `SHIPMENT_OUT` ledger entries in `PackagingLedgerEntry` (preventing double-deduction on re-save). |
 | `src/app/api/admin/shipments/[id]/charges/route.ts` | Edit | Persist `taxMode` (`PERCENT` / `FIXED_AMOUNT`) and `manualTaxAmount` on `ShipmentLocalCharge`. |
 | `src/app/api/admin/vault/route.ts` | Create | `GET` (fast multi-field search by `q` matching customer/supplier/docNumber/title, `docType`, `scope`, `dateFrom`, `dateTo`), `POST` (multipart upload -> image auto-converted to WebP via `sharp`, PDF/DOCX/XLSX validated by magic bytes -> stored in MinIO `vault/<year>/<id>.<ext>`). |
-| `src/app/api/admin/vault/[id]/route.ts` | Create | `GET` (returns 5-min presigned download/preview URL), `PATCH` (update metadata), `DELETE` (uses `executeOrRequestDeletion` so `ACCOUNTANT` triggers approval). |
+| `src/app/api/admin/vault/[id]/route.ts` | Create | `GET` (metadata), `PATCH` (update metadata), `DELETE` (uses `executeOrRequestDeletion` so `ACCOUNTANT` triggers approval). |
+| `src/app/api/admin/vault/[id]/file/route.ts` | Create | `GET` RBAC-authenticated same-origin streaming proxy (`Content-Disposition: inline` or `attachment`) reading from private MinIO bucket `vietargo-vault` over internal Docker network — keeps `vietargo-vault` 100% private and compatible with strict CSP (`default-src 'self'`). |
 | `src/components/admin/PackagingInventoryManager.tsx` | Create | Full **Kho Bao bì** UI: SKU cards with remaining balance, low-stock alert badge, Stock-In modal (MOQ 5,000), Ledger history drawer showing which CONT consumed how many cartons/bags. |
 | `src/app/admin/packaging/page.tsx` | Create | RBAC page (`packaging:manage`) for Packaging Inventory. |
 | `src/components/admin/DocumentsVaultClient.tsx` | Create | Production replacement for `DocumentsVaultDemo.tsx`: fast search bar + 1-click Copy buttons from Customer/Supplier directory, date/type filters, real MinIO file upload (auto-WebP for scans, native PDF), inline preview lightbox, and Accountant delete-request feedback. |
@@ -291,6 +293,7 @@ free -h && echo "---DISK---" && df -h / && echo "---CPU---" && nproc && echo "--
    services:
      minio:
        image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+       container_name: vietargo-minio
        command: server /data --console-address ":9001"
        restart: unless-stopped
        environment:
@@ -299,6 +302,8 @@ free -h && echo "---DISK---" && df -h / && echo "---CPU---" && nproc && echo "--
          MINIO_BROWSER_REDIRECT_URL: https://s3-console.vietargo.com
        volumes:
          - minio_data:/data
+       networks:
+         - dokploy-network
        healthcheck:
          test: ["CMD", "mc", "ready", "local"]
          interval: 30s
@@ -306,7 +311,11 @@ free -h && echo "---DISK---" && df -h / && echo "---CPU---" && nproc && echo "--
          retries: 3
    volumes:
      minio_data:
+   networks:
+     dokploy-network:
+       external: true
    ```
+   > **Dokploy Network Note:** Attaching `dokploy-network` (`external: true`) guarantees `vietargo-web` can resolve `http://vietargo-minio:9000` over Docker's private internal network with `0 ms` latency and without exposing port `9000` directly to the host firewall.
 2. Attach **2 Domains** in Dokploy Traefik:
    - `media.vietargo.com` → port `9000` (S3 API & public media CDN with HTTPS Let's Encrypt).
    - `s3-console.vietargo.com` → port `9001` (MinIO Admin Console — protect with strong password).
