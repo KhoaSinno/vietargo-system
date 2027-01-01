@@ -2136,7 +2136,18 @@ function packSingleTypeUntilDone(
   };
 }
 
-function selectAutoContainers(input: ContainerPlanInput): {
+function selectAutoContainers(
+  input: ContainerPlanInput,
+  singleTypeCache: Map<
+    ContainerTypeId,
+    {
+      states: PackSingleContainerState[];
+      remainingMap: Map<string, number>;
+      strategiesTried: number;
+      winningStrategy: string;
+    }
+  >
+): {
   states: PackSingleContainerState[];
   remainingMap: Map<string, number>;
   strategiesTried: number;
@@ -2145,7 +2156,7 @@ function selectAutoContainers(input: ContainerPlanInput): {
   const allowed: ContainerTypeId[] =
     input.allowedTypes.length > 0 ? input.allowedTypes : ["40HC"];
 
-  let best: {
+  type CandidateRes = {
     states: PackSingleContainerState[];
     remainingMap: Map<string, number>;
     strategiesTried: number;
@@ -2153,52 +2164,85 @@ function selectAutoContainers(input: ContainerPlanInput): {
     unplacedCount: number;
     count: number;
     totalVol: number;
-  } | null = null;
+    specs: ContainerSpec[];
+    typeId?: ContainerTypeId;
+  };
 
-  const evaluateCandidate = (res: {
-    states: PackSingleContainerState[];
-    remainingMap: Map<string, number>;
-    strategiesTried: number;
-    winningStrategy: string;
-  }) => {
+  let best: CandidateRes | null = null;
+
+  const isBetter = (a: CandidateRes, b: CandidateRes | null) => {
+    if (!b) return true;
+    return (
+      a.unplacedCount < b.unplacedCount ||
+      (a.unplacedCount === b.unplacedCount && a.count < b.count) ||
+      (a.unplacedCount === b.unplacedCount && a.count === b.count && a.totalVol < b.totalVol)
+    );
+  };
+
+  const toCandidate = (
+    res: {
+      states: PackSingleContainerState[];
+      remainingMap: Map<string, number>;
+      strategiesTried: number;
+      winningStrategy: string;
+    },
+    typeId?: ContainerTypeId
+  ): CandidateRes => {
     const unplacedCount = Array.from(res.remainingMap.values()).reduce((s, v) => s + v, 0);
     const count = res.states.length;
     const totalVol = res.states.reduce(
       (s, st) => s + (st.spec.innerL * st.spec.innerW * st.spec.innerH) / 1e9,
       0
     );
-
-    if (
-      !best ||
-      unplacedCount < best.unplacedCount ||
-      (unplacedCount === best.unplacedCount && count < best.count) ||
-      (unplacedCount === best.unplacedCount && count === best.count && totalVol < best.totalVol)
-    ) {
-      best = { ...res, unplacedCount, count, totalVol };
-    }
+    return {
+      ...res,
+      unplacedCount,
+      count,
+      totalVol,
+      specs: res.states.map((st) => st.spec),
+      typeId,
+    };
   };
 
+  // Phase A: Fast screening across allowed types (populates singleTypeCache so comparisons avoid duplicate work)
   for (const typeId of allowed) {
-    const res = packSingleTypeUntilDone(typeId, input, 20, true);
-    evaluateCandidate(res);
+    const fastRes = packSingleTypeUntilDone(typeId, input, 20, false);
+    singleTypeCache.set(typeId, fastRes);
+    const cand = toCandidate(fastRes, typeId);
+    if (isBetter(cand, best)) best = cand;
 
-    if (res.states.length >= 2 && typeId !== "20DC" && allowed.includes("20DC")) {
+    if (fastRes.states.length >= 2 && typeId !== "20DC" && allowed.includes("20DC")) {
       const mixedSpecs = [
-        ...Array(res.states.length - 1).fill(CONTAINER_SPECS[typeId]),
+        ...Array(fastRes.states.length - 1).fill(CONTAINER_SPECS[typeId]),
         CONTAINER_SPECS["20DC"],
       ];
-      evaluateCandidate(packSequence(mixedSpecs, input, true));
+      const mixedFast = packSequence(mixedSpecs, input, false);
+      const mixedCand = toCandidate(mixedFast);
+      if (isBetter(mixedCand, best)) best = mixedCand;
     }
   }
 
-  return (
-    best ?? {
+  if (!best || best.specs.length === 0) {
+    return {
       states: [],
       remainingMap: new Map(),
       strategiesTried: 0,
       winningStrategy: MULTI_START_STRATEGIES[0].id,
+    };
+  }
+
+  // Phase B: Run full Multi-Start optimization ONLY on the winning container sequence
+  // (plus check if the next-smaller single container type can fit all with multi-start)
+  const refined = packSequence(best.specs, input, true);
+  const refinedCand = toCandidate(refined, best.typeId);
+  if (isBetter(refinedCand, best) || refinedCand.unplacedCount <= best.unplacedCount) {
+    best = refinedCand;
+    if (best.typeId) {
+      singleTypeCache.set(best.typeId, refined);
     }
-  );
+  }
+
+  return best;
 }
 
 function computeExtraFit(
@@ -2266,6 +2310,16 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
   let strategiesTried = 1;
   let winningStrategy = MULTI_START_STRATEGIES[0].id;
 
+  const singleTypeCache = new Map<
+    ContainerTypeId,
+    {
+      states: PackSingleContainerState[];
+      remainingMap: Map<string, number>;
+      strategiesTried: number;
+      winningStrategy: string;
+    }
+  >();
+
   if (input.mode === "manual") {
     const manualSpecs: ContainerSpec[] = [];
     for (const typeId of CONTAINER_ORDER) {
@@ -2280,7 +2334,7 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
     strategiesTried = res.strategiesTried;
     winningStrategy = res.winningStrategy;
   } else {
-    const res = selectAutoContainers(input);
+    const res = selectAutoContainers(input, singleTypeCache);
     states = res.states;
     remainingMap = res.remainingMap;
     strategiesTried = res.strategiesTried;
@@ -2340,7 +2394,8 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
   const totalEmptyVolumeM3 = Math.max(0, totalContainerVolumeM3 - totalCargoVolumeM3);
 
   const singleTypeComparisons: SingleTypeComparison[] = CONTAINER_ORDER.map((typeId) => {
-    const res = packSingleTypeUntilDone(typeId, input, 20, false);
+    const res =
+      singleTypeCache.get(typeId) ?? packSingleTypeUntilDone(typeId, input, 20, false);
     const unp = Array.from(res.remainingMap.values()).reduce((s, v) => s + v, 0);
     const cVol = res.states.reduce(
       (s, st) => s + (st.spec.innerL * st.spec.innerW * st.spec.innerH) / 1e9,

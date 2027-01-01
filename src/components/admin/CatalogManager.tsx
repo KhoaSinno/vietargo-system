@@ -51,20 +51,31 @@ interface CategoryRow {
 
 type TabId = "customers" | "suppliers" | "products" | "shippingLines" | "locations";
 
-export function CatalogManager() {
+export function CatalogManager({
+  initialData,
+}: {
+  initialData?: {
+    suppliers?: SupplierRow[];
+    shippingLines?: ShippingLineRow[];
+    locations?: LocationRow[];
+    categories?: CategoryRow[];
+  };
+} = {}) {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("shippingLines");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialData);
   const [msg, setMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
-  const [shippingLines, setShippingLines] = useState<ShippingLineRow[]>([]);
-  const [locations, setLocations] = useState<LocationRow[]>([]);
-  const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierRow[]>(initialData?.suppliers ?? []);
+  const [shippingLines, setShippingLines] = useState<ShippingLineRow[]>(
+    initialData?.shippingLines ?? []
+  );
+  const [locations, setLocations] = useState<LocationRow[]>(initialData?.locations ?? []);
+  const [categories, setCategories] = useState<CategoryRow[]>(initialData?.categories ?? []);
 
   // Forms
   const [supName, setSupName] = useState("");
@@ -101,7 +112,7 @@ export function CatalogManager() {
     }
   };
 
-  const [catId, setCatId] = useState("");
+  const [catId, setCatId] = useState(initialData?.categories?.[0]?.id ?? "");
   const [prodName, setProdName] = useState("Than đòn");
   const [varName, setVarName] = useState("");
   const [pkgType, setPkgType] = useState("CARTON_10KG");
@@ -135,6 +146,7 @@ export function CatalogManager() {
   };
 
   useEffect(() => {
+    if (initialData) return;
     loadData(true);
   }, []);
 

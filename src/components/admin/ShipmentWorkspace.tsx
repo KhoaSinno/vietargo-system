@@ -113,10 +113,20 @@ function fmtUsd(n: number): string {
 
 type WorkspaceTab = "overview" | "factory" | "local" | "actuals";
 
-export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
+export function ShipmentWorkspace({
+  shipmentId,
+  initialShipment,
+  initialCanViewCosts,
+  initialCatalog,
+}: {
+  shipmentId: string;
+  initialShipment?: Record<string, unknown> | null;
+  initialCanViewCosts?: boolean;
+  initialCatalog?: CatalogLists;
+}) {
   const router = useRouter();
   const [tab, setTab] = useState<WorkspaceTab>("overview");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialShipment);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -126,12 +136,14 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
   } | null>(null);
   const didAutoSelectTabRef = useRef(false);
 
-  const [canViewCosts, setCanViewCosts] = useState(false);
-  const [catalog, setCatalog] = useState<CatalogLists>({
-    suppliers: [],
-    shippingLines: [],
-    locations: [],
-  });
+  const [canViewCosts, setCanViewCosts] = useState(Boolean(initialCanViewCosts));
+  const [catalog, setCatalog] = useState<CatalogLists>(
+    initialCatalog ?? {
+      suppliers: [],
+      shippingLines: [],
+      locations: [],
+    },
+  );
 
   // Header state
   const [code, setCode] = useState("");
@@ -169,6 +181,132 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
   // Stage 2 Actuals & 6 Photos
   const [containers, setContainers] = useState<ContainerRow[]>([]);
 
+  const applyShipmentData = useCallback(
+    (s: Record<string, unknown>, viewCosts: boolean) => {
+      setCanViewCosts(viewCosts);
+      setCode(String(s.code || ""));
+      setBuyerName(String(s.buyerName || ""));
+      setStage(String(s.stage || "PLANNING"));
+      setContainerCount(Number(s.containerCount || 1));
+      setContainerType(String(s.containerType || "40HC"));
+      setBookingNumber(String(s.bookingNumber || ""));
+      setBillOfLading(String(s.billOfLading || ""));
+      setShippingLineId(String(s.shippingLineId || ""));
+      setForwarderAgent(String(s.forwarderAgent || ""));
+      setPolPort(String(s.polPort || "HCM"));
+      setPodPort(String(s.podPort || ""));
+      setLoadingLocationId(String(s.loadingLocationId || ""));
+      setEtd(s.etd ? String(s.etd).slice(0, 10) : "");
+      setEta(s.eta ? String(s.eta).slice(0, 10) : "");
+
+      setEstimatedFxRate(Number(s.estimatedFxRate || 26110));
+      setActualFxRate(s.actualFxRate ? String(Number(s.actualFxRate)) : "");
+      setHasPackagingCost(Boolean(s.hasPackagingCost));
+      setSellingIncoterm(
+        (s.sellingIncoterm as "FOB" | "CFR" | "CIF") || "FOB",
+      );
+      setSellingPriceUsd(
+        s.sellingPriceUsd ? String(Number(s.sellingPriceUsd)) : "",
+      );
+
+      setFactoryCosts(
+        ((s.factoryCosts as Record<string, unknown>[]) || []).map((f) => ({
+          supplierId: (f.supplierId as string) || null,
+          productName: String(f.productName || ""),
+          category: (f.category as string) || "",
+          quantityKg: Number(f.quantityKg || 0),
+          unitPrice: Number(f.unitPrice || 0),
+          currency: (f.currency as CurrencyType) || "VND",
+          taxMode: (f.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
+          manualTax: Number(f.manualTax || 0),
+        })),
+      );
+      setPackagingCosts(
+        ((s.packagingCosts as Record<string, unknown>[]) || []).map((p) => ({
+          packagingSkuId: (p.packagingSkuId as string) || null,
+          packagingType: String(p.packagingType || "Thùng carton"),
+          quantity: Number(p.quantity || 0),
+          unitPrice: Number(p.unitPrice || 0),
+          currency: (p.currency as CurrencyType) || "VND",
+          taxMode: (p.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
+          manualTax: Number(p.manualTax || 0),
+        })),
+      );
+      setLocalCharges(
+        ((s.localCharges as Record<string, unknown>[]) || []).map((c) => ({
+          sortOrder: Number(c.sortOrder || 1),
+          chargeName: String(c.chargeName || ""),
+          costGroup: (c.costGroup as CostGroupType) || "LOCAL_FOB",
+          chargeBasis: (c.chargeBasis as ChargeBasisType) || "PER_CONTAINER",
+          unitLabel: String(c.unitLabel || "Cont"),
+          quantity: Number(c.quantity || 1),
+          rateAmount: Number(c.rateAmount || 0),
+          currency: (c.currency as CurrencyType) || "VND",
+          taxMode: (c.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
+          vatPct: Number(c.vatPct ?? 8),
+          fixedVatAmount: Number(c.fixedVatAmount ?? 0),
+          notes: (c.notes as string) || "",
+        })),
+      );
+      if (viewCosts) {
+        apiFetch<{
+          skus?: {
+            id: string;
+            skuCode: string;
+            name: string;
+            balanceQty: number;
+            defaultUnitPrice: string | number;
+          }[];
+        }>("/api/admin/packaging").then((pkgRes) => {
+          if (pkgRes.ok && pkgRes.data?.skus) {
+            setPackagingSkus(pkgRes.data.skus);
+          }
+        });
+      }
+
+      setContainers(
+        ((s.containers as Record<string, unknown>[]) || []).map((c) => ({
+          id: String(c.id),
+          seqNo: Number(c.seqNo),
+          containerNumber: String(c.containerNumber || ""),
+          sealNumber: String(c.sealNumber || ""),
+          loadingDate: c.loadingDate
+            ? String(c.loadingDate).slice(0, 10)
+            : "",
+          truckPlate: String(c.truckPlate || ""),
+          driverName: String(c.driverName || ""),
+          driverPhone: String(c.driverPhone || ""),
+          supervisorName: String(c.supervisorName || ""),
+          loadingRows: ((c.loadingRows as Record<string, unknown>[]) || []).map(
+            (r) => ({
+              id: String(r.id || ""),
+              rowIndex: Number(r.rowIndex || 1),
+              positionNote: (r.positionNote as string) || null,
+              skuBreakdownJson: Array.isArray(r.skuBreakdownJson)
+                ? (r.skuBreakdownJson as ContainerLoadingRowDto["skuBreakdownJson"])
+                : [],
+            }),
+          ),
+          loadItems: ((c.loadItems as Record<string, unknown>[]) || []).map(
+            (li) => ({
+              skuLabel: String(li.skuLabel || ""),
+              plannedQty: Number(li.plannedQty || 0),
+              actualQty: Number(li.actualQty || 0),
+              unitNetWeightKg: Number(li.unitNetWeightKg || 0),
+            }),
+          ),
+          photos: ((c.photos as ContainerPhotoRow[]) || []).map((ph) => ({
+            slotIndex: ph.slotIndex,
+            caption: ph.caption,
+            storageKey: ph.storageKey,
+            url: ph.url,
+          })),
+        })),
+      );
+    },
+    [],
+  );
+
   const loadShipment = useCallback(
     async (showSpinner = true) => {
       if (showSpinner) setLoading(true);
@@ -194,138 +332,25 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
           });
         }
 
-        const shipData = shipRes.data;
-        const s = shipData.shipment;
-        setCanViewCosts(Boolean(shipData.canViewCosts));
-        setCode(String(s.code || ""));
-        setBuyerName(String(s.buyerName || ""));
-        setStage(String(s.stage || "PLANNING"));
-        setContainerCount(Number(s.containerCount || 1));
-        setContainerType(String(s.containerType || "40HC"));
-        setBookingNumber(String(s.bookingNumber || ""));
-        setBillOfLading(String(s.billOfLading || ""));
-        setShippingLineId(String(s.shippingLineId || ""));
-        setForwarderAgent(String(s.forwarderAgent || ""));
-        setPolPort(String(s.polPort || "HCM"));
-        setPodPort(String(s.podPort || ""));
-        setLoadingLocationId(String(s.loadingLocationId || ""));
-        setEtd(s.etd ? String(s.etd).slice(0, 10) : "");
-        setEta(s.eta ? String(s.eta).slice(0, 10) : "");
-
-        setEstimatedFxRate(Number(s.estimatedFxRate || 26110));
-        setActualFxRate(s.actualFxRate ? String(Number(s.actualFxRate)) : "");
-        setHasPackagingCost(Boolean(s.hasPackagingCost));
-        setSellingIncoterm(
-          (s.sellingIncoterm as "FOB" | "CFR" | "CIF") || "FOB",
-        );
-        setSellingPriceUsd(
-          s.sellingPriceUsd ? String(Number(s.sellingPriceUsd)) : "",
-        );
-
-        setFactoryCosts(
-          ((s.factoryCosts as Record<string, unknown>[]) || []).map((f) => ({
-            supplierId: (f.supplierId as string) || null,
-            productName: String(f.productName || ""),
-            category: (f.category as string) || "",
-            quantityKg: Number(f.quantityKg || 0),
-            unitPrice: Number(f.unitPrice || 0),
-            currency: (f.currency as CurrencyType) || "VND",
-            taxMode: (f.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
-            manualTax: Number(f.manualTax || 0),
-          })),
-        );
-        setPackagingCosts(
-          ((s.packagingCosts as Record<string, unknown>[]) || []).map((p) => ({
-            packagingSkuId: (p.packagingSkuId as string) || null,
-            packagingType: String(p.packagingType || "Thùng carton"),
-            quantity: Number(p.quantity || 0),
-            unitPrice: Number(p.unitPrice || 0),
-            currency: (p.currency as CurrencyType) || "VND",
-            taxMode: (p.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
-            manualTax: Number(p.manualTax || 0),
-          })),
-        );
-        setLocalCharges(
-          ((s.localCharges as Record<string, unknown>[]) || []).map((c) => ({
-            sortOrder: Number(c.sortOrder || 1),
-            chargeName: String(c.chargeName || ""),
-            costGroup: (c.costGroup as CostGroupType) || "LOCAL_FOB",
-            chargeBasis: (c.chargeBasis as ChargeBasisType) || "PER_CONTAINER",
-            unitLabel: String(c.unitLabel || "Cont"),
-            quantity: Number(c.quantity || 1),
-            rateAmount: Number(c.rateAmount || 0),
-            currency: (c.currency as CurrencyType) || "VND",
-            taxMode: (c.taxMode as "PERCENT" | "FIXED_AMOUNT") || "PERCENT",
-            vatPct: Number(c.vatPct ?? 8),
-            fixedVatAmount: Number(c.fixedVatAmount ?? 0),
-            notes: (c.notes as string) || "",
-          })),
-        );
-        if (shipRes.data.canViewCosts) {
-          apiFetch<{
-            skus?: {
-              id: string;
-              skuCode: string;
-              name: string;
-              balanceQty: number;
-              defaultUnitPrice: string | number;
-            }[];
-          }>("/api/admin/packaging").then((pkgRes) => {
-            if (pkgRes.ok && pkgRes.data?.skus) {
-              setPackagingSkus(pkgRes.data.skus);
-            }
-          });
-        }
-
-        setContainers(
-          ((s.containers as Record<string, unknown>[]) || []).map((c) => ({
-            id: String(c.id),
-            seqNo: Number(c.seqNo),
-            containerNumber: String(c.containerNumber || ""),
-            sealNumber: String(c.sealNumber || ""),
-            loadingDate: c.loadingDate
-              ? String(c.loadingDate).slice(0, 10)
-              : "",
-            truckPlate: String(c.truckPlate || ""),
-            driverName: String(c.driverName || ""),
-            driverPhone: String(c.driverPhone || ""),
-            supervisorName: String(c.supervisorName || ""),
-            loadingRows: ((c.loadingRows as Record<string, unknown>[]) || []).map(
-              (r) => ({
-                id: String(r.id || ""),
-                rowIndex: Number(r.rowIndex || 1),
-                positionNote: (r.positionNote as string) || null,
-                skuBreakdownJson: Array.isArray(r.skuBreakdownJson)
-                  ? (r.skuBreakdownJson as ContainerLoadingRowDto["skuBreakdownJson"])
-                  : [],
-              }),
-            ),
-            loadItems: ((c.loadItems as Record<string, unknown>[]) || []).map(
-              (li) => ({
-                skuLabel: String(li.skuLabel || ""),
-                plannedQty: Number(li.plannedQty || 0),
-                actualQty: Number(li.actualQty || 0),
-                unitNetWeightKg: Number(li.unitNetWeightKg || 0),
-              }),
-            ),
-            photos: ((c.photos as ContainerPhotoRow[]) || []).map((ph) => ({
-              slotIndex: ph.slotIndex,
-              caption: ph.caption,
-              storageKey: ph.storageKey,
-              url: ph.url,
-            })),
-          })),
+        applyShipmentData(
+          shipRes.data.shipment,
+          Boolean(shipRes.data.canViewCosts),
         );
       } finally {
         if (showSpinner) setLoading(false);
       }
     },
-    [shipmentId],
+    [shipmentId, applyShipmentData],
   );
 
   useEffect(() => {
+    if (initialShipment) {
+      applyShipmentData(initialShipment, Boolean(initialCanViewCosts));
+      setLoading(false);
+      return;
+    }
     loadShipment(true);
-  }, [loadShipment]);
+  }, [initialShipment, initialCanViewCosts, applyShipmentData, loadShipment]);
 
   const totalActualNetKg = useMemo(() => {
     return containers.reduce(

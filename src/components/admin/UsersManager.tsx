@@ -18,10 +18,10 @@ interface UserRow {
   createdAt: string;
 }
 
-export function UsersManager() {
+export function UsersManager({ initialUsers }: { initialUsers?: UserRow[] } = {}) {
   const router = useRouter();
-  const [users, setUsers] = useState<UserRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [users, setUsers] = useState<UserRow[]>(initialUsers ?? []);
+  const [loading, setLoading] = useState(!initialUsers);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -84,6 +84,7 @@ export function UsersManager() {
   };
 
   useEffect(() => {
+    if (initialUsers) return;
     loadUsers(true);
   }, []);
 

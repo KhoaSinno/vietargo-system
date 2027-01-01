@@ -14,32 +14,41 @@ type CameraPreset = "iso" | "side" | "door" | "top";
 
 const SCALE = 0.001; // mm -> meters
 
+// Cache procedural HTML canvases across container switches so we never redraw them on CPU repeatedly
+let cachedWallCanvas: HTMLCanvasElement | null = null;
+let cachedFloorCanvas: HTMLCanvasElement | null = null;
+let cachedCartonCanvas: HTMLCanvasElement | null = null;
+let cachedBagCanvas: HTMLCanvasElement | null = null;
+
 function createCorrugatedWallTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d")!;
+  if (!cachedWallCanvas) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
 
-  ctx.fillStyle = "#c8cfd8";
-  ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = "#c8cfd8";
+    ctx.fillRect(0, 0, 512, 256);
 
-  const ribWidth = 16;
-  for (let x = 0; x < 512; x += ribWidth) {
-    const grad = ctx.createLinearGradient(x, 0, x + ribWidth, 0);
-    grad.addColorStop(0, "#b4bcc8");
-    grad.addColorStop(0.25, "#dce2ea");
-    grad.addColorStop(0.55, "#c5cdd7");
-    grad.addColorStop(0.85, "#9ea8b6");
-    grad.addColorStop(1, "#b4bcc8");
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, 0, ribWidth, 256);
+    const ribWidth = 16;
+    for (let x = 0; x < 512; x += ribWidth) {
+      const grad = ctx.createLinearGradient(x, 0, x + ribWidth, 0);
+      grad.addColorStop(0, "#b4bcc8");
+      grad.addColorStop(0.25, "#dce2ea");
+      grad.addColorStop(0.55, "#c5cdd7");
+      grad.addColorStop(0.85, "#9ea8b6");
+      grad.addColorStop(1, "#b4bcc8");
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, 0, ribWidth, 256);
+    }
+
+    ctx.fillStyle = "rgba(71, 85, 105, 0.25)";
+    ctx.fillRect(0, 0, 512, 10);
+    ctx.fillRect(0, 246, 512, 10);
+    cachedWallCanvas = canvas;
   }
 
-  ctx.fillStyle = "rgba(71, 85, 105, 0.25)";
-  ctx.fillRect(0, 0, 512, 10);
-  ctx.fillRect(0, 246, 512, 10);
-
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new THREE.CanvasTexture(cachedWallCanvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.repeat.set(6, 1);
@@ -47,24 +56,27 @@ function createCorrugatedWallTexture(): THREE.CanvasTexture {
 }
 
 function createWoodFloorTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d")!;
+  if (!cachedFloorCanvas) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
 
-  ctx.fillStyle = "#c8b397";
-  ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = "#c8b397";
+    ctx.fillRect(0, 0, 512, 256);
 
-  const plankH = 32;
-  for (let y = 0; y < 256; y += plankH) {
-    const shade = (y / plankH) % 2 === 0 ? "#ccb89d" : "#bfa98c";
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, y, 512, plankH - 1);
-    ctx.fillStyle = "rgba(92, 72, 48, 0.28)";
-    ctx.fillRect(0, y + plankH - 1, 512, 1);
+    const plankH = 32;
+    for (let y = 0; y < 256; y += plankH) {
+      const shade = (y / plankH) % 2 === 0 ? "#ccb89d" : "#bfa98c";
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, y, 512, plankH - 1);
+      ctx.fillStyle = "rgba(92, 72, 48, 0.28)";
+      ctx.fillRect(0, y + plankH - 1, 512, 1);
+    }
+    cachedFloorCanvas = canvas;
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new THREE.CanvasTexture(cachedFloorCanvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(4, 2);
@@ -72,66 +84,72 @@ function createWoodFloorTexture(): THREE.CanvasTexture {
 }
 
 function createCartonTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d")!;
+  if (!cachedCartonCanvas) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d")!;
 
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 128, 128);
 
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.22)";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(3, 3, 122, 122);
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.22)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 122, 122);
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-  ctx.fillRect(0, 58, 128, 12);
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(6, 64);
-  ctx.lineTo(122, 64);
-  ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.fillRect(0, 58, 128, 12);
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(6, 64);
+    ctx.lineTo(122, 64);
+    ctx.stroke();
+    cachedCartonCanvas = canvas;
+  }
 
-  return new THREE.CanvasTexture(canvas);
+  return new THREE.CanvasTexture(cachedCartonCanvas);
 }
 
 function createWovenBagTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d")!;
+  if (!cachedBagCanvas) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d")!;
 
-  // Woven PP sack base (tinted by instanceColor)
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillRect(0, 0, 128, 128);
+    // Woven PP sack base (tinted by instanceColor)
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, 128, 128);
 
-  // Subtle cross-hatch PP weave
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.12)";
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 128; i += 8) {
+    // Subtle cross-hatch PP weave
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.12)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 128; i += 8) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 128);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(128, i);
+      ctx.stroke();
+    }
+
+    // Stitched bag top & bottom seams
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i, 128);
+    ctx.moveTo(8, 12);
+    ctx.lineTo(120, 12);
+    ctx.moveTo(8, 116);
+    ctx.lineTo(120, 116);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, i);
-    ctx.lineTo(128, i);
-    ctx.stroke();
+    cachedBagCanvas = canvas;
   }
 
-  // Stitched bag top & bottom seams
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
-  ctx.lineWidth = 3;
-  ctx.setLineDash([6, 4]);
-  ctx.beginPath();
-  ctx.moveTo(8, 12);
-  ctx.lineTo(120, 12);
-  ctx.moveTo(8, 116);
-  ctx.lineTo(120, 116);
-  ctx.stroke();
-
-  return new THREE.CanvasTexture(canvas);
+  return new THREE.CanvasTexture(cachedBagCanvas);
 }
 
 function disposeSceneResources(scene: THREE.Scene) {
