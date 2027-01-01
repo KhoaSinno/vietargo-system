@@ -27,6 +27,7 @@
 | **Phase 10** | [phase_10_packaging_inventory_vault_accountant_storage.md](./phase_10_packaging_inventory_vault_accountant_storage.md) | **Packaging Inventory, Digital Vault, Accountant Role & Private R2:** Packaging Stock-In/Out (MOQ 5,000 linked to CONT Tab 2), Production Digital Vault with fast search & Private Cloudflare R2 (`vietargo-vault`), 4-Tier RBAC (`ACCOUNTANT` + Admin Deletion Approval Queue), Dual Tax Mode (`%` OR direct `VNĐ`), Local Charges color re-grouping (`O.F + Insurance` / `FOB`), Supplier/Location Dual Google Maps + Zalo copy, and Dokploy Daily DB Backup to R2. | Done |
 | **Phase 11** | [phase_11_electronic_loading_log_pallet_i18n_tracking.md](./phase_11_electronic_loading_log_pallet_i18n_tracking.md) | **Electronic Loading Log, 2-Page A4 Report, Pallet Upsell & Tracking:** Tab 4 row-by-row tally (`Hàng 1 -> Hàng cuối`, Truck Plate/Driver/Staff for `STAFF`) + live interactive Row-by-Row 3D Container Visualizer (auto-snapshotted on Boss/Internal PDF, excluded on Buyer report), 2-Stage `9:16` photos (Before 4–6 + After 6 + Cargo), Separate 2-Page A4 Loading Report (VN + EN buyer-safe), `cm` default unit, Full-Pallet Upsell Advisor, Public VI/EN toggle, Top-3 shipping lines (Maersk/MSC/Hapag-Lloyd), Phaata schedules, and JSONCargo Live Tracking API with DB cache. | Done |
 | **Phase 11.1** | [phase_11_1_ux_polish_photos_incoterms_audit.md](./phase_11_1_ux_polish_photos_incoterms_audit.md) | **UX Polish, Grouped Incoterms, Mobile Photos, Realistic 3D & Audit Log:** Inline-wrap `DOCUMENTS REQUIRED`, exact 5-group Incoterms (`FOB`, `CIF`, `CNF/C&F/CF`, `DDP`, `DP`), flexible 0–10 Before/After mobile photo galleries (direct camera + gallery multi-select + drag/tap reorder), optional inline Camera icon & thumbnails on `"Sản lượng thực đóng"`, realistic 3D container shell (no redundant badges), and RBAC auto-attribution + CONT activity audit log (no manual staff name input). | Done |
+| **Phase 12** | [phase_12_mobile_first_ui_ux_optimization.md](./phase_12_mobile_first_ui_ux_optimization.md) | **Mobile-First UI/UX Optimization & Field Ergonomics:** Compact mobile header + fixed `MobileBottomNav` & `"Thêm"` RBAC sheet (reclaiming ~115 px on `< lg`), `md:hidden` mobile action cards for Commercial / Customers / Vault / Tab 4 / 3D Breakdown tables, iOS no-zoom (`16px` floor) & `44×44px` tap targets + `inputMode` numeric keypads, `92dvh` bottom-sheet modals with safe-area padding, `StickyActionBar` for 1-thumb Tab 2/3/4 saves, and `TouchSafe3DWrapper` preventing 3D canvas scroll hijacking. | Planned |
 
 ---
 
@@ -48,6 +49,7 @@ flowchart LR
     P9 --> P10["Phase 10<br/>Packaging Stock · Vault · Accountant · Private R2"]
     P10 --> P11["Phase 11<br/>Loading Log · 2-Page Report · Pallet Upsell · Tracking"]
     P11 --> P111["Phase 11.1<br/>Inline Docs · 5-Group Incoterms · Mobile Photos · Audit Log"]
+    P111 --> P12["Phase 12 (Planned)<br/>Mobile-First UI/UX · Bottom Nav · Touch-Safe 3D · Mobile Cards"]
 ```
 
 ---
