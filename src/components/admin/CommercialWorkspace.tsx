@@ -51,9 +51,9 @@ import type { CustomerRow } from "./CustomersTab";
 type MainTab = "export" | "domestic" | "banks" | "company";
 
 const EXPORT_TYPE_LABELS: Record<string, string> = {
-  PRICE_QUOTATION: "Báo giá (Quotation)",
-  PROFORMA_INVOICE: "Hóa đơn tạm tính (PI)",
-  COMMERCIAL_INVOICE: "Hóa đơn chính thức (CI)",
+  PRICE_QUOTATION: "Báo giá",
+  PROFORMA_INVOICE: "PI",
+  COMMERCIAL_INVOICE: "CI",
   SALES_CONTRACT: "Hợp đồng XK (SC)",
 };
 
@@ -82,7 +82,13 @@ export function CommercialWorkspace() {
   const [banks, setBanks] = useState<BankAccountRow[]>([]);
   const [company, setCompany] = useState<CompanyProfileDto | null>(null);
   const [shipments, setShipments] = useState<
-    { id: string; code: string; buyerName: string; containerCount: number; containerType: string }[]
+    {
+      id: string;
+      code: string;
+      buyerName: string;
+      containerCount: number;
+      containerType: string;
+    }[]
   >([]);
   const [shipmentId, setShipmentId] = useState("");
   const [pullingCont, setPullingCont] = useState(false);
@@ -101,14 +107,21 @@ export function CommercialWorkspace() {
 
   // Editor form state
   const [scope, setScope] = useState<"EXPORT" | "DOMESTIC">("EXPORT");
-  const [docType, setDocType] = useState<CommercialDocDto["docType"]>("PRICE_QUOTATION");
+  const [docType, setDocType] =
+    useState<CommercialDocDto["docType"]>("PRICE_QUOTATION");
   const [domesticCategory, setDomesticCategory] = useState<
     "SERVICE_BUY" | "GOODS_BUY" | "GOODS_SELL"
   >("GOODS_SELL");
-  const [vietArgoSide, setVietArgoSide] = useState<"SELLER" | "BUYER">("SELLER");
+  const [vietArgoSide, setVietArgoSide] = useState<"SELLER" | "BUYER">(
+    "SELLER",
+  );
   const [docNumber, setDocNumber] = useState("");
-  const [status, setStatus] = useState<"DRAFT" | "ISSUED" | "SIGNED" | "CANCELLED">("DRAFT");
-  const [issueDate, setIssueDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [status, setStatus] = useState<
+    "DRAFT" | "ISSUED" | "SIGNED" | "CANCELLED"
+  >("DRAFT");
+  const [issueDate, setIssueDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
   const [validUntilDate, setValidUntilDate] = useState("");
   const [customerId, setCustomerId] = useState("");
   const [parentDocId, setParentDocId] = useState<string | null>(null);
@@ -132,27 +145,36 @@ export function CommercialWorkspace() {
   const [vesselVoyageFlag, setVesselVoyageFlag] = useState("TBA");
   const [countryOfOrigin, setCountryOfOrigin] = useState("Vietnam");
   const [goodsDescription, setGoodsDescription] = useState(
-    "wood charcoal in 100% new 10 kg cartons; packaging design provided and approved by the Consignee."
+    "wood charcoal in 100% new 10 kg cartons; packaging design provided and approved by the Consignee.",
   );
   const [notifyParty, setNotifyParty] = useState("SAME AS CONSIGNEE");
-  const [paymentMethod, setPaymentMethod] = useState<"TT" | "LC" | "DOMESTIC_TRANSFER">("TT");
+  const [paymentMethod, setPaymentMethod] = useState<
+    "TT" | "LC" | "DOMESTIC_TRANSFER"
+  >("TT");
   const [paymentTermText, setPaymentTermText] = useState(
-    "T/T: 50% deposit upon PI confirmation, 50% balance against copy of B/L."
+    "T/T: 50% deposit upon PI confirmation, 50% balance against copy of B/L.",
   );
   const [paymentDays, setPaymentDays] = useState("30");
 
   // Required docs + custom input
-  const [requiredDocs, setRequiredDocs] = useState<RequiredDocItem[]>(DEFAULT_REQUIRED_DOCS);
+  const [requiredDocs, setRequiredDocs] = useState<RequiredDocItem[]>(
+    DEFAULT_REQUIRED_DOCS,
+  );
   const [newReqDocLabel, setNewReqDocLabel] = useState("");
-  const [clauses, setClauses] = useState<ContractClauseItem[]>(DEFAULT_EXPORT_SC_CLAUSES);
+  const [clauses, setClauses] = useState<ContractClauseItem[]>(
+    DEFAULT_EXPORT_SC_CLAUSES,
+  );
 
   // Financials & Deposit
   const [currency, setCurrency] = useState<"USD" | "VND">("USD");
   const [taxMode, setTaxMode] = useState<"PERCENT" | "FIXED_AMOUNT">("PERCENT");
   const [taxValue, setTaxValue] = useState("0");
-  const [depositMode, setDepositMode] = useState<"PERCENT" | "FIXED_AMOUNT">("PERCENT");
+  const [depositMode, setDepositMode] = useState<"PERCENT" | "FIXED_AMOUNT">(
+    "PERCENT",
+  );
   const [depositRateOrFixed, setDepositRateOrFixed] = useState("50");
-  const [inheritedDepositExpected, setInheritedDepositExpected] = useState<string>("");
+  const [inheritedDepositExpected, setInheritedDepositExpected] =
+    useState<string>("");
   const [overrideDepositActual, setOverrideDepositActual] = useState(false);
   const [depositActualReceived, setDepositActualReceived] = useState("");
   const [showSampleStamp, setShowSampleStamp] = useState(true);
@@ -173,26 +195,33 @@ export function CommercialWorkspace() {
   const loadAll = async (spinner = false) => {
     if (spinner) setLoading(true);
     try {
-      const [docsRes, custRes, banksRes, compRes, shipsRes] = await Promise.all([
-        apiFetch<{ documents: CommercialDocDto[] }>("/api/admin/commercial"),
-        apiFetch<{ customers: CustomerRow[] }>("/api/admin/customers"),
-        apiFetch<{ banks: BankAccountRow[] }>("/api/admin/banks"),
-        apiFetch<{ profile: CompanyProfileDto }>("/api/admin/company-profile"),
-        apiFetch<{
-          shipments: {
-            id: string;
-            code: string;
-            buyerName: string;
-            containerCount: number;
-            containerType: string;
-          }[];
-        }>("/api/admin/shipments"),
-      ]);
-      if (docsRes.ok && docsRes.data) setDocuments(docsRes.data.documents || []);
-      if (custRes.ok && custRes.data) setCustomers(custRes.data.customers || []);
+      const [docsRes, custRes, banksRes, compRes, shipsRes] = await Promise.all(
+        [
+          apiFetch<{ documents: CommercialDocDto[] }>("/api/admin/commercial"),
+          apiFetch<{ customers: CustomerRow[] }>("/api/admin/customers"),
+          apiFetch<{ banks: BankAccountRow[] }>("/api/admin/banks"),
+          apiFetch<{ profile: CompanyProfileDto }>(
+            "/api/admin/company-profile",
+          ),
+          apiFetch<{
+            shipments: {
+              id: string;
+              code: string;
+              buyerName: string;
+              containerCount: number;
+              containerType: string;
+            }[];
+          }>("/api/admin/shipments"),
+        ],
+      );
+      if (docsRes.ok && docsRes.data)
+        setDocuments(docsRes.data.documents || []);
+      if (custRes.ok && custRes.data)
+        setCustomers(custRes.data.customers || []);
       if (banksRes.ok && banksRes.data) setBanks(banksRes.data.banks || []);
       if (compRes.ok && compRes.data) setCompany(compRes.data.profile);
-      if (shipsRes.ok && shipsRes.data) setShipments(shipsRes.data.shipments || []);
+      if (shipsRes.ok && shipsRes.data)
+        setShipments(shipsRes.data.shipments || []);
     } finally {
       if (spinner) setLoading(false);
     }
@@ -211,7 +240,13 @@ export function CommercialWorkspace() {
         placeOfDelivery,
         vesselVoyageFlag,
       }),
-    [incoterm, portOfLoading, portOfDischarge, placeOfDelivery, vesselVoyageFlag]
+    [
+      incoterm,
+      portOfLoading,
+      portOfDischarge,
+      placeOfDelivery,
+      vesselVoyageFlag,
+    ],
   );
 
   const liveTotals = useMemo(
@@ -227,7 +262,9 @@ export function CommercialWorkspace() {
         depositMode,
         depositRateOrFixed: Number(depositRateOrFixed) || 0,
         inheritedDepositExpected:
-          inheritedDepositExpected !== "" ? Number(inheritedDepositExpected) : null,
+          inheritedDepositExpected !== ""
+            ? Number(inheritedDepositExpected)
+            : null,
         overrideDepositActual,
         depositActualReceived:
           overrideDepositActual && depositActualReceived !== ""
@@ -244,7 +281,7 @@ export function CommercialWorkspace() {
       inheritedDepositExpected,
       overrideDepositActual,
       depositActualReceived,
-    ]
+    ],
   );
 
   const applyCustomer = (c: CustomerRow | QuickCreatedCustomer) => {
@@ -261,7 +298,7 @@ export function CommercialWorkspace() {
 
   const openNewDoc = (
     targetScope: "EXPORT" | "DOMESTIC",
-    targetType: CommercialDocDto["docType"]
+    targetType: CommercialDocDto["docType"],
   ) => {
     setEditingId(null);
     setParentDocId(null);
@@ -297,10 +334,10 @@ export function CommercialWorkspace() {
       setCountryOfOrigin("Vietnam");
       setNotifyParty("SAME AS CONSIGNEE");
       setGoodsDescription(
-        "wood charcoal in 100% new 10 kg cartons; packaging design provided and approved by the Consignee."
+        "wood charcoal in 100% new 10 kg cartons; packaging design provided and approved by the Consignee.",
       );
       setPaymentTermText(
-        "T/T: 50% deposit upon PI confirmation, 50% balance against copy of B/L."
+        "T/T: 50% deposit upon PI confirmation, 50% balance against copy of B/L.",
       );
       setDepositMode("PERCENT");
       setDepositRateOrFixed(targetType === "PRICE_QUOTATION" ? "0" : "50");
@@ -310,7 +347,9 @@ export function CommercialWorkspace() {
       setShowSampleStamp(true);
       setRequiredDocs(DEFAULT_REQUIRED_DOCS.map((d) => ({ ...d })));
       setClauses(DEFAULT_EXPORT_SC_CLAUSES.map((c) => ({ ...c })));
-      const defBank = banks.find((b) => b.isDefaultExport) || banks.find((b) => b.currency === "USD");
+      const defBank =
+        banks.find((b) => b.isDefaultExport) ||
+        banks.find((b) => b.currency === "USD");
       setBankAccountId(defBank?.id || "");
       setLines([
         {
@@ -335,7 +374,9 @@ export function CommercialWorkspace() {
       setOverrideDepositActual(false);
       setDepositActualReceived("");
       setShowSampleStamp(true);
-      const defVnd = banks.find((b) => b.isDefaultVnd) || banks.find((b) => b.currency === "VND");
+      const defVnd =
+        banks.find((b) => b.isDefaultVnd) ||
+        banks.find((b) => b.currency === "VND");
       setBankAccountId(defVnd?.id || "");
       setLines([
         {
@@ -363,7 +404,11 @@ export function CommercialWorkspace() {
     setDocNumber(d.docNumber);
     setStatus(d.status);
     setIssueDate(new Date(d.issueDate).toISOString().slice(0, 10));
-    setValidUntilDate(d.validUntilDate ? new Date(d.validUntilDate).toISOString().slice(0, 10) : "");
+    setValidUntilDate(
+      d.validUntilDate
+        ? new Date(d.validUntilDate).toISOString().slice(0, 10)
+        : "",
+    );
     setCustomerId(d.customerId || "");
     setBankAccountId(d.bankAccountId || "");
 
@@ -391,12 +436,12 @@ export function CommercialWorkspace() {
     setRequiredDocs(
       d.requiredDocsJson && d.requiredDocsJson.length > 0
         ? d.requiredDocsJson
-        : DEFAULT_REQUIRED_DOCS.map((x) => ({ ...x }))
+        : DEFAULT_REQUIRED_DOCS.map((x) => ({ ...x })),
     );
     setClauses(
       d.clausesJson && d.clausesJson.length > 0
         ? d.clausesJson
-        : DEFAULT_EXPORT_SC_CLAUSES.map((x) => ({ ...x }))
+        : DEFAULT_EXPORT_SC_CLAUSES.map((x) => ({ ...x })),
     );
     setCurrency(d.currency);
     setTaxMode(d.taxMode);
@@ -404,11 +449,11 @@ export function CommercialWorkspace() {
     setDepositMode(d.depositMode);
     setDepositRateOrFixed(String(d.depositRateOrFixed));
     setInheritedDepositExpected(
-      d.docType === "COMMERCIAL_INVOICE" ? String(d.depositExpectedAmount) : ""
+      d.docType === "COMMERCIAL_INVOICE" ? String(d.depositExpectedAmount) : "",
     );
     setOverrideDepositActual(d.overrideDepositActual);
     setDepositActualReceived(
-      d.depositActualReceived !== null ? String(d.depositActualReceived) : ""
+      d.depositActualReceived !== null ? String(d.depositActualReceived) : "",
     );
     setShowSampleStamp(d.showSampleStamp !== false);
     setLines(
@@ -418,7 +463,7 @@ export function CommercialWorkspace() {
         unitLabel: l.unitLabel,
         quantity: String(l.quantity),
         unitPrice: String(l.unitPrice),
-      }))
+      })),
     );
     setEditorOpen(true);
   };
@@ -426,7 +471,7 @@ export function CommercialWorkspace() {
   /** 1-Click conversion: QT -> PI, PI -> CI, PI -> SALES_CONTRACT */
   const openConvertDoc = (
     source: CommercialDocDto,
-    targetType: "PROFORMA_INVOICE" | "COMMERCIAL_INVOICE" | "SALES_CONTRACT"
+    targetType: "PROFORMA_INVOICE" | "COMMERCIAL_INVOICE" | "SALES_CONTRACT",
   ) => {
     openEditDoc(source);
     setEditingId(null);
@@ -436,10 +481,15 @@ export function CommercialWorkspace() {
     setStatus("DRAFT");
     setIssueDate(new Date().toISOString().slice(0, 10));
     if (!source.bankAccountId) {
-      const defBank = banks.find((b) => b.isDefaultExport) || banks.find((b) => b.currency === "USD");
+      const defBank =
+        banks.find((b) => b.isDefaultExport) ||
+        banks.find((b) => b.currency === "USD");
       setBankAccountId(defBank?.id || "");
     }
-    if (targetType === "PROFORMA_INVOICE" && Number(source.depositRateOrFixed) === 0) {
+    if (
+      targetType === "PROFORMA_INVOICE" &&
+      Number(source.depositRateOrFixed) === 0
+    ) {
       setDepositMode("PERCENT");
       setDepositRateOrFixed("50");
     }
@@ -476,14 +526,17 @@ export function CommercialWorkspace() {
         };
       }>(`/api/admin/shipments/${targetShipmentId}`);
       if (!res.ok || !res.data?.shipment) {
-        setEditorError(res.error || "Không tải được dữ liệu sản lượng từ CONT.");
+        setEditorError(
+          res.error || "Không tải được dữ liệu sản lượng từ CONT.",
+        );
         return;
       }
       const ship = res.data.shipment;
       const bySku = new Map<string, { qty: number; netKg: number }>();
       for (const cont of ship.containers || []) {
         for (const item of cont.loadItems || []) {
-          const effectiveQty = item.actualQty > 0 ? item.actualQty : item.plannedQty;
+          const effectiveQty =
+            item.actualQty > 0 ? item.actualQty : item.plannedQty;
           const netKg =
             Number(item.totalNetWeightKg) > 0
               ? Number(item.totalNetWeightKg)
@@ -497,18 +550,22 @@ export function CommercialWorkspace() {
       }
 
       if (bySku.size === 0) {
-        setEditorError(`Hồ sơ ${ship.code} chưa có sản lượng đóng hàng ở Tab 4.`);
+        setEditorError(
+          `Hồ sơ ${ship.code} chưa có sản lượng đóng hàng ở Tab 4.`,
+        );
         return;
       }
 
       const existingPrice = lines[0]?.unitPrice || "930";
-      const pulledLines: LineFormRow[] = Array.from(bySku.entries()).map(([sku, agg]) => ({
-        itemName: sku,
-        specification: `${agg.qty.toLocaleString("en-US")} pcs/bags (${Math.round(agg.netKg).toLocaleString("en-US")} kg Net)`,
-        unitLabel: "MT",
-        quantity: String(Math.round((agg.netKg / 1000) * 1000) / 1000),
-        unitPrice: existingPrice,
-      }));
+      const pulledLines: LineFormRow[] = Array.from(bySku.entries()).map(
+        ([sku, agg]) => ({
+          itemName: sku,
+          specification: `${agg.qty.toLocaleString("en-US")} pcs/bags (${Math.round(agg.netKg).toLocaleString("en-US")} kg Net)`,
+          unitLabel: "MT",
+          quantity: String(Math.round((agg.netKg / 1000) * 1000) / 1000),
+          unitPrice: existingPrice,
+        }),
+      );
 
       setLines(pulledLines);
       if (ship.polPort && (!portOfLoading || portOfLoading === DEFAULT_POL)) {
@@ -529,7 +586,9 @@ export function CommercialWorkspace() {
     e.preventDefault();
     setEditorError(null);
     if (!cpName.trim()) {
-      setEditorError("Vui lòng chọn hoặc nhập Tên công ty khách hàng / đối tác.");
+      setEditorError(
+        "Vui lòng chọn hoặc nhập Tên công ty khách hàng / đối tác.",
+      );
       return;
     }
     if (scope === "EXPORT" && liveLogistics.missingRequiredFields.length > 0) {
@@ -541,7 +600,7 @@ export function CommercialWorkspace() {
       setEditorError(
         `Điều kiện ${incoterm} bắt buộc nhập: ${liveLogistics.missingRequiredFields
           .map((f) => labels[f])
-          .join(", ")}.`
+          .join(", ")}.`,
       );
       return;
     }
@@ -590,7 +649,9 @@ export function CommercialWorkspace() {
         depositMode,
         depositRateOrFixed: Number(depositRateOrFixed) || 0,
         inheritedDepositExpected:
-          inheritedDepositExpected !== "" ? Number(inheritedDepositExpected) : null,
+          inheritedDepositExpected !== ""
+            ? Number(inheritedDepositExpected)
+            : null,
         overrideDepositActual,
         depositActualReceived:
           overrideDepositActual && depositActualReceived !== ""
@@ -607,14 +668,20 @@ export function CommercialWorkspace() {
       };
 
       const res = editingId
-        ? await apiFetch<{ document: CommercialDocDto }>(`/api/admin/commercial/${editingId}`, {
-            method: "PATCH",
-            body: JSON.stringify(payload),
-          })
-        : await apiFetch<{ document: CommercialDocDto }>("/api/admin/commercial", {
-            method: "POST",
-            body: JSON.stringify(payload),
-          });
+        ? await apiFetch<{ document: CommercialDocDto }>(
+            `/api/admin/commercial/${editingId}`,
+            {
+              method: "PATCH",
+              body: JSON.stringify(payload),
+            },
+          )
+        : await apiFetch<{ document: CommercialDocDto }>(
+            "/api/admin/commercial",
+            {
+              method: "POST",
+              body: JSON.stringify(payload),
+            },
+          );
 
       if (!res.ok) {
         setEditorError(res.error || "Không thể lưu chứng từ.");
@@ -625,7 +692,7 @@ export function CommercialWorkspace() {
       setMsg(
         editingId
           ? `Đã cập nhật chứng từ ${res.data?.document.docNumber}.`
-          : `Đã tạo mới chứng từ ${res.data?.document.docNumber}.`
+          : `Đã tạo mới chứng từ ${res.data?.document.docNumber}.`,
       );
       await loadAll(false);
     } finally {
@@ -635,7 +702,9 @@ export function CommercialWorkspace() {
 
   const handleDeleteDoc = async (d: CommercialDocDto) => {
     if (!confirm(`Xóa chứng từ "${d.docNumber}"?`)) return;
-    const res = await apiFetch(`/api/admin/commercial/${d.id}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/admin/commercial/${d.id}`, {
+      method: "DELETE",
+    });
     if (!res.ok) {
       setErr(res.error || "Không thể xóa chứng từ.");
       return;
@@ -651,10 +720,13 @@ export function CommercialWorkspace() {
     setMsg(null);
     setErr(null);
     try {
-      const res = await apiFetch<{ profile: CompanyProfileDto }>("/api/admin/company-profile", {
-        method: "PATCH",
-        body: JSON.stringify(company),
-      });
+      const res = await apiFetch<{ profile: CompanyProfileDto }>(
+        "/api/admin/company-profile",
+        {
+          method: "PATCH",
+          body: JSON.stringify(company),
+        },
+      );
       if (!res.ok || !res.data) {
         setErr(res.error || "Không thể cập nhật thông tin công ty.");
         return;
@@ -674,21 +746,28 @@ export function CommercialWorkspace() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-[#0d1b2a]">
-            Hợp đồng & Chứng từ Thương mại
-          </h1>
-          <p className="text-xs text-slate-500">
-            Xuất khẩu (Quotation · Sales Contract · PI · CI) & Nội địa (HĐ Nguyên tắc · Báo giá · Biên bản giao nhận) — Xuất Word `.docx` & PDF A4 chuẩn VietArgo.
-          </p>
+          <h1 className="text-xl font-extrabold text-[#0d1b2a]">Hợp đồng</h1>
         </div>
       </div>
 
       {/* Sub-navigation Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[#e9e2d5] pb-3">
         {[
-          { id: "export", label: `Xuất khẩu (${exportDocs.length})`, icon: FileText },
-          { id: "domestic", label: `Nội địa · TN (${domesticDocs.length})`, icon: FileSignature },
-          { id: "banks", label: `Tài khoản Ngân hàng (${banks.length})`, icon: Landmark },
+          {
+            id: "export",
+            label: `Xuất khẩu (${exportDocs.length})`,
+            icon: FileText,
+          },
+          {
+            id: "domestic",
+            label: `Nội địa · TN (${domesticDocs.length})`,
+            icon: FileSignature,
+          },
+          {
+            id: "banks",
+            label: `Tài khoản Ngân hàng (${banks.length})`,
+            icon: Landmark,
+          },
           { id: "company", label: "Thông tin Công ty", icon: Building2 },
         ].map((t) => {
           const Icon = t.icon;
@@ -722,16 +801,18 @@ export function CommercialWorkspace() {
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-500">Đang tải dữ liệu...</div>
+        <div className="py-12 text-center text-sm text-slate-500">
+          Đang tải dữ liệu...
+        </div>
       ) : tab === "export" ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                ["PRICE_QUOTATION", "+ Tạo Báo giá (Quotation)"],
+                ["PRICE_QUOTATION", "+ Tạo Báo giá"],
                 ["PROFORMA_INVOICE", "+ Tạo PI"],
                 ["COMMERCIAL_INVOICE", "+ Tạo CI"],
-                ["SALES_CONTRACT", "+ Tạo Hợp đồng XK"],
+                ["SALES_CONTRACT", "+ Tạo HĐXK"],
               ] as const
             ).map(([typeKey, label]) => (
               <button
@@ -747,7 +828,8 @@ export function CommercialWorkspace() {
 
           {exportDocs.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center text-sm text-slate-500">
-              Chưa có chứng từ xuất khẩu nào. Bấm nút phía trên để lập Báo giá / PI / CI đầu tiên.
+              Chưa có chứng từ xuất khẩu nào. Bấm nút phía trên để lập Báo giá /
+              PI / CI đầu tiên.
             </div>
           ) : (
             <>
@@ -764,7 +846,8 @@ export function CommercialWorkspace() {
                           {d.docNumber}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {new Date(d.issueDate).toLocaleDateString("vi-VN")} · {d.incoterm}
+                          {new Date(d.issueDate).toLocaleDateString("vi-VN")} ·{" "}
+                          {d.incoterm}
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full bg-[#eef7f1] px-2.5 py-0.5 text-[11px] font-bold text-[#217d3d]">
@@ -784,14 +867,17 @@ export function CommercialWorkspace() {
                     </div>
 
                     <div className="flex items-baseline justify-between rounded-lg bg-[#faf6ef] px-3 py-2">
-                      <span className="text-xs font-semibold text-slate-600">Tổng tiền</span>
+                      <span className="text-xs font-semibold text-slate-600">
+                        Tổng tiền
+                      </span>
                       <div className="text-right">
                         <div className="font-mono text-sm font-extrabold text-[#0d1b2a]">
                           ${formatUsdAmount(Number(d.totalAmount))}
                         </div>
                         {Number(d.depositExpectedAmount) > 0 && (
                           <div className="text-[10px] text-slate-500">
-                            Còn lại: ${formatUsdAmount(Number(d.balanceDueAmount))}
+                            Còn lại: $
+                            {formatUsdAmount(Number(d.balanceDueAmount))}
                           </div>
                         )}
                       </div>
@@ -824,7 +910,9 @@ export function CommercialWorkspace() {
                         <>
                           <button
                             type="button"
-                            onClick={() => openConvertDoc(d, "COMMERCIAL_INVOICE")}
+                            onClick={() =>
+                              openConvertDoc(d, "COMMERCIAL_INVOICE")
+                            }
                             className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 active:bg-emerald-100"
                           >
                             <ArrowRight className="h-3.5 w-3.5" /> Tạo CI
@@ -860,113 +948,126 @@ export function CommercialWorkspace() {
               {/* Desktop Table (md+) */}
               <div className="hidden overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white md:block">
                 <table className="w-full text-left text-xs">
-                <thead className="bg-[#faf6ef] text-slate-600">
-                  <tr>
-                    <th className="px-3 py-2.5 font-semibold">Số chứng từ</th>
-                    <th className="px-3 py-2.5 font-semibold">Loại</th>
-                    <th className="px-3 py-2.5 font-semibold">Khách hàng</th>
-                    <th className="px-3 py-2.5 font-semibold">Incoterms</th>
-                    <th className="px-3 py-2.5 text-right font-semibold">Tổng tiền</th>
-                    <th className="px-3 py-2.5 text-right font-semibold">Chuyển đổi & Xuất file</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#efe8dc]">
-                  {exportDocs.map((d) => (
-                    <tr key={d.id} className="hover:bg-[#fffdf9]">
-                      <td className="px-3 py-2.5 font-mono font-bold text-[#217d3d]">
-                        {d.docNumber}
-                        <div className="font-sans text-[10px] font-normal text-slate-500">
-                          {new Date(d.issueDate).toLocaleDateString("vi-VN")}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5 font-semibold text-slate-800">
-                        {EXPORT_TYPE_LABELS[d.docType] || d.docType}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="font-semibold text-[#0d1b2a]">
-                          {d.counterpartySnapshot?.companyName}
-                        </div>
-                        {d.overrideDepositActual && (
-                          <span className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                            Đã điều chỉnh cọc thực nhận
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 font-semibold">{d.incoterm}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold text-[#0d1b2a]">
-                        ${formatUsdAmount(Number(d.totalAmount))}
-                        {Number(d.depositExpectedAmount) > 0 && (
-                          <div className="text-[10px] font-normal text-slate-500">
-                            Còn lại: ${formatUsdAmount(Number(d.balanceDueAmount))}
+                  <thead className="bg-[#faf6ef] text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2.5 font-semibold">Số chứng từ</th>
+                      <th className="px-3 py-2.5 font-semibold">Loại</th>
+                      <th className="px-3 py-2.5 font-semibold">Khách hàng</th>
+                      <th className="px-3 py-2.5 font-semibold">Incoterms</th>
+                      <th className="px-3 py-2.5 text-right font-semibold">
+                        Tổng tiền
+                      </th>
+                      <th className="px-3 py-2.5 text-right font-semibold">
+                        Chuyển đổi & Xuất file
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#efe8dc]">
+                    {exportDocs.map((d) => (
+                      <tr key={d.id} className="hover:bg-[#fffdf9]">
+                        <td className="px-3 py-2.5 font-mono font-bold text-[#217d3d]">
+                          {d.docNumber}
+                          <div className="font-sans text-[10px] font-normal text-slate-500">
+                            {new Date(d.issueDate).toLocaleDateString("vi-VN")}
                           </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1">
-                          {d.docType === "PRICE_QUOTATION" && (
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-800">
+                          {EXPORT_TYPE_LABELS[d.docType] || d.docType}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="font-semibold text-[#0d1b2a]">
+                            {d.counterpartySnapshot?.companyName}
+                          </div>
+                          {d.overrideDepositActual && (
+                            <span className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              Đã điều chỉnh cọc thực nhận
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold">
+                          {d.incoterm}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-bold text-[#0d1b2a]">
+                          ${formatUsdAmount(Number(d.totalAmount))}
+                          {Number(d.depositExpectedAmount) > 0 && (
+                            <div className="text-[10px] font-normal text-slate-500">
+                              Còn lại: $
+                              {formatUsdAmount(Number(d.balanceDueAmount))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                            {d.docType === "PRICE_QUOTATION" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openConvertDoc(d, "PROFORMA_INVOICE")
+                                }
+                                className="inline-flex items-center gap-1 rounded border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100"
+                              >
+                                <ArrowRight className="h-3 w-3" /> PI
+                              </button>
+                            )}
+                            {d.docType === "PROFORMA_INVOICE" && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openConvertDoc(d, "COMMERCIAL_INVOICE")
+                                  }
+                                  className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                                >
+                                  <ArrowRight className="h-3 w-3" /> CI
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openConvertDoc(d, "SALES_CONTRACT")
+                                  }
+                                  className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                                >
+                                  <ArrowRight className="h-3 w-3" /> HĐ
+                                </button>
+                              </>
+                            )}
                             <button
                               type="button"
-                              onClick={() => openConvertDoc(d, "PROFORMA_INVOICE")}
-                              className="inline-flex items-center gap-1 rounded border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100"
+                              onClick={() => setPreviewDoc(d)}
+                              className="rounded border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
+                              title="Xem trước & In PDF A4"
                             >
-                              <ArrowRight className="h-3 w-3" /> PI
+                              <Printer className="h-3.5 w-3.5" />
                             </button>
-                          )}
-                          {d.docType === "PROFORMA_INVOICE" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openConvertDoc(d, "COMMERCIAL_INVOICE")}
-                                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
-                              >
-                                <ArrowRight className="h-3 w-3" /> CI
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openConvertDoc(d, "SALES_CONTRACT")}
-                                className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
-                              >
-                                <ArrowRight className="h-3 w-3" /> HĐ
-                              </button>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setPreviewDoc(d)}
-                            className="rounded border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
-                            title="Xem trước & In PDF A4"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </button>
-                          <a
-                            href={`/api/admin/commercial/${d.id}/docx`}
-                            className="rounded border border-[#217d3d] p-1.5 text-[#217d3d] hover:bg-[#eef7f1]"
-                            title="Tải Word (.docx)"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => openEditDoc(d)}
-                            className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
-                            title="Sửa"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDoc(d)}
-                            className="rounded border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
-                            title="Xóa"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                            <a
+                              href={`/api/admin/commercial/${d.id}/docx`}
+                              className="rounded border border-[#217d3d] p-1.5 text-[#217d3d] hover:bg-[#eef7f1]"
+                              title="Tải Word (.docx)"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => openEditDoc(d)}
+                              className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                              title="Sửa"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDoc(d)}
+                              className="rounded border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                              title="Xóa"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </>
           )}
@@ -974,9 +1075,6 @@ export function CommercialWorkspace() {
       ) : tab === "domestic" ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-slate-600">
-              Bộ chứng từ nội địa trọn gói (Hợp đồng Nguyên tắc + Bảng Báo giá + Biên bản giao nhận hàng hóa — tự đảo vai VietArgo Bên Bán / Bên Mua).
-            </p>
             <button
               type="button"
               onClick={() => openNewDoc("DOMESTIC", "DOMESTIC_BUNDLE")}
@@ -1006,7 +1104,11 @@ export function CommercialWorkspace() {
                           {d.docNumber}
                         </div>
                         <div className="text-[11px] font-semibold text-slate-600">
-                          {DOMESTIC_CAT_LABELS[d.domesticCategory || "GOODS_SELL"]}
+                          {
+                            DOMESTIC_CAT_LABELS[
+                              d.domesticCategory || "GOODS_SELL"
+                            ]
+                          }
                         </div>
                       </div>
                       <span
@@ -1016,7 +1118,9 @@ export function CommercialWorkspace() {
                             : "bg-amber-50 text-amber-800"
                         }`}
                       >
-                        {d.vietArgoSide === "SELLER" ? "Bên A (Bán)" : "Bên B (Mua)"}
+                        {d.vietArgoSide === "SELLER"
+                          ? "Bên A (Bán)"
+                          : "Bên B (Mua)"}
                       </span>
                     </div>
 
@@ -1025,9 +1129,14 @@ export function CommercialWorkspace() {
                     </div>
 
                     <div className="flex items-center justify-between rounded-lg bg-[#faf6ef] px-3 py-2">
-                      <span className="text-xs font-semibold text-slate-600">Tổng tiền</span>
+                      <span className="text-xs font-semibold text-slate-600">
+                        Tổng tiền
+                      </span>
                       <span className="font-mono text-sm font-extrabold text-[#0d1b2a]">
-                        {Math.round(Number(d.totalAmount)).toLocaleString("vi-VN")} ₫
+                        {Math.round(Number(d.totalAmount)).toLocaleString(
+                          "vi-VN",
+                        )}{" "}
+                        ₫
                       </span>
                     </div>
 
@@ -1067,79 +1176,94 @@ export function CommercialWorkspace() {
               {/* Desktop Table (md+) */}
               <div className="hidden overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white md:block">
                 <table className="w-full text-left text-xs">
-                <thead className="bg-[#faf6ef] text-slate-600">
-                  <tr>
-                    <th className="px-3 py-2.5 font-semibold">Số HĐ (TN)</th>
-                    <th className="px-3 py-2.5 font-semibold">Phân loại</th>
-                    <th className="px-3 py-2.5 font-semibold">Vai trò VietArgo</th>
-                    <th className="px-3 py-2.5 font-semibold">Đối tác</th>
-                    <th className="px-3 py-2.5 text-right font-semibold">Tổng tiền (VNĐ)</th>
-                    <th className="px-3 py-2.5 text-right font-semibold">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#efe8dc]">
-                  {domesticDocs.map((d) => (
-                    <tr key={d.id} className="hover:bg-[#fffdf9]">
-                      <td className="px-3 py-2.5 font-mono font-bold text-[#217d3d]">
-                        {d.docNumber}
-                      </td>
-                      <td className="px-3 py-2.5 font-semibold">
-                        {DOMESTIC_CAT_LABELS[d.domesticCategory || "GOODS_SELL"]}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            d.vietArgoSide === "SELLER"
-                              ? "bg-[#eef7f1] text-[#217d3d]"
-                              : "bg-amber-50 text-amber-800"
-                          }`}
-                        >
-                          {d.vietArgoSide === "SELLER" ? "Bên A (Bên Bán)" : "Bên B (Bên Mua)"}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 font-semibold text-[#0d1b2a]">
-                        {d.counterpartySnapshot?.companyName}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold">
-                        {Math.round(Number(d.totalAmount)).toLocaleString("vi-VN")} ₫
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewDoc(d)}
-                            className="rounded border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
-                            title="In PDF A4 (3 phần)"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </button>
-                          <a
-                            href={`/api/admin/commercial/${d.id}/docx`}
-                            className="rounded border border-[#217d3d] p-1.5 text-[#217d3d] hover:bg-[#eef7f1]"
-                            title="Tải Word (.docx)"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => openEditDoc(d)}
-                            className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDoc(d)}
-                            className="rounded border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </td>
+                  <thead className="bg-[#faf6ef] text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2.5 font-semibold">Số HĐ (TN)</th>
+                      <th className="px-3 py-2.5 font-semibold">Phân loại</th>
+                      <th className="px-3 py-2.5 font-semibold">
+                        Vai trò VietArgo
+                      </th>
+                      <th className="px-3 py-2.5 font-semibold">Đối tác</th>
+                      <th className="px-3 py-2.5 text-right font-semibold">
+                        Tổng tiền (VNĐ)
+                      </th>
+                      <th className="px-3 py-2.5 text-right font-semibold">
+                        Thao tác
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#efe8dc]">
+                    {domesticDocs.map((d) => (
+                      <tr key={d.id} className="hover:bg-[#fffdf9]">
+                        <td className="px-3 py-2.5 font-mono font-bold text-[#217d3d]">
+                          {d.docNumber}
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold">
+                          {
+                            DOMESTIC_CAT_LABELS[
+                              d.domesticCategory || "GOODS_SELL"
+                            ]
+                          }
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              d.vietArgoSide === "SELLER"
+                                ? "bg-[#eef7f1] text-[#217d3d]"
+                                : "bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            {d.vietArgoSide === "SELLER"
+                              ? "Bên A (Bên Bán)"
+                              : "Bên B (Bên Mua)"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold text-[#0d1b2a]">
+                          {d.counterpartySnapshot?.companyName}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-bold">
+                          {Math.round(Number(d.totalAmount)).toLocaleString(
+                            "vi-VN",
+                          )}{" "}
+                          ₫
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc(d)}
+                              className="rounded border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
+                              title="In PDF A4 (3 phần)"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </button>
+                            <a
+                              href={`/api/admin/commercial/${d.id}/docx`}
+                              className="rounded border border-[#217d3d] p-1.5 text-[#217d3d] hover:bg-[#eef7f1]"
+                              title="Tải Word (.docx)"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => openEditDoc(d)}
+                              className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDoc(d)}
+                              className="rounded border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </>
           )}
@@ -1153,9 +1277,6 @@ export function CommercialWorkspace() {
             onSubmit={handleSaveCompany}
             className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5"
           >
-            <h2 className="text-base font-bold text-[#0d1b2a]">
-              Thông tin Pháp nhân VietArgo (Tự đổ lên mọi Hợp đồng, Báo giá, PI, CI)
-            </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1163,7 +1284,9 @@ export function CommercialWorkspace() {
                 </label>
                 <input
                   value={company.nameEn}
-                  onChange={(e) => setCompany({ ...company, nameEn: e.target.value })}
+                  onChange={(e) =>
+                    setCompany({ ...company, nameEn: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -1173,7 +1296,9 @@ export function CommercialWorkspace() {
                 </label>
                 <input
                   value={company.nameVn}
-                  onChange={(e) => setCompany({ ...company, nameVn: e.target.value })}
+                  onChange={(e) =>
+                    setCompany({ ...company, nameVn: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -1183,7 +1308,9 @@ export function CommercialWorkspace() {
                 </label>
                 <input
                   value={company.addressEn}
-                  onChange={(e) => setCompany({ ...company, addressEn: e.target.value })}
+                  onChange={(e) =>
+                    setCompany({ ...company, addressEn: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -1193,39 +1320,57 @@ export function CommercialWorkspace() {
                 </label>
                 <input
                   value={company.addressVn}
-                  onChange={(e) => setCompany({ ...company, addressVn: e.target.value })}
+                  onChange={(e) =>
+                    setCompany({ ...company, addressVn: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Mã số thuế (VNBN)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Mã số thuế (VNBN)
+                </label>
                 <input
                   value={company.taxId}
-                  onChange={(e) => setCompany({ ...company, taxId: e.target.value })}
+                  onChange={(e) =>
+                    setCompany({ ...company, taxId: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Điện thoại</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Điện thoại
+                </label>
                 <input
                   value={company.phone}
-                  onChange={(e) => setCompany({ ...company, phone: e.target.value })}
+                  onChange={(e) =>
+                    setCompany({ ...company, phone: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Email</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Email
+                </label>
                 <input
                   value={company.email}
-                  onChange={(e) => setCompany({ ...company, email: e.target.value })}
+                  onChange={(e) =>
+                    setCompany({ ...company, email: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">ATTN (Liên hệ XK)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  ATTN (Liên hệ XK)
+                </label>
                 <input
                   value={company.attnName}
-                  onChange={(e) => setCompany({ ...company, attnName: e.target.value })}
+                  onChange={(e) =>
+                    setCompany({ ...company, attnName: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -1236,7 +1381,10 @@ export function CommercialWorkspace() {
                 <input
                   value={company.representativeNameEn}
                   onChange={(e) =>
-                    setCompany({ ...company, representativeNameEn: e.target.value })
+                    setCompany({
+                      ...company,
+                      representativeNameEn: e.target.value,
+                    })
                   }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
@@ -1248,7 +1396,10 @@ export function CommercialWorkspace() {
                 <input
                   value={company.representativeNameVn}
                   onChange={(e) =>
-                    setCompany({ ...company, representativeNameVn: e.target.value })
+                    setCompany({
+                      ...company,
+                      representativeNameVn: e.target.value,
+                    })
                   }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
@@ -1296,12 +1447,18 @@ export function CommercialWorkspace() {
               <input
                 value={docNumber}
                 onChange={(e) => setDocNumber(e.target.value)}
-                placeholder={scope === "EXPORT" ? "VD: VIAG001/2026" : "VD: TN-HH-B-001/2026"}
+                placeholder={
+                  scope === "EXPORT"
+                    ? "VD: VIAG001/2026"
+                    : "VD: TN-HH-B-001/2026"
+                }
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Ngày lập</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Ngày lập
+              </label>
               <input
                 type="date"
                 value={issueDate}
@@ -1317,7 +1474,10 @@ export function CommercialWorkspace() {
                 <select
                   value={domesticCategory}
                   onChange={(e) => {
-                    const cat = e.target.value as "SERVICE_BUY" | "GOODS_BUY" | "GOODS_SELL";
+                    const cat = e.target.value as
+                      | "SERVICE_BUY"
+                      | "GOODS_BUY"
+                      | "GOODS_SELL";
                     setDomesticCategory(cat);
                     const side = cat === "GOODS_SELL" ? "SELLER" : "BUYER";
                     setVietArgoSide(side);
@@ -1325,9 +1485,15 @@ export function CommercialWorkspace() {
                   }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                 >
-                  <option value="GOODS_SELL">Hàng hóa (Bán — VietArgo Bên A)</option>
-                  <option value="GOODS_BUY">Hàng hóa (Mua — VietArgo Bên B)</option>
-                  <option value="SERVICE_BUY">Dịch vụ (Mua — VietArgo Bên B)</option>
+                  <option value="GOODS_SELL">
+                    Hàng hóa (Bán — VietArgo Bên A)
+                  </option>
+                  <option value="GOODS_BUY">
+                    Hàng hóa (Mua — VietArgo Bên B)
+                  </option>
+                  <option value="SERVICE_BUY">
+                    Dịch vụ (Mua — VietArgo Bên B)
+                  </option>
                 </select>
               </div>
             ) : (
@@ -1337,7 +1503,9 @@ export function CommercialWorkspace() {
                 </label>
                 <select
                   value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as "TT" | "LC")}
+                  onChange={(e) =>
+                    setPaymentMethod(e.target.value as "TT" | "LC")
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                 >
                   <option value="TT">T/T (Chuyển khoản ngân hàng)</option>
@@ -1349,7 +1517,9 @@ export function CommercialWorkspace() {
 
           {scope === "EXPORT" && paymentMethod === "LC" && (
             <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              <strong>Lưu ý L/C:</strong> Chứng từ thanh toán L/C bắt buộc khớp tuyệt đối từng ký tự, ngày hết hạn L/C và tên cảng theo thư tín dụng của ngân hàng.
+              <strong>Lưu ý L/C:</strong> Chứng từ thanh toán L/C bắt buộc khớp
+              tuyệt đối từng ký tự, ngày hết hạn L/C và tên cảng theo thư tín
+              dụng của ngân hàng.
             </div>
           )}
 
@@ -1357,7 +1527,9 @@ export function CommercialWorkspace() {
           <div className="rounded-xl border border-[#e9e2d5] bg-[#fffdf9] p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-[#217d3d]">
-                {scope === "EXPORT" ? "CONSIGNEE / IMPORTER (Khách hàng)" : "Thông tin Đối tác Nội địa"}
+                {scope === "EXPORT"
+                  ? "CONSIGNEE / IMPORTER (Khách hàng)"
+                  : "Thông tin Đối tác Nội địa"}
               </span>
               <button
                 type="button"
@@ -1374,16 +1546,21 @@ export function CommercialWorkspace() {
                 <select
                   value={customerId}
                   onChange={(e) => {
-                    const found = customers.find((c) => c.id === e.target.value);
+                    const found = customers.find(
+                      (c) => c.id === e.target.value,
+                    );
                     if (found) applyCustomer(found);
                     else setCustomerId("");
                   }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                 >
-                  <option value="">-- Chọn từ Danh mục Khách hàng (hoặc nhập tay bên dưới) --</option>
+                  <option value="">
+                    -- Chọn từ Danh mục Khách hàng (hoặc nhập tay bên dưới) --
+                  </option>
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.companyName} {c.country ? `(${c.country})` : ""} — {c.representativeName}
+                      {c.companyName} {c.country ? `(${c.country})` : ""} —{" "}
+                      {c.representativeName}
                     </option>
                   ))}
                 </select>
@@ -1438,7 +1615,9 @@ export function CommercialWorkspace() {
                   <select
                     value={getIncotermGroupId(incoterm)}
                     onChange={(e) => {
-                      const grp = EXPORT_INCOTERM_GROUPS.find((g) => g.id === e.target.value);
+                      const grp = EXPORT_INCOTERM_GROUPS.find(
+                        (g) => g.id === e.target.value,
+                      );
                       if (grp) setIncoterm(grp.defaultCode);
                     }}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
@@ -1451,12 +1630,14 @@ export function CommercialWorkspace() {
                   </select>
                   {(() => {
                     const activeGrp = EXPORT_INCOTERM_GROUPS.find(
-                      (g) => g.id === getIncotermGroupId(incoterm)
+                      (g) => g.id === getIncotermGroupId(incoterm),
                     );
                     if (!activeGrp?.variants) return null;
                     return (
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="text-slate-500">Nhãn in trên chứng từ:</span>
+                        <span className="text-slate-500">
+                          Nhãn in trên chứng từ:
+                        </span>
                         {activeGrp.variants.map((v) => (
                           <button
                             key={v}
@@ -1477,7 +1658,10 @@ export function CommercialWorkspace() {
                 </div>
                 <div>
                   <label className="mb-0.5 block text-[11px] font-semibold text-slate-700">
-                    Port of Loading {liveLogistics.rule.requiresPol && <span className="text-red-600">*</span>}
+                    Port of Loading{" "}
+                    {liveLogistics.rule.requiresPol && (
+                      <span className="text-red-600">*</span>
+                    )}
                   </label>
                   <input
                     value={portOfLoading}
@@ -1487,7 +1671,10 @@ export function CommercialWorkspace() {
                 </div>
                 <div>
                   <label className="mb-0.5 block text-[11px] font-semibold text-slate-700">
-                    Port of Discharge {liveLogistics.rule.requiresPod && <span className="text-red-600">*</span>}
+                    Port of Discharge{" "}
+                    {liveLogistics.rule.requiresPod && (
+                      <span className="text-red-600">*</span>
+                    )}
                   </label>
                   <input
                     value={portOfDischarge}
@@ -1564,7 +1751,9 @@ export function CommercialWorkspace() {
                 <div className="flex gap-1.5">
                   <select
                     value={taxMode}
-                    onChange={(e) => setTaxMode(e.target.value as "PERCENT" | "FIXED_AMOUNT")}
+                    onChange={(e) =>
+                      setTaxMode(e.target.value as "PERCENT" | "FIXED_AMOUNT")
+                    }
                     className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
                   >
                     <option value="PERCENT">%</option>
@@ -1596,7 +1785,9 @@ export function CommercialWorkspace() {
                       onChange={(e) => setShipmentId(e.target.value)}
                       className="max-w-[210px] rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
                     >
-                      <option value="">-- Kéo SL từ Hồ sơ CONT (tùy chọn) --</option>
+                      <option value="">
+                        -- Kéo SL từ Hồ sơ CONT (tùy chọn) --
+                      </option>
                       {shipments.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.code} · {s.buyerName}
@@ -1700,7 +1891,9 @@ export function CommercialWorkspace() {
                   {lines.length > 1 && (
                     <button
                       type="button"
-                      onClick={() => setLines(lines.filter((_, i) => i !== idx))}
+                      onClick={() =>
+                        setLines(lines.filter((_, i) => i !== idx))
+                      }
                       className="text-red-500 hover:text-red-700"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1714,7 +1907,9 @@ export function CommercialWorkspace() {
             <div className="rounded-lg bg-[#eef7f1] p-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-[#217d3d]">
                 <span>
-                  {scope === "EXPORT" ? liveLogistics.totalRowLabel : "TỔNG CỘNG THANH TOÁN"}
+                  {scope === "EXPORT"
+                    ? liveLogistics.totalRowLabel
+                    : "TỔNG CỘNG THANH TOÁN"}
                 </span>
                 <span className="font-mono text-sm">
                   {currency === "USD"
@@ -1746,7 +1941,9 @@ export function CommercialWorkspace() {
                       onChange={(e) => setBankAccountId(e.target.value)}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                     >
-                      <option value="">-- Chọn tài khoản ngân hàng công ty --</option>
+                      <option value="">
+                        -- Chọn tài khoản ngân hàng công ty --
+                      </option>
                       {banks.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.label} — {b.accountNumber} ({b.currency})
@@ -1763,7 +1960,9 @@ export function CommercialWorkspace() {
                       <select
                         value={depositMode}
                         onChange={(e) =>
-                          setDepositMode(e.target.value as "PERCENT" | "FIXED_AMOUNT")
+                          setDepositMode(
+                            e.target.value as "PERCENT" | "FIXED_AMOUNT",
+                          )
                         }
                         className="rounded-lg border border-slate-300 px-2 py-2 text-xs"
                       >
@@ -1795,16 +1994,21 @@ export function CommercialWorkspace() {
                         onChange={(e) => {
                           setOverrideDepositActual(e.target.checked);
                           if (e.target.checked && !depositActualReceived) {
-                            setDepositActualReceived(String(liveTotals.depositExpectedAmount));
+                            setDepositActualReceived(
+                              String(liveTotals.depositExpectedAmount),
+                            );
                           }
                         }}
                       />
-                      Nhập số tiền cọc thực nhận (xử lý khách chuyển thiếu phí ngân hàng)
+                      Nhập số tiền cọc thực nhận (xử lý khách chuyển thiếu phí
+                      ngân hàng)
                     </label>
                     {overrideDepositActual && (
                       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <div>
-                          <div className="text-[11px] text-slate-600">Cọc dự kiến (PI)</div>
+                          <div className="text-[11px] text-slate-600">
+                            Cọc dự kiến (PI)
+                          </div>
                           <div className="font-mono font-bold">
                             ${formatUsdAmount(liveTotals.depositExpectedAmount)}
                           </div>
@@ -1818,14 +2022,19 @@ export function CommercialWorkspace() {
                             step="any"
                             min={0}
                             value={depositActualReceived}
-                            onChange={(e) => setDepositActualReceived(e.target.value)}
+                            onChange={(e) =>
+                              setDepositActualReceived(e.target.value)
+                            }
                             className="w-full rounded border border-amber-400 bg-white px-2 py-1 font-mono text-xs"
                           />
                         </div>
                         <div>
-                          <div className="text-[11px] text-slate-600">Bù vào đợt cuối</div>
+                          <div className="text-[11px] text-slate-600">
+                            Bù vào đợt cuối
+                          </div>
                           <div className="font-mono font-bold text-[#f26b1d]">
-                            +${formatUsdAmount(liveTotals.bankFeeShortfall)} → Còn lại $
+                            +${formatUsdAmount(liveTotals.bankFeeShortfall)} →
+                            Còn lại $
                             {formatUsdAmount(liveTotals.balanceDueAmount)}
                           </div>
                         </div>
@@ -1840,7 +2049,8 @@ export function CommercialWorkspace() {
           {scope === "EXPORT" && (
             <div className="space-y-2 rounded-xl border border-[#e9e2d5] bg-white p-3">
               <div className="text-xs font-bold text-[#0d1b2a]">
-                Documents Required (Chỉ in các mục được tick — dàn gọn 3 cột × 2 hàng)
+                Documents Required (Chỉ in các mục được tick — dàn gọn 3 cột × 2
+                hàng)
               </div>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                 {requiredDocs.map((item, idx) => (
@@ -1875,7 +2085,12 @@ export function CommercialWorkspace() {
                     if (!label) return;
                     setRequiredDocs([
                       ...requiredDocs,
-                      { key: `custom-${Date.now()}`, label, checked: true, isCustom: true },
+                      {
+                        key: `custom-${Date.now()}`,
+                        label,
+                        checked: true,
+                        isCustom: true,
+                      },
                     ]);
                     setNewReqDocLabel("");
                   }}
@@ -1913,7 +2128,11 @@ export function CommercialWorkspace() {
                 disabled={savingDoc}
                 className="rounded-lg bg-[#217d3d] px-5 py-2 text-xs font-semibold text-white hover:bg-[#196330] disabled:opacity-50"
               >
-                {savingDoc ? "Đang lưu..." : editingId ? "Cập nhật chứng từ" : "Lưu chứng từ"}
+                {savingDoc
+                  ? "Đang lưu..."
+                  : editingId
+                    ? "Cập nhật chứng từ"
+                    : "Lưu chứng từ"}
               </button>
             </div>
           </div>

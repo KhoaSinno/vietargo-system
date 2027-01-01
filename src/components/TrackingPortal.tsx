@@ -16,7 +16,14 @@ import { formatIsoToVN } from "@/components/ui/DateInputVN";
 import { usePublicLang } from "@/components/PublicLangProvider";
 
 const COMMON_VN_POLS = ["Cát Lái (HCM)", "Hải Phòng", "Cái Mép", "Đà Nẵng"];
-const COMMON_PODS = ["Dammam", "Jeddah", "Jebel Ali", "Kattupalli", "Busan", "Tokyo"];
+const COMMON_PODS = [
+  "Dammam",
+  "Jeddah",
+  "Jebel Ali",
+  "Kattupalli",
+  "Busan",
+  "Tokyo",
+];
 
 interface TrackingData {
   trackingRef: string;
@@ -147,15 +154,9 @@ export function TrackingPortal() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-14">
       <div className="text-center">
-        <span className="inline-block rounded-full bg-[#eef7f1] px-3 py-1 text-xs font-bold text-[#217d3d]">
-          VIET ARGO LOGISTICS PORTAL
-        </span>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0d1b2a]">
           Tra cứu Vận đơn &amp; Lịch tàu chạy
         </h1>
-        <p className="mt-1.5 text-sm text-slate-600">
-          Theo dõi hành trình container theo Số Booking, Số B/L, Số Container và tra cứu lịch tàu chạy theo Cảng đi → Cảng đến của 19 hãng tàu tại Việt Nam.
-        </p>
       </div>
 
       {/* 2 Main Tabs */}
@@ -216,7 +217,11 @@ export function TrackingPortal() {
             <div className="mx-auto max-w-3xl space-y-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="break-words text-sm font-bold text-amber-950">
-                  Mã <span className="break-all font-mono text-[#0d1b2a]">{lastSearchedQuery}</span> chưa có trong hồ sơ nội bộ VietArgo.
+                  Mã{" "}
+                  <span className="break-all font-mono text-[#0d1b2a]">
+                    {lastSearchedQuery}
+                  </span>{" "}
+                  chưa có trong hồ sơ nội bộ VietArgo.
                 </div>
                 {lastSearchedQuery && (
                   <button
@@ -230,10 +235,13 @@ export function TrackingPortal() {
                 )}
               </div>
               {copiedMsg && (
-                <div className="text-xs font-semibold text-[#217d3d]">{copiedMsg}</div>
+                <div className="text-xs font-semibold text-[#217d3d]">
+                  {copiedMsg}
+                </div>
               )}
               <p className="text-xs text-slate-600">
-                Chọn hãng tàu bên dưới để mở thẳng trang tra cứu vận đơn (hệ thống tự điền mã hoặc chép sẵn mã để bạn dán):
+                Chọn hãng tàu bên dưới để mở thẳng trang tra cứu vận đơn (hệ
+                thống tự điền mã hoặc chép sẵn mã để bạn dán):
               </p>
               <div className="flex flex-wrap gap-2">
                 <a
@@ -248,7 +256,10 @@ export function TrackingPortal() {
                 </a>
                 {VIETNAM_SHIPPING_LINES.map((line) => {
                   const href = line.trackingUrl.includes("{ref}")
-                    ? line.trackingUrl.replace("{ref}", encodeURIComponent(lastSearchedQuery))
+                    ? line.trackingUrl.replace(
+                        "{ref}",
+                        encodeURIComponent(lastSearchedQuery),
+                      )
                     : line.trackingUrl;
                   return (
                     <a
@@ -279,8 +290,9 @@ export function TrackingPortal() {
                     {tracking.polPort || "HCM"} → {tracking.podPort || "—"}
                   </h2>
                   <div className="mt-1 text-xs text-slate-600">
-                    Hãng tàu: <strong>{tracking.shippingLineName || "—"}</strong> · Container:{" "}
-                    <strong>{tracking.containerSummary}</strong>
+                    Hãng tàu:{" "}
+                    <strong>{tracking.shippingLineName || "—"}</strong> ·
+                    Container: <strong>{tracking.containerSummary}</strong>
                   </div>
                 </div>
 
@@ -305,19 +317,25 @@ export function TrackingPortal() {
                   </div>
                 </div>
                 <div className="rounded-lg bg-[#fffbf6] p-3">
-                  <div className="text-[11px] text-slate-500">Số Bill of Lading</div>
+                  <div className="text-[11px] text-slate-500">
+                    Số Bill of Lading
+                  </div>
                   <div className="font-mono text-sm font-bold text-[#0d1b2a]">
                     {tracking.billOfLading || "—"}
                   </div>
                 </div>
                 <div className="rounded-lg bg-[#fffbf6] p-3">
-                  <div className="text-[11px] text-slate-500">ETD (Khởi hành)</div>
+                  <div className="text-[11px] text-slate-500">
+                    ETD (Khởi hành)
+                  </div>
                   <div className="text-sm font-bold text-[#217d3d]">
                     {tracking.etd ? formatIsoToVN(tracking.etd) : "—"}
                   </div>
                 </div>
                 <div className="rounded-lg bg-[#fffbf6] p-3">
-                  <div className="text-[11px] text-slate-500">ETA (Dự kiến đến)</div>
+                  <div className="text-[11px] text-slate-500">
+                    ETA (Dự kiến đến)
+                  </div>
                   <div className="text-sm font-bold text-[#0d1b2a]">
                     {tracking.eta ? formatIsoToVN(tracking.eta) : "—"}
                   </div>
@@ -345,10 +363,13 @@ export function TrackingPortal() {
 
               {/* Vertical Milestone Stepper */}
               <div>
-                <h3 className="mb-3 text-sm font-bold text-[#0d1b2a]">Hành trình vận chuyển</h3>
+                <h3 className="mb-3 text-sm font-bold text-[#0d1b2a]">
+                  Hành trình vận chuyển
+                </h3>
                 {tracking.timeline.length === 0 ? (
                   <p className="text-xs text-slate-500">
-                    Chưa có mốc hành trình chi tiết. Bạn có thể bấm nút xem trực tiếp trên trang hãng tàu ở góc trên.
+                    Chưa có mốc hành trình chi tiết. Bạn có thể bấm nút xem trực
+                    tiếp trên trang hãng tàu ở góc trên.
                   </p>
                 ) : (
                   <ol className="space-y-3 border-l-2 border-[#217d3d] pl-4">
@@ -356,10 +377,12 @@ export function TrackingPortal() {
                       <li key={i} className="relative">
                         <CheckCircle2 className="absolute -left-[25px] top-0.5 h-4 w-4 rounded-full bg-white text-[#217d3d]" />
                         <div className="text-xs font-bold text-[#0d1b2a]">
-                          {ev.description} — <span className="text-[#217d3d]">{ev.location}</span>
+                          {ev.description} —{" "}
+                          <span className="text-[#217d3d]">{ev.location}</span>
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {new Date(ev.eventTime).toLocaleString("vi-VN")} ({ev.statusCode})
+                          {new Date(ev.eventTime).toLocaleString("vi-VN")} (
+                          {ev.statusCode})
                         </div>
                       </li>
                     ))}
@@ -384,7 +407,8 @@ export function TrackingPortal() {
             <div className="grid gap-3 sm:grid-cols-4">
               <div>
                 <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
-                  <Anchor className="h-3.5 w-3.5 text-[#217d3d]" /> Cảng đi (POL)
+                  <Anchor className="h-3.5 w-3.5 text-[#217d3d]" /> Cảng đi
+                  (POL)
                 </label>
                 <input
                   type="text"
@@ -411,7 +435,8 @@ export function TrackingPortal() {
               </div>
               <div>
                 <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
-                  <MapPin className="h-3.5 w-3.5 text-[#f26b1d]" /> Cảng đến (POD)
+                  <MapPin className="h-3.5 w-3.5 text-[#f26b1d]" /> Cảng đến
+                  (POD)
                 </label>
                 <input
                   type="text"
@@ -438,7 +463,8 @@ export function TrackingPortal() {
               </div>
               <div>
                 <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-600">
-                  <Ship className="h-3.5 w-3.5 text-slate-600" /> Hãng tàu (19 hãng VN)
+                  <Ship className="h-3.5 w-3.5 text-slate-600" /> Hãng tàu (19
+                  hãng VN)
                 </label>
                 <select
                   value={lineId}
@@ -467,7 +493,9 @@ export function TrackingPortal() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#cbe3d4] bg-[#eef7f1] p-4">
             <div>
-              <div className="text-sm font-extrabold text-[#217d3d]">{t.phaataTitle}</div>
+              <div className="text-sm font-extrabold text-[#217d3d]">
+                {t.phaataTitle}
+              </div>
               <p className="mt-0.5 text-xs text-slate-700">{t.phaataDesc}</p>
             </div>
             <a
@@ -485,7 +513,8 @@ export function TrackingPortal() {
             {schedules.length === 0 ? (
               <div className="space-y-3 p-6 text-center">
                 <p className="text-sm text-slate-600">
-                  Chưa có lịch tàu nội bộ khớp tuyến này. Bạn có thể mở nhanh cổng tra lịch của 19 hãng tàu:
+                  Chưa có lịch tàu nội bộ khớp tuyến này. Bạn có thể mở nhanh
+                  cổng tra lịch của 19 hãng tàu:
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
                   {VIETNAM_SHIPPING_LINES.map((line) => (
@@ -530,7 +559,9 @@ export function TrackingPortal() {
                       <td className="px-3 py-3 font-mono text-xs font-bold text-[#217d3d]">
                         {formatIsoToVN(s.etd)}
                       </td>
-                      <td className="px-3 py-3 font-mono text-xs">{formatIsoToVN(s.eta)}</td>
+                      <td className="px-3 py-3 font-mono text-xs">
+                        {formatIsoToVN(s.eta)}
+                      </td>
                       <td className="px-3 py-3 text-center font-bold">
                         {s.transitDays} ngày
                       </td>

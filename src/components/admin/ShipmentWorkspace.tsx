@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -19,13 +25,13 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { DateInputVN } from "@/components/ui/DateInputVN";
-import { ImageLightbox, type LightboxImageItem } from "@/components/ui/ImageLightbox";
+import {
+  ImageLightbox,
+  type LightboxImageItem,
+} from "@/components/ui/ImageLightbox";
 import { CleanNumberInput, CurrencyInput } from "@/components/ui/NumericInputs";
 import { StickyActionBar } from "@/components/ui/StickyActionBar";
-import {
-  Tab4LoadingLog,
-  type ContainerLoadingRowDto,
-} from "./Tab4LoadingLog";
+import { Tab4LoadingLog, type ContainerLoadingRowDto } from "./Tab4LoadingLog";
 import {
   MobilePhotoGallery,
   type GalleryPhotoItem,
@@ -137,7 +143,9 @@ export function ShipmentWorkspace({
   } | null>(null);
   const didAutoSelectTabRef = useRef(false);
 
-  const [canViewCosts, setCanViewCosts] = useState(Boolean(initialCanViewCosts));
+  const [canViewCosts, setCanViewCosts] = useState(
+    Boolean(initialCanViewCosts),
+  );
   const [catalog, setCatalog] = useState<CatalogLists>(
     initialCatalog ?? {
       suppliers: [],
@@ -175,7 +183,13 @@ export function ShipmentWorkspace({
     [],
   );
   const [packagingSkus, setPackagingSkus] = useState<
-    { id: string; skuCode: string; name: string; balanceQty: number; defaultUnitPrice: string | number }[]
+    {
+      id: string;
+      skuCode: string;
+      name: string;
+      balanceQty: number;
+      defaultUnitPrice: string | number;
+    }[]
   >([]);
   const [localCharges, setLocalCharges] = useState<LocalChargeInputRow[]>([]);
 
@@ -203,9 +217,7 @@ export function ShipmentWorkspace({
       setEstimatedFxRate(Number(s.estimatedFxRate || 26110));
       setActualFxRate(s.actualFxRate ? String(Number(s.actualFxRate)) : "");
       setHasPackagingCost(Boolean(s.hasPackagingCost));
-      setSellingIncoterm(
-        (s.sellingIncoterm as "FOB" | "CFR" | "CIF") || "FOB",
-      );
+      setSellingIncoterm((s.sellingIncoterm as "FOB" | "CFR" | "CIF") || "FOB");
       setSellingPriceUsd(
         s.sellingPriceUsd ? String(Number(s.sellingPriceUsd)) : "",
       );
@@ -271,9 +283,7 @@ export function ShipmentWorkspace({
           seqNo: Number(c.seqNo),
           containerNumber: String(c.containerNumber || ""),
           sealNumber: String(c.sealNumber || ""),
-          loadingDate: c.loadingDate
-            ? String(c.loadingDate).slice(0, 10)
-            : "",
+          loadingDate: c.loadingDate ? String(c.loadingDate).slice(0, 10) : "",
           truckPlate: String(c.truckPlate || ""),
           driverName: String(c.driverName || ""),
           driverPhone: String(c.driverPhone || ""),
@@ -430,24 +440,43 @@ export function ShipmentWorkspace({
   // Stage transition readiness hints
   const stageMissingHints = useMemo(() => {
     const hints: string[] = [];
-    if (stage === "EXPORTED" || stage === "IN_TRANSIT" || stage === "DELIVERED") {
+    if (
+      stage === "EXPORTED" ||
+      stage === "IN_TRANSIT" ||
+      stage === "DELIVERED"
+    ) {
       if (!tabCompletion.actuals) {
-        hints.push("Tab 4 chưa đủ Số Cont/Seal, sản lượng thực đóng hoặc đủ 6 ảnh đóng CONT");
+        hints.push(
+          "Tab 4 chưa đủ Số Cont/Seal, sản lượng thực đóng hoặc đủ 6 ảnh đóng CONT",
+        );
       }
       if (canViewCosts && !(parseFloat(actualFxRate) > 0)) {
-        hints.push("Tab 3 chưa nhập Tỷ giá thực xuất (GĐ 2) để chốt lãi thực tế");
+        hints.push(
+          "Tab 3 chưa nhập Tỷ giá thực xuất (GĐ 2) để chốt lãi thực tế",
+        );
       }
     }
     if (stage === "IN_TRANSIT" || stage === "DELIVERED") {
       if (!bookingNumber.trim() && !billOfLading.trim()) {
-        hints.push("Cần nhập Số Booking hoặc Số B/L để khách tra cứu được trên trang /tracking");
+        hints.push(
+          "Cần nhập Số Booking hoặc Số B/L để khách tra cứu được trên trang /tracking",
+        );
       }
       if (!etd || !eta) {
         hints.push("Nên điền đủ ngày ETD và ETA để hiển thị lịch tàu");
       }
     }
     return hints;
-  }, [stage, tabCompletion.actuals, canViewCosts, actualFxRate, bookingNumber, billOfLading, etd, eta]);
+  }, [
+    stage,
+    tabCompletion.actuals,
+    canViewCosts,
+    actualFxRate,
+    bookingNumber,
+    billOfLading,
+    etd,
+    eta,
+  ]);
 
   const costing = useMemo(() => {
     const parsedActualFx = parseFloat(actualFxRate);
@@ -608,9 +637,7 @@ export function ShipmentWorkspace({
       });
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok) {
-        setError(
-          uploadData.error || "Không thể tải ảnh lên Cloudflare R2.",
-        );
+        setError(uploadData.error || "Không thể tải ảnh lên Cloudflare R2.");
         return;
       }
 
@@ -767,7 +794,9 @@ export function ShipmentWorkspace({
         );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lỗi tải ảnh lên Cloudflare R2");
+      setError(
+        err instanceof Error ? err.message : "Lỗi tải ảnh lên Cloudflare R2",
+      );
     }
   };
 
@@ -789,7 +818,9 @@ export function ShipmentWorkspace({
         }));
         return {
           ...c,
-          photos: [...others, ...reindexed].sort((a, b) => a.slotIndex - b.slotIndex),
+          photos: [...others, ...reindexed].sort(
+            (a, b) => a.slotIndex - b.slotIndex,
+          ),
         };
       }),
     );
@@ -844,20 +875,20 @@ export function ShipmentWorkspace({
             href={`/admin/shipments/${shipmentId}/print-loading`}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#217d3d] bg-[#eef7f1] px-3.5 py-1.5 text-xs font-bold text-[#217d3d] hover:bg-[#217d3d] hover:text-white"
           >
-            Báo cáo Đóng CONT (VN + 3D)
+            Báo cáo Đóng CONT
           </Link>
           <Link
             href={`/admin/shipments/${shipmentId}/print-loading-en`}
             className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-3.5 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-600 hover:text-white"
           >
-            Báo cáo Khách (EN · 2 trang)
+            Báo cáo Khách
           </Link>
           {canViewCosts && (
             <Link
               href={`/admin/shipments/${shipmentId}/print-boss`}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#0d1b2a] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
             >
-              Báo cáo Chi phí Sếp
+              Báo cáo Chi phí
             </Link>
           )}
         </div>
@@ -894,14 +925,14 @@ export function ShipmentWorkspace({
             },
             {
               id: "local" as const,
-              label: "3. Chi phí nội địa & FOB/CFR",
+              label: "3. Chi phí nội địa",
               icon: FileSpreadsheet,
               show: canViewCosts,
               done: tabCompletion.local,
             },
             {
               id: "actuals" as const,
-              label: "4. Đóng hàng thực tế & Ảnh",
+              label: "4. Đóng hàng",
               icon: Camera,
               show: true,
               done: tabCompletion.actuals,
@@ -1464,7 +1495,9 @@ export function ShipmentWorkspace({
                           <CleanNumberInput
                             value={fc.manualTax}
                             allowDecimal
-                            max={fc.taxMode === "FIXED_AMOUNT" ? undefined : 100}
+                            max={
+                              fc.taxMode === "FIXED_AMOUNT" ? undefined : 100
+                            }
                             onChange={(val) =>
                               setFactoryCosts((prev) =>
                                 prev.map((r, i) =>
@@ -1502,7 +1535,9 @@ export function ShipmentWorkspace({
                           (() => {
                             const base =
                               fc.currency === "USD"
-                                ? fc.quantityKg * fc.unitPrice * costing.fxRateUsed
+                                ? fc.quantityKg *
+                                  fc.unitPrice *
+                                  costing.fxRateUsed
                                 : fc.quantityKg * fc.unitPrice;
                             const tax =
                               fc.taxMode === "FIXED_AMOUNT"
@@ -1728,13 +1763,15 @@ export function ShipmentWorkspace({
                                       i === idx
                                         ? {
                                             ...r,
-                                            packagingSkuId: e.target.value || null,
+                                            packagingSkuId:
+                                              e.target.value || null,
                                             ...(sku
                                               ? {
                                                   packagingType: sku.name,
                                                   unitPrice:
-                                                    Number(sku.defaultUnitPrice) ||
-                                                    r.unitPrice,
+                                                    Number(
+                                                      sku.defaultUnitPrice,
+                                                    ) || r.unitPrice,
                                                 }
                                               : {}),
                                           }
@@ -1744,10 +1781,13 @@ export function ShipmentWorkspace({
                                 }}
                                 className="mt-1 block w-full rounded border border-[#cbe3d4] bg-[#eef7f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#1f5c3a]"
                               >
-                                <option value="">-- Không trừ Kho Bao bì --</option>
+                                <option value="">
+                                  -- Không trừ Kho Bao bì --
+                                </option>
                                 {packagingSkus.map((s) => (
                                   <option key={s.id} value={s.id}>
-                                    Kho: {s.skuCode} (Tồn {s.balanceQty.toLocaleString("vi-VN")})
+                                    Kho: {s.skuCode} (Tồn{" "}
+                                    {s.balanceQty.toLocaleString("vi-VN")})
                                   </option>
                                 ))}
                               </select>
@@ -1785,7 +1825,11 @@ export function ShipmentWorkspace({
                               <CleanNumberInput
                                 value={pk.manualTax}
                                 allowDecimal
-                                max={pk.taxMode === "FIXED_AMOUNT" ? undefined : 100}
+                                max={
+                                  pk.taxMode === "FIXED_AMOUNT"
+                                    ? undefined
+                                    : 100
+                                }
                                 onChange={(val) =>
                                   setPackagingCosts((prev) =>
                                     prev.map((r, i) =>
@@ -2337,7 +2381,9 @@ export function ShipmentWorkspace({
                                   ? row.fixedVatAmount || 0
                                   : row.vatPct
                               }
-                              max={row.taxMode === "FIXED_AMOUNT" ? undefined : 20}
+                              max={
+                                row.taxMode === "FIXED_AMOUNT" ? undefined : 20
+                              }
                               onChange={(val) =>
                                 setLocalCharges((prev) =>
                                   prev.map((r, i) =>
@@ -2600,13 +2646,17 @@ export function ShipmentWorkspace({
                             prev.map((item, idx) => {
                               if (idx !== contIdx) return item;
                               const existingNames = new Set(
-                                item.loadItems.map((li) => li.skuLabel.toLowerCase()),
+                                item.loadItems.map((li) =>
+                                  li.skuLabel.toLowerCase(),
+                                ),
                               );
                               const added = factoryCosts
                                 .filter(
                                   (fc) =>
                                     fc.productName.trim().length > 0 &&
-                                    !existingNames.has(fc.productName.trim().toLowerCase()),
+                                    !existingNames.has(
+                                      fc.productName.trim().toLowerCase(),
+                                    ),
                                 )
                                 .map((fc) => ({
                                   skuLabel: fc.productName.trim(),
@@ -2615,7 +2665,10 @@ export function ShipmentWorkspace({
                                   unitNetWeightKg: 10,
                                 }));
                               return added.length > 0
-                                ? { ...item, loadItems: [...item.loadItems, ...added] }
+                                ? {
+                                    ...item,
+                                    loadItems: [...item.loadItems, ...added],
+                                  }
                                 : item;
                             }),
                           )
@@ -2660,7 +2713,8 @@ export function ShipmentWorkspace({
                     <div className="space-y-2.5 md:hidden">
                       {c.loadItems.map((li, liIdx) => {
                         const skuPhotos = c.photos.filter(
-                          (p) => p.slotIndex >= 101 && p.caption === li.skuLabel,
+                          (p) =>
+                            p.slotIndex >= 101 && p.caption === li.skuLabel,
                         );
                         return (
                           <div
@@ -2677,10 +2731,14 @@ export function ShipmentWorkspace({
                                       idx === contIdx
                                         ? {
                                             ...item,
-                                            loadItems: item.loadItems.map((x, j) =>
-                                              j === liIdx
-                                                ? { ...x, skuLabel: e.target.value }
-                                                : x,
+                                            loadItems: item.loadItems.map(
+                                              (x, j) =>
+                                                j === liIdx
+                                                  ? {
+                                                      ...x,
+                                                      skuLabel: e.target.value,
+                                                    }
+                                                  : x,
                                             ),
                                           }
                                         : item,
@@ -2701,7 +2759,10 @@ export function ShipmentWorkspace({
                                   multiple
                                   className="hidden"
                                   onChange={(e) => {
-                                    if (e.target.files && e.target.files.length > 0) {
+                                    if (
+                                      e.target.files &&
+                                      e.target.files.length > 0
+                                    ) {
                                       handleRangePhotosUpload(
                                         contIdx,
                                         e.target.files,
@@ -2750,8 +2811,11 @@ export function ShipmentWorkspace({
                                         idx === contIdx
                                           ? {
                                               ...item,
-                                              loadItems: item.loadItems.map((x, j) =>
-                                                j === liIdx ? { ...x, plannedQty: val } : x,
+                                              loadItems: item.loadItems.map(
+                                                (x, j) =>
+                                                  j === liIdx
+                                                    ? { ...x, plannedQty: val }
+                                                    : x,
                                               ),
                                             }
                                           : item,
@@ -2773,8 +2837,11 @@ export function ShipmentWorkspace({
                                         idx === contIdx
                                           ? {
                                               ...item,
-                                              loadItems: item.loadItems.map((x, j) =>
-                                                j === liIdx ? { ...x, actualQty: val } : x,
+                                              loadItems: item.loadItems.map(
+                                                (x, j) =>
+                                                  j === liIdx
+                                                    ? { ...x, actualQty: val }
+                                                    : x,
                                               ),
                                             }
                                           : item,
@@ -2797,10 +2864,14 @@ export function ShipmentWorkspace({
                                         idx === contIdx
                                           ? {
                                               ...item,
-                                              loadItems: item.loadItems.map((x, j) =>
-                                                j === liIdx
-                                                  ? { ...x, unitNetWeightKg: val }
-                                                  : x,
+                                              loadItems: item.loadItems.map(
+                                                (x, j) =>
+                                                  j === liIdx
+                                                    ? {
+                                                        ...x,
+                                                        unitNetWeightKg: val,
+                                                      }
+                                                    : x,
                                               ),
                                             }
                                           : item,
@@ -2824,7 +2895,10 @@ export function ShipmentWorkspace({
                             {skuPhotos.length > 0 && (
                               <div className="flex flex-wrap gap-2 pt-1">
                                 {skuPhotos.map((ph) => (
-                                  <div key={ph.slotIndex} className="relative h-12 w-12 shrink-0">
+                                  <div
+                                    key={ph.slotIndex}
+                                    className="relative h-12 w-12 shrink-0"
+                                  >
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img
                                       src={ph.url}
@@ -2833,7 +2907,10 @@ export function ShipmentWorkspace({
                                         setLightboxState({
                                           images: skuPhotos
                                             .filter((p) => Boolean(p.url))
-                                            .map((p) => ({ url: p.url!, caption: li.skuLabel })),
+                                            .map((p) => ({
+                                              url: p.url!,
+                                              caption: li.skuLabel,
+                                            })),
                                           index: skuPhotos.findIndex(
                                             (p) => p.slotIndex === ph.slotIndex,
                                           ),
@@ -2843,7 +2920,12 @@ export function ShipmentWorkspace({
                                     />
                                     <button
                                       type="button"
-                                      onClick={() => handleDeletePhotoSlot(contIdx, ph.slotIndex)}
+                                      onClick={() =>
+                                        handleDeletePhotoSlot(
+                                          contIdx,
+                                          ph.slotIndex,
+                                        )
+                                      }
                                       className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow-xs"
                                       aria-label="Xóa ảnh hàng hóa"
                                     >
@@ -2861,190 +2943,229 @@ export function ShipmentWorkspace({
                     {/* Desktop Table View (md+) */}
                     <div className="hidden overflow-x-auto md:block">
                       <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-semibold text-slate-600">
-                        <th className="px-2 py-1.5">Tên loại hàng</th>
-                        <th className="px-2 py-1.5 text-right">Dự kiến (3D)</th>
-                        <th className="px-2 py-1.5 text-right">Thực đóng</th>
-                        <th className="px-2 py-1.5 text-right">Net kg/kiện</th>
-                        <th className="px-2 py-1.5 text-right">
-                          Tổng Net (kg)
-                        </th>
-                        <th className="px-2 py-1.5"></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-100">
-                      {c.loadItems.map((li, liIdx) => (
-                        <tr key={liIdx}>
-                          <td className="px-2 py-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <input
-                                type="text"
-                                value={li.skuLabel}
-                                onChange={(e) =>
-                                  setContainers((prev) =>
-                                    prev.map((item, idx) =>
-                                      idx === contIdx
-                                        ? {
-                                            ...item,
-                                            loadItems: item.loadItems.map(
-                                              (x, j) =>
-                                                j === liIdx
-                                                  ? {
-                                                      ...x,
-                                                      skuLabel: e.target.value,
-                                                    }
-                                                  : x,
-                                            ),
-                                          }
-                                        : item,
-                                    ),
-                                  )
-                                }
-                                className="w-36 rounded border border-[#d6cfc2] px-2 py-1"
-                              />
-                              {/* Optional Inline Cargo Photo Thumbnails + Camera Icon */}
-                              {c.photos
-                                .filter((p) => p.slotIndex >= 101 && p.caption === li.skuLabel)
-                                .map((ph) => (
-                                  <div key={ph.slotIndex} className="group relative h-8 w-8 shrink-0">
-                                    <img
-                                      src={ph.url}
-                                      alt={li.skuLabel}
-                                      onClick={() =>
-                                        setLightboxState({
-                                          images: [{ url: ph.url!, caption: li.skuLabel }],
-                                          index: 0,
-                                        })
-                                      }
-                                      className="h-8 w-8 cursor-zoom-in rounded border border-slate-300 object-cover"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeletePhotoSlot(contIdx, ph.slotIndex)}
-                                      className="absolute -right-1 -top-1 hidden rounded-full bg-red-600 px-1 text-[9px] font-bold text-white group-hover:block"
-                                      title="Xóa ảnh hàng hóa"
-                                    >
-                                      ×
-                                    </button>
-                                  </div>
-                                ))}
-                              <label
-                                className="inline-flex cursor-pointer items-center justify-center rounded border border-[#cbe3d4] bg-[#eef7f1] p-1.5 text-[#217d3d] hover:bg-[#217d3d] hover:text-white"
-                                title="Chụp / thêm ảnh hàng hóa này (tùy chọn)"
-                              >
-                                <Camera className="h-3.5 w-3.5" />
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  multiple
-                                  className="hidden"
-                                  onChange={(e) => {
-                                    if (e.target.files && e.target.files.length > 0) {
-                                      handleRangePhotosUpload(
-                                        contIdx,
-                                        e.target.files,
-                                        101,
-                                        199,
-                                        li.skuLabel,
-                                      );
-                                      e.target.value = "";
+                        <thead>
+                          <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-semibold text-slate-600">
+                            <th className="px-2 py-1.5">Tên loại hàng</th>
+                            <th className="px-2 py-1.5 text-right">
+                              Dự kiến (3D)
+                            </th>
+                            <th className="px-2 py-1.5 text-right">
+                              Thực đóng
+                            </th>
+                            <th className="px-2 py-1.5 text-right">
+                              Net kg/kiện
+                            </th>
+                            <th className="px-2 py-1.5 text-right">
+                              Tổng Net (kg)
+                            </th>
+                            <th className="px-2 py-1.5"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100">
+                          {c.loadItems.map((li, liIdx) => (
+                            <tr key={liIdx}>
+                              <td className="px-2 py-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    value={li.skuLabel}
+                                    onChange={(e) =>
+                                      setContainers((prev) =>
+                                        prev.map((item, idx) =>
+                                          idx === contIdx
+                                            ? {
+                                                ...item,
+                                                loadItems: item.loadItems.map(
+                                                  (x, j) =>
+                                                    j === liIdx
+                                                      ? {
+                                                          ...x,
+                                                          skuLabel:
+                                                            e.target.value,
+                                                        }
+                                                      : x,
+                                                ),
+                                              }
+                                            : item,
+                                        ),
+                                      )
                                     }
-                                  }}
+                                    className="w-36 rounded border border-[#d6cfc2] px-2 py-1"
+                                  />
+                                  {/* Optional Inline Cargo Photo Thumbnails + Camera Icon */}
+                                  {c.photos
+                                    .filter(
+                                      (p) =>
+                                        p.slotIndex >= 101 &&
+                                        p.caption === li.skuLabel,
+                                    )
+                                    .map((ph) => (
+                                      <div
+                                        key={ph.slotIndex}
+                                        className="group relative h-8 w-8 shrink-0"
+                                      >
+                                        <img
+                                          src={ph.url}
+                                          alt={li.skuLabel}
+                                          onClick={() =>
+                                            setLightboxState({
+                                              images: [
+                                                {
+                                                  url: ph.url!,
+                                                  caption: li.skuLabel,
+                                                },
+                                              ],
+                                              index: 0,
+                                            })
+                                          }
+                                          className="h-8 w-8 cursor-zoom-in rounded border border-slate-300 object-cover"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleDeletePhotoSlot(
+                                              contIdx,
+                                              ph.slotIndex,
+                                            )
+                                          }
+                                          className="absolute -right-1 -top-1 hidden rounded-full bg-red-600 px-1 text-[9px] font-bold text-white group-hover:block"
+                                          title="Xóa ảnh hàng hóa"
+                                        >
+                                          ×
+                                        </button>
+                                      </div>
+                                    ))}
+                                  <label
+                                    className="inline-flex cursor-pointer items-center justify-center rounded border border-[#cbe3d4] bg-[#eef7f1] p-1.5 text-[#217d3d] hover:bg-[#217d3d] hover:text-white"
+                                    title="Chụp / thêm ảnh hàng hóa này (tùy chọn)"
+                                  >
+                                    <Camera className="h-3.5 w-3.5" />
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      multiple
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        if (
+                                          e.target.files &&
+                                          e.target.files.length > 0
+                                        ) {
+                                          handleRangePhotosUpload(
+                                            contIdx,
+                                            e.target.files,
+                                            101,
+                                            199,
+                                            li.skuLabel,
+                                          );
+                                          e.target.value = "";
+                                        }
+                                      }}
+                                    />
+                                  </label>
+                                </div>
+                              </td>
+                              <td className="px-2 py-1 text-right">
+                                <CleanNumberInput
+                                  value={li.plannedQty}
+                                  onChange={(val) =>
+                                    setContainers((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === contIdx
+                                          ? {
+                                              ...item,
+                                              loadItems: item.loadItems.map(
+                                                (x, j) =>
+                                                  j === liIdx
+                                                    ? { ...x, plannedQty: val }
+                                                    : x,
+                                              ),
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                  className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
                                 />
-                              </label>
-                            </div>
-                          </td>
-                          <td className="px-2 py-1 text-right">
-                            <CleanNumberInput
-                              value={li.plannedQty}
-                              onChange={(val) =>
-                                setContainers((prev) =>
-                                  prev.map((item, idx) =>
-                                    idx === contIdx
-                                      ? {
-                                          ...item,
-                                          loadItems: item.loadItems.map((x, j) =>
-                                            j === liIdx ? { ...x, plannedQty: val } : x,
-                                          ),
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
-                            />
-                          </td>
-                          <td className="px-2 py-1 text-right">
-                            <CleanNumberInput
-                              value={li.actualQty}
-                              onChange={(val) =>
-                                setContainers((prev) =>
-                                  prev.map((item, idx) =>
-                                    idx === contIdx
-                                      ? {
-                                          ...item,
-                                          loadItems: item.loadItems.map((x, j) =>
-                                            j === liIdx ? { ...x, actualQty: val } : x,
-                                          ),
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono font-bold"
-                            />
-                          </td>
-                          <td className="px-2 py-1 text-right">
-                            <CleanNumberInput
-                              value={li.unitNetWeightKg}
-                              allowDecimal
-                              onChange={(val) =>
-                                setContainers((prev) =>
-                                  prev.map((item, idx) =>
-                                    idx === contIdx
-                                      ? {
-                                          ...item,
-                                          loadItems: item.loadItems.map((x, j) =>
-                                            j === liIdx ? { ...x, unitNetWeightKg: val } : x,
-                                          ),
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                              className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
-                            />
-                          </td>
-                          <td className="px-2 py-1 text-right font-bold text-[#217d3d]">
-                            {fmtVnd(li.actualQty * li.unitNetWeightKg)} kg
-                          </td>
-                          <td className="px-2 py-1 text-right">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setContainers((prev) =>
-                                  prev.map((item, idx) =>
-                                    idx === contIdx
-                                      ? {
-                                          ...item,
-                                          loadItems: item.loadItems.filter(
-                                            (_, j) => j !== liIdx,
-                                          ),
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                              className="text-slate-400 hover:text-red-600"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                              </td>
+                              <td className="px-2 py-1 text-right">
+                                <CleanNumberInput
+                                  value={li.actualQty}
+                                  onChange={(val) =>
+                                    setContainers((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === contIdx
+                                          ? {
+                                              ...item,
+                                              loadItems: item.loadItems.map(
+                                                (x, j) =>
+                                                  j === liIdx
+                                                    ? { ...x, actualQty: val }
+                                                    : x,
+                                              ),
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                  className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono font-bold"
+                                />
+                              </td>
+                              <td className="px-2 py-1 text-right">
+                                <CleanNumberInput
+                                  value={li.unitNetWeightKg}
+                                  allowDecimal
+                                  onChange={(val) =>
+                                    setContainers((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === contIdx
+                                          ? {
+                                              ...item,
+                                              loadItems: item.loadItems.map(
+                                                (x, j) =>
+                                                  j === liIdx
+                                                    ? {
+                                                        ...x,
+                                                        unitNetWeightKg: val,
+                                                      }
+                                                    : x,
+                                              ),
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                  className="w-20 rounded border border-[#d6cfc2] px-2 py-1 text-right font-mono"
+                                />
+                              </td>
+                              <td className="px-2 py-1 text-right font-bold text-[#217d3d]">
+                                {fmtVnd(li.actualQty * li.unitNetWeightKg)} kg
+                              </td>
+                              <td className="px-2 py-1 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setContainers((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === contIdx
+                                          ? {
+                                              ...item,
+                                              loadItems: item.loadItems.filter(
+                                                (_, j) => j !== liIdx,
+                                              ),
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                  className="text-slate-400 hover:text-red-600"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </>
                 )}
@@ -3196,7 +3317,9 @@ export function ShipmentWorkspace({
         index={lightboxState?.index ?? null}
         onClose={() => setLightboxState(null)}
         onChangeIndex={(nextIdx) =>
-          setLightboxState((prev) => (prev ? { ...prev, index: nextIdx } : null))
+          setLightboxState((prev) =>
+            prev ? { ...prev, index: nextIdx } : null,
+          )
         }
       />
     </div>

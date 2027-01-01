@@ -2,7 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Circle, KeyRound, Plus, UserCheck, UserX } from "lucide-react";
+import {
+  CheckCircle2,
+  Circle,
+  KeyRound,
+  Plus,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { ROLE_LABELS_VI, type AppRole } from "@/lib/rbac";
 import { Modal } from "@/components/ui/Modal";
@@ -18,7 +25,9 @@ interface UserRow {
   createdAt: string;
 }
 
-export function UsersManager({ initialUsers }: { initialUsers?: UserRow[] } = {}) {
+export function UsersManager({
+  initialUsers,
+}: { initialUsers?: UserRow[] } = {}) {
   const router = useRouter();
   const [users, setUsers] = useState<UserRow[]>(initialUsers ?? []);
   const [loading, setLoading] = useState(!initialUsers);
@@ -46,7 +55,11 @@ export function UsersManager({ initialUsers }: { initialUsers?: UserRow[] } = {}
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppRole>("STAFF");
-  const [touched, setTouched] = useState({ fullName: false, email: false, password: false });
+  const [touched, setTouched] = useState({
+    fullName: false,
+    email: false,
+    password: false,
+  });
   const [submitting, setSubmitting] = useState(false);
 
   const nameError =
@@ -208,9 +221,6 @@ export function UsersManager({ initialUsers }: { initialUsers?: UserRow[] } = {}
           <h1 className="text-2xl font-extrabold text-[#0d1b2a]">
             Quản lý Tài khoản
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Cấp và quản lý tài khoản Admin / Nhân viên vận hành.
-          </p>
         </div>
         <button
           type="button"
@@ -261,7 +271,8 @@ export function UsersManager({ initialUsers }: { initialUsers?: UserRow[] } = {}
               value={fullName}
               onChange={(e) => {
                 setFullName(e.target.value);
-                if (!touched.fullName) setTouched((t) => ({ ...t, fullName: true }));
+                if (!touched.fullName)
+                  setTouched((t) => ({ ...t, fullName: true }));
               }}
               onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
               className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
@@ -271,7 +282,9 @@ export function UsersManager({ initialUsers }: { initialUsers?: UserRow[] } = {}
               }`}
             />
             {touched.fullName && nameError && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">{nameError}</p>
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {nameError}
+              </p>
             )}
           </div>
 
@@ -295,7 +308,9 @@ export function UsersManager({ initialUsers }: { initialUsers?: UserRow[] } = {}
               }`}
             />
             {touched.email && emailError && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">{emailError}</p>
+              <p className="mt-1 text-[11px] font-medium text-red-600">
+                {emailError}
+              </p>
             )}
           </div>
 
@@ -309,7 +324,8 @@ export function UsersManager({ initialUsers }: { initialUsers?: UserRow[] } = {}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                if (!touched.password) setTouched((t) => ({ ...t, password: true }));
+                if (!touched.password)
+                  setTouched((t) => ({ ...t, password: true }));
               }}
               onBlur={() => setTouched((t) => ({ ...t, password: true }))}
               className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${

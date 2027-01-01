@@ -1,9 +1,19 @@
 "use client";
 
-import React, { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from "lucide-react";
-import { CONTAINER_ORDER, CONTAINER_SPECS, PALLET_SPECS } from "@/engine/constants";
+import {
+  CONTAINER_ORDER,
+  CONTAINER_SPECS,
+  PALLET_SPECS,
+} from "@/engine/constants";
 import {
   solvePalletPlan,
   type PalletPlanInput,
@@ -21,8 +31,14 @@ import {
 } from "@/components/diagrams2d/Pallet2DViews";
 
 const Pallet3DViewer = dynamic(
-  () => import("@/components/viewer3d/Pallet3DViewer").then((m) => m.Pallet3DViewer),
-  { ssr: false, loading: () => <ViewerSkeleton heightClass="h-[350px] sm:h-[400px]" /> }
+  () =>
+    import("@/components/viewer3d/Pallet3DViewer").then(
+      (m) => m.Pallet3DViewer,
+    ),
+  {
+    ssr: false,
+    loading: () => <ViewerSkeleton heightClass="h-[350px] sm:h-[400px]" />,
+  },
 );
 
 function fmt(n: number, digits = 1): string {
@@ -72,7 +88,8 @@ const DEFAULT_PALLET_INPUT: PalletPlanInput = {
 export function PalletCalculator() {
   const { t } = usePublicLang();
   const [input, setInput] = useState<PalletPlanInput>(DEFAULT_PALLET_INPUT);
-  const [solvedInput, setSolvedInput] = useState<PalletPlanInput>(DEFAULT_PALLET_INPUT);
+  const [solvedInput, setSolvedInput] =
+    useState<PalletPlanInput>(DEFAULT_PALLET_INPUT);
   const [result, setResult] = useState<PalletPlanResult | null>(null);
   const [isCalculating, setIsCalculating] = useState<boolean>(false);
 
@@ -84,7 +101,7 @@ export function PalletCalculator() {
     try {
       const worker = new Worker(
         new URL("../engine/worker.ts", import.meta.url),
-        { type: "module" }
+        { type: "module" },
       );
       worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
         const { id, result: res, error } = event.data;
@@ -141,7 +158,11 @@ export function PalletCalculator() {
       pendingInputRef.current = payload;
       if (workerRef.current) {
         setIsCalculating(true);
-        const msg: WorkerRequest = { id: nextId, type: "solve-pallet", payload };
+        const msg: WorkerRequest = {
+          id: nextId,
+          type: "solve-pallet",
+          payload,
+        };
         workerRef.current.postMessage(msg);
       } else {
         const res = solvePalletPlan(payload);
@@ -151,13 +172,15 @@ export function PalletCalculator() {
         });
       }
     },
-    [input]
+    [input],
   );
 
   const patch = (p: Partial<PalletPlanInput>) =>
     setInput((prev) => ({ ...prev, ...p }));
 
-  const applyVietArgoPallet = (palletId: "va-plastic-d4-1137r" | "va-wood-90x110") => {
+  const applyVietArgoPallet = (
+    palletId: "va-plastic-d4-1137r" | "va-wood-90x110",
+  ) => {
     const spec = PALLET_SPECS.find((p) => p.id === palletId);
     if (!spec) return;
     const next: PalletPlanInput =
@@ -230,11 +253,8 @@ export function PalletCalculator() {
     <div className="space-y-6 pb-14">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight text-[#0d1b2a] sm:text-4xl">
-          Xếp hàng lên pallet (Thùng &amp; Bao)
+          Xếp hàng lên pallet
         </h1>
-        <p className="mt-1.5 text-sm text-slate-600">
-          Tối ưu xếp thùng carton hoặc bao PP/Kraft lên Pallet Nhựa D4-1137R, Pallet Gỗ VietArgo và các chuẩn ISO.
-        </p>
       </div>
 
       {/* 2-COLUMN SPLIT LAYOUT */}
@@ -280,7 +300,7 @@ export function PalletCalculator() {
                       : "text-slate-600 hover:text-[#0d1b2a]"
                   }`}
                 >
-                  Thùng carton
+                  Thùng
                 </button>
                 <button
                   type="button"
@@ -291,7 +311,7 @@ export function PalletCalculator() {
                       : "text-slate-600 hover:text-[#0d1b2a]"
                   }`}
                 >
-                  Bao (PP / Kraft)
+                  Bao
                 </button>
               </div>
 
@@ -328,35 +348,47 @@ export function PalletCalculator() {
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="mb-0.5 block text-xs text-slate-600">Dài ({input.unit})</label>
+                  <label className="mb-0.5 block text-xs text-slate-600">
+                    Dài ({input.unit})
+                  </label>
                   <input
                     type="number"
                     min={1}
                     step="any"
                     value={toDisp(input.boxLengthMm)}
-                    onChange={(e) => patch({ boxLengthMm: fromDisp(e.target.value) })}
+                    onChange={(e) =>
+                      patch({ boxLengthMm: fromDisp(e.target.value) })
+                    }
                     className="w-full rounded border border-[#d6cfc2] px-2 py-1.5 text-sm font-medium"
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-xs text-slate-600">Rộng ({input.unit})</label>
+                  <label className="mb-0.5 block text-xs text-slate-600">
+                    Rộng ({input.unit})
+                  </label>
                   <input
                     type="number"
                     min={1}
                     step="any"
                     value={toDisp(input.boxWidthMm)}
-                    onChange={(e) => patch({ boxWidthMm: fromDisp(e.target.value) })}
+                    onChange={(e) =>
+                      patch({ boxWidthMm: fromDisp(e.target.value) })
+                    }
                     className="w-full rounded border border-[#d6cfc2] px-2 py-1.5 text-sm font-medium"
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-xs text-slate-600">Cao ({input.unit})</label>
+                  <label className="mb-0.5 block text-xs text-slate-600">
+                    Cao ({input.unit})
+                  </label>
                   <input
                     type="number"
                     min={1}
                     step="any"
                     value={toDisp(input.boxHeightMm)}
-                    onChange={(e) => patch({ boxHeightMm: fromDisp(e.target.value) })}
+                    onChange={(e) =>
+                      patch({ boxHeightMm: fromDisp(e.target.value) })
+                    }
                     className="w-full rounded border border-[#d6cfc2] px-2 py-1.5 text-sm font-medium"
                   />
                 </div>
@@ -373,7 +405,12 @@ export function PalletCalculator() {
                     step="0.1"
                     value={input.boxWeightKg}
                     onChange={(e) =>
-                      patch({ boxWeightKg: Math.max(0, parseFloat(e.target.value || "0")) })
+                      patch({
+                        boxWeightKg: Math.max(
+                          0,
+                          parseFloat(e.target.value || "0"),
+                        ),
+                      })
                     }
                     className="w-full rounded border border-[#d6cfc2] px-2 py-1.5 text-sm font-medium"
                   />
@@ -387,7 +424,12 @@ export function PalletCalculator() {
                     min={1}
                     value={input.totalBoxes}
                     onChange={(e) =>
-                      patch({ totalBoxes: Math.max(1, parseInt(e.target.value || "1", 10)) })
+                      patch({
+                        totalBoxes: Math.max(
+                          1,
+                          parseInt(e.target.value || "1", 10),
+                        ),
+                      })
                     }
                     className="w-full rounded border border-[#d6cfc2] px-2 py-1.5 text-sm font-bold"
                   />
@@ -470,7 +512,9 @@ export function PalletCalculator() {
                   Cỡ pallet khác (chuẩn ISO)
                 </label>
                 <select
-                  value={selectedPalletSpec?.isVietArgoPreset ? "" : input.palletId}
+                  value={
+                    selectedPalletSpec?.isVietArgoPreset ? "" : input.palletId
+                  }
                   onChange={(e) => {
                     const id = e.target.value;
                     if (id) patch({ palletId: id });
@@ -480,11 +524,13 @@ export function PalletCalculator() {
                   <option value="" disabled>
                     -- Đang dùng Pallet VietArgo ở trên --
                   </option>
-                  {PALLET_SPECS.filter((ps) => !ps.isVietArgoPreset).map((ps) => (
-                    <option key={ps.id} value={ps.id}>
-                      {ps.name} · {ps.standardNote}
-                    </option>
-                  ))}
+                  {PALLET_SPECS.filter((ps) => !ps.isVietArgoPreset).map(
+                    (ps) => (
+                      <option key={ps.id} value={ps.id}>
+                        {ps.name} · {ps.standardNote}
+                      </option>
+                    ),
+                  )}
                 </select>
               </div>
 
@@ -496,7 +542,9 @@ export function PalletCalculator() {
                   <select
                     value={input.containerType}
                     onChange={(e) =>
-                      patch({ containerType: e.target.value as ContainerTypeId })
+                      patch({
+                        containerType: e.target.value as ContainerTypeId,
+                      })
                     }
                     className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5 text-xs font-medium"
                   >
@@ -515,7 +563,9 @@ export function PalletCalculator() {
                   <select
                     value={input.palletMaterial}
                     onChange={(e) =>
-                      patch({ palletMaterial: e.target.value as "wood" | "plastic" })
+                      patch({
+                        palletMaterial: e.target.value as "wood" | "plastic",
+                      })
                     }
                     className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5 text-xs font-medium"
                   >
@@ -530,7 +580,9 @@ export function PalletCalculator() {
                   <input
                     type="checkbox"
                     checked={input.ispm15Certified}
-                    onChange={(e) => patch({ ispm15Certified: e.target.checked })}
+                    onChange={(e) =>
+                      patch({ ispm15Certified: e.target.checked })
+                    }
                     className="h-4 w-4 accent-[#0d1b2a]"
                   />
                   Gỗ đã hấp nhiệt, có dấu IPPC (ISPM 15)
@@ -588,31 +640,41 @@ export function PalletCalculator() {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Cao tối đa pallet</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Cao tối đa pallet
+                    </label>
                     <input
                       type="number"
                       min={200}
                       value={input.maxPalletHeightMm}
                       onChange={(e) =>
-                        patch({ maxPalletHeightMm: Number(e.target.value || 0) })
+                        patch({
+                          maxPalletHeightMm: Number(e.target.value || 0),
+                        })
                       }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Bản pallet dày</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Bản pallet dày
+                    </label>
                     <input
                       type="number"
                       min={0}
                       value={input.palletThicknessMm}
                       onChange={(e) =>
-                        patch({ palletThicknessMm: Number(e.target.value || 0) })
+                        patch({
+                          palletThicknessMm: Number(e.target.value || 0),
+                        })
                       }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Pallet tự nặng (kg)</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Pallet tự nặng (kg)
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -624,7 +686,9 @@ export function PalletCalculator() {
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Pallet chịu được (kg)</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Pallet chịu được (kg)
+                    </label>
                     <input
                       type="number"
                       min={100}
@@ -636,27 +700,37 @@ export function PalletCalculator() {
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Hàng lòi mép (mm)</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Hàng lòi mép (mm)
+                    </label>
                     <input
                       type="number"
                       min={0}
                       value={input.overhangMm}
-                      onChange={(e) => patch({ overhangMm: Number(e.target.value || 0) })}
+                      onChange={(e) =>
+                        patch({ overhangMm: Number(e.target.value || 0) })
+                      }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Khe 2 thùng (mm)</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Khe 2 thùng (mm)
+                    </label>
                     <input
                       type="number"
                       min={0}
                       value={input.boxGapMm}
-                      onChange={(e) => patch({ boxGapMm: Number(e.target.value || 0) })}
+                      onChange={(e) =>
+                        patch({ boxGapMm: Number(e.target.value || 0) })
+                      }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Màng PE mỗi mặt</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Màng PE mỗi mặt
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -668,7 +742,9 @@ export function PalletCalculator() {
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Tấm lót giữa lớp</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Tấm lót giữa lớp
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -680,21 +756,29 @@ export function PalletCalculator() {
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Nắp che trên cùng</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Nắp che trên cùng
+                    </label>
                     <input
                       type="number"
                       min={0}
                       value={input.topCapMm}
-                      onChange={(e) => patch({ topCapMm: Number(e.target.value || 0) })}
+                      onChange={(e) =>
+                        patch({ topCapMm: Number(e.target.value || 0) })
+                      }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Xe nâng vô được</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Xe nâng vô được
+                    </label>
                     <select
                       value={input.forkliftEntry}
                       onChange={(e) =>
-                        patch({ forkliftEntry: e.target.value as "4-way" | "2-way" })
+                        patch({
+                          forkliftEntry: e.target.value as "4-way" | "2-way",
+                        })
                       }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
                     >
@@ -703,19 +787,25 @@ export function PalletCalculator() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Khe 2 pallet (cont)</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Khe 2 pallet (cont)
+                    </label>
                     <input
                       type="number"
                       min={0}
                       value={input.palletGapInContMm}
                       onChange={(e) =>
-                        patch({ palletGapInContMm: Number(e.target.value || 0) })
+                        patch({
+                          palletGapInContMm: Number(e.target.value || 0),
+                        })
                       }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1"
                     />
                   </div>
                   <div>
-                    <label className="mb-0.5 block text-slate-600">Xe nâng nhấc cao</label>
+                    <label className="mb-0.5 block text-slate-600">
+                      Xe nâng nhấc cao
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -732,7 +822,9 @@ export function PalletCalculator() {
                   <input
                     type="checkbox"
                     checked={input.allowDoubleStack}
-                    onChange={(e) => patch({ allowDoubleStack: e.target.checked })}
+                    onChange={(e) =>
+                      patch({ allowDoubleStack: e.target.checked })
+                    }
                     className="accent-[#0d1b2a]"
                   />
                   Cho chồng 2 tầng pallet
@@ -748,7 +840,9 @@ export function PalletCalculator() {
                       min={0}
                       step="0.1"
                       value={input.ectKnPerM}
-                      onChange={(e) => patch({ ectKnPerM: Number(e.target.value || 0) })}
+                      onChange={(e) =>
+                        patch({ ectKnPerM: Number(e.target.value || 0) })
+                      }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-1.5 py-1"
                     />
                   </div>
@@ -777,7 +871,12 @@ export function PalletCalculator() {
                       step="0.5"
                       value={input.safetyFactor}
                       onChange={(e) =>
-                        patch({ safetyFactor: Math.max(1, Number(e.target.value || 3)) })
+                        patch({
+                          safetyFactor: Math.max(
+                            1,
+                            Number(e.target.value || 3),
+                          ),
+                        })
                       }
                       className="w-full rounded border border-[#d6cfc2] bg-white px-1.5 py-1"
                     />
@@ -805,26 +904,32 @@ export function PalletCalculator() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h2 className="text-xl font-extrabold text-[#0d1b2a] sm:text-2xl">
-                      {fmtInt(input.totalBoxes)} thùng → {fmtInt(result.totalPallets)} pallet{" "}
+                      {fmtInt(input.totalBoxes)} thùng →{" "}
+                      {fmtInt(result.totalPallets)} pallet{" "}
                       {result.palletSpec.name}
                     </h2>
                     <p className="mt-1 text-sm text-slate-700">
                       {result.lastPalletBoxes < result.boxesPerPallet ? (
                         <>
-                          <strong>{result.fullPalletsCount}</strong> pallet đầy ({result.boxesPerPallet} thùng mỗi cái) và{" "}
-                          <strong>1</strong> pallet cuối chỉ {result.lastPalletBoxes} thùng.
+                          <strong>{result.fullPalletsCount}</strong> pallet đầy
+                          ({result.boxesPerPallet} thùng mỗi cái) và{" "}
+                          <strong>1</strong> pallet cuối chỉ{" "}
+                          {result.lastPalletBoxes} thùng.
                         </>
                       ) : (
                         <>
-                          <strong>{result.totalPallets}</strong> pallet đầy ({result.boxesPerPallet} thùng mỗi cái).
+                          <strong>{result.totalPallets}</strong> pallet đầy (
+                          {result.boxesPerPallet} thùng mỗi cái).
                         </>
                       )}{" "}
-                      ({result.boxesPerLayer} thùng/lớp × {result.layersPerPallet} lớp ={" "}
-                      {result.boxesPerPallet} thùng/pallet)
+                      ({result.boxesPerLayer} thùng/lớp ×{" "}
+                      {result.layersPerPallet} lớp = {result.boxesPerPallet}{" "}
+                      thùng/pallet)
                     </p>
                   </div>
                   <span className="rounded-full bg-[#0d1b2a] px-3.5 py-1 text-xs font-bold text-white">
-                    Đi {result.containersNeeded} cont {result.containerSpec.shortName}
+                    Đi {result.containersNeeded} cont{" "}
+                    {result.containerSpec.shortName}
                   </span>
                 </div>
 
@@ -844,7 +949,7 @@ export function PalletCalculator() {
                         <div className="mt-0.5 font-semibold">
                           {t.upsellMissing(
                             advice.cartonsNeededForFullPallet,
-                            advice.recommendedTotalPallets
+                            advice.recommendedTotalPallets,
                           )}{" "}
                           <span className="font-normal text-amber-800">
                             (pallet cuối hiện đầy {advice.fillPctLastPallet}%)
@@ -853,7 +958,9 @@ export function PalletCalculator() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => patch({ totalBoxes: advice.recommendedTotalCartons })}
+                        onClick={() =>
+                          patch({ totalBoxes: advice.recommendedTotalCartons })
+                        }
                         className="rounded-full bg-[#f26b1d] px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-[#d95b14]"
                       >
                         {t.upsellAction(advice.recommendedTotalCartons)}
@@ -873,8 +980,10 @@ export function PalletCalculator() {
                       {result.boxesPerPallet} thùng
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      {fmtInt(result.fullPalletOuterL)}×{fmtInt(result.fullPalletOuterW)}×
-                      {fmtInt(result.fullPalletHeightMm)} mm · {fmt(result.fullPalletWeightKg, 1)} kg
+                      {fmtInt(result.fullPalletOuterL)}×
+                      {fmtInt(result.fullPalletOuterW)}×
+                      {fmtInt(result.fullPalletHeightMm)} mm ·{" "}
+                      {fmt(result.fullPalletWeightKg, 1)} kg
                     </div>
                   </div>
 
@@ -884,8 +993,10 @@ export function PalletCalculator() {
                       {result.lastPalletBoxes} thùng
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      {fmtInt(result.fullPalletOuterL)}×{fmtInt(result.fullPalletOuterW)}×
-                      {fmtInt(result.lastPalletHeightMm)} mm · {fmt(result.lastPalletWeightKg, 1)} kg
+                      {fmtInt(result.fullPalletOuterL)}×
+                      {fmtInt(result.fullPalletOuterW)}×
+                      {fmtInt(result.lastPalletHeightMm)} mm ·{" "}
+                      {fmt(result.lastPalletWeightKg, 1)} kg
                     </div>
                   </div>
 
@@ -914,7 +1025,8 @@ export function PalletCalculator() {
               {/* 2B. Pallet Warnings */}
               <section className="rounded-lg border border-[#e9e2d5] bg-white p-5">
                 <h2 className="text-lg font-bold text-[#0d1b2a]">
-                  Cần coi trước khi hứa với khách ({result.palletWarnings.length})
+                  Cần coi trước khi hứa với khách (
+                  {result.palletWarnings.length})
                 </h2>
                 <ul className="mt-3 space-y-2.5">
                   {result.palletWarnings.map((w, idx) => (
@@ -934,13 +1046,17 @@ export function PalletCalculator() {
                         ) : (
                           <AlertTriangle
                             className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              w.severity === "error" ? "text-red-600" : "text-amber-700"
+                              w.severity === "error"
+                                ? "text-red-600"
+                                : "text-amber-700"
                             }`}
                           />
                         )}
                         <div>
                           <div className="font-bold">{w.title}</div>
-                          <p className="mt-1 text-xs leading-relaxed opacity-90">{w.detail}</p>
+                          <p className="mt-1 text-xs leading-relaxed opacity-90">
+                            {w.detail}
+                          </p>
                         </div>
                       </div>
                     </li>
@@ -1004,7 +1120,9 @@ export function PalletCalculator() {
                     </div>
                   </div>
                   <div className="rounded-md border border-[#e9e2d5] bg-[#fffdf9] p-3">
-                    <div className="text-xs text-slate-500">Nặng khi chở tối đa</div>
+                    <div className="text-xs text-slate-500">
+                      Nặng khi chở tối đa
+                    </div>
                     <div className="mt-0.5 text-lg font-extrabold text-[#0d1b2a]">
                       {fmtInt(result.maxContWeightKg)} kg
                     </div>
@@ -1015,10 +1133,12 @@ export function PalletCalculator() {
 
                 <div className="rounded-lg border border-[#cbe3d4] bg-[#eef7f1] p-3.5 text-sm text-[#0d1b2a]">
                   <strong>
-                    Lô {fmtInt(input.totalBoxes)} thùng đi {result.containersNeeded} cont{" "}
+                    Lô {fmtInt(input.totalBoxes)} thùng đi{" "}
+                    {result.containersNeeded} cont{" "}
                     {result.containerSpec.shortName}:
                   </strong>{" "}
-                  {result.totalPallets} pallet, tổng {fmtInt(result.totalOrderWeightKg)} kg. Cont cuối chở{" "}
+                  {result.totalPallets} pallet, tổng{" "}
+                  {fmtInt(result.totalOrderWeightKg)} kg. Cont cuối chở{" "}
                   {result.lastContPallets} pallet.
                 </div>
 
@@ -1034,16 +1154,22 @@ export function PalletCalculator() {
                         }`}
                       >
                         <div className="font-bold">{w.title}</div>
-                        <p className="mt-1 leading-relaxed opacity-90">{w.detail}</p>
+                        <p className="mt-1 leading-relaxed opacity-90">
+                          {w.detail}
+                        </p>
                       </li>
                     ))}
                   </ul>
                 )}
 
                 {result.containerSafeChecks.length > 0 && (
-                  <details className="rounded-lg border border-[#cbe3d4] bg-[#eef7f1] p-3" open>
+                  <details
+                    className="rounded-lg border border-[#cbe3d4] bg-[#eef7f1] p-3"
+                    open
+                  >
                     <summary className="cursor-pointer text-xs font-bold text-[#1f5c3a]">
-                      Những điểm đã kiểm, ổn ({result.containerSafeChecks.length})
+                      Những điểm đã kiểm, ổn (
+                      {result.containerSafeChecks.length})
                     </summary>
                     <ul className="mt-2 space-y-1 text-xs text-[#1f5c3a]">
                       {result.containerSafeChecks.map((s, i) => (
@@ -1088,12 +1214,22 @@ export function PalletCalculator() {
                           }
                         >
                           <td className="px-2 py-2">{row.name}</td>
-                          <td className="px-2 py-2 text-right">{row.perLayer}</td>
+                          <td className="px-2 py-2 text-right">
+                            {row.perLayer}
+                          </td>
                           <td className="px-2 py-2 text-right">{row.layers}</td>
-                          <td className="px-2 py-2 text-right">{row.boxesPerPallet}</td>
-                          <td className="px-2 py-2 text-right">{fmt(row.coveragePct, 1)}%</td>
-                          <td className="px-2 py-2 text-right">{row.palletsPerCont}</td>
-                          <td className="px-2 py-2 text-right">{fmtInt(row.boxesPerCont)}</td>
+                          <td className="px-2 py-2 text-right">
+                            {row.boxesPerPallet}
+                          </td>
+                          <td className="px-2 py-2 text-right">
+                            {fmt(row.coveragePct, 1)}%
+                          </td>
+                          <td className="px-2 py-2 text-right">
+                            {row.palletsPerCont}
+                          </td>
+                          <td className="px-2 py-2 text-right">
+                            {fmtInt(row.boxesPerCont)}
+                          </td>
                           <td className="px-2 py-2 text-center">
                             {row.fitsDoor ? (
                               <span className="rounded-full bg-[#eef7f1] px-2 py-0.5 text-[11px] font-bold text-[#2e7d4f]">
@@ -1114,7 +1250,9 @@ export function PalletCalculator() {
                   </table>
                 </div>
                 <p className="mt-2.5 text-xs text-slate-500">
-                  Dòng tô đậm là cỡ đang chọn. Cỡ pallet thường do khách quyết (kho Mỹ hay đòi 48″×40″, châu Âu 1,2 × 0,8 m, Nhật và Hàn 1,1 × 1,1 m) — hỏi khách trước khi đóng.
+                  Dòng tô đậm là cỡ đang chọn. Cỡ pallet thường do khách quyết
+                  (kho Mỹ hay đòi 48″×40″, châu Âu 1,2 × 0,8 m, Nhật và Hàn 1,1
+                  × 1,1 m) — hỏi khách trước khi đóng.
                 </p>
               </section>
             </>

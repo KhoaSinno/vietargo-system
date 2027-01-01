@@ -62,23 +62,30 @@ export function DocumentsVaultClient() {
   const [docNumber, setDocNumber] = useState("");
   const [docCategory, setDocCategory] = useState("CONTRACT");
   const [scope, setScope] = useState<"EXPORT" | "DOMESTIC">("EXPORT");
-  const [docDate, setDocDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [docDate, setDocDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
   const [isSensitive, setIsSensitive] = useState(false);
   const [notes, setNotes] = useState("");
 
   // Preview modal
   const [previewDoc, setPreviewDoc] = useState<VaultDocRow | null>(null);
 
-  const load = async (searchStr = q, cat = categoryFilter, sc = scopeFilter) => {
+  const load = async (
+    searchStr = q,
+    cat = categoryFilter,
+    sc = scopeFilter,
+  ) => {
     setLoading(true);
     try {
       const sp = new URLSearchParams();
       if (searchStr.trim()) sp.set("q", searchStr.trim());
       if (cat) sp.set("docCategory", cat);
       if (sc) sp.set("scope", sc);
-      const res = await apiFetch<{ documents: VaultDocRow[]; canWrite: boolean }>(
-        `/api/admin/vault?${sp.toString()}`
-      );
+      const res = await apiFetch<{
+        documents: VaultDocRow[];
+        canWrite: boolean;
+      }>(`/api/admin/vault?${sp.toString()}`);
       if (res.ok && res.data) {
         setDocs(res.data.documents || []);
         setCanWrite(res.data.canWrite);
@@ -129,7 +136,9 @@ export function DocumentsVaultClient() {
       setCounterpartyName("");
       setDocNumber("");
       setNotes("");
-      setMsg("Đã lưu chứng từ vào Kho Private Cloudflare R2 (ảnh tự nén WebP).");
+      setMsg(
+        "Đã lưu chứng từ vào Kho Private Cloudflare R2 (ảnh tự nén WebP).",
+      );
       await load();
     } finally {
       setUploading(false);
@@ -142,7 +151,7 @@ export function DocumentsVaultClient() {
     setErr(null);
     const res = await apiFetch<{ pendingApproval?: boolean; message?: string }>(
       `/api/admin/vault/${d.id}`,
-      { method: "DELETE" }
+      { method: "DELETE" },
     );
     if (!res.ok) {
       setErr(res.error || "Không thể xóa chứng từ.");
@@ -164,11 +173,8 @@ export function DocumentsVaultClient() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-[#0d1b2a]">
-            Kho Chứng từ Số hóa (Private Cloudflare R2)
+            Kho Chứng từ Số hóa
           </h1>
-          <p className="text-xs text-slate-500">
-            Lưu trữ tập trung bản scan Hợp đồng đã ký sống, Báo giá, PI, CI, B/L, C/O, Tờ khai — tìm nhanh theo Tên Khách hàng / Nhà cung cấp, Ngày, Số hợp đồng.
-          </p>
         </div>
         {canWrite && (
           <button
@@ -246,7 +252,9 @@ export function DocumentsVaultClient() {
       )}
 
       {loading ? (
-        <div className="py-10 text-center text-sm text-slate-500">Đang tải Kho chứng từ...</div>
+        <div className="py-10 text-center text-sm text-slate-500">
+          Đang tải Kho chứng từ...
+        </div>
       ) : docs.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center text-sm text-slate-500">
           Chưa có tệp chứng từ nào khớp bộ lọc.
@@ -280,7 +288,9 @@ export function DocumentsVaultClient() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="font-semibold text-slate-800">{d.counterpartyName}</span>
+                  <span className="font-semibold text-slate-800">
+                    {d.counterpartyName}
+                  </span>
                   {d.isSensitive && (
                     <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
                       <Lock className="h-2.5 w-2.5" /> Bảo mật
@@ -320,80 +330,84 @@ export function DocumentsVaultClient() {
           {/* Desktop Table (md+) */}
           <div className="hidden overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white md:block">
             <table className="w-full text-left text-xs">
-            <thead className="bg-[#faf6ef] text-slate-600">
-              <tr>
-                <th className="px-3 py-2.5 font-semibold">Chứng từ</th>
-                <th className="px-3 py-2.5 font-semibold">Khách hàng / NCC</th>
-                <th className="px-3 py-2.5 font-semibold">Loại</th>
-                <th className="px-3 py-2.5 font-semibold">Ngày</th>
-                <th className="px-3 py-2.5 text-right font-semibold">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#efe8dc]">
-              {docs.map((d) => (
-                <tr key={d.id} className="hover:bg-[#fffdf9]">
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-1.5 font-bold text-[#0d1b2a]">
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-[#217d3d]" />
-                      <span>{d.title}</span>
-                      {d.isSensitive && (
-                        <span
-                          title="Chứng từ bảo mật (ẩn với STAFF)"
-                          className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"
-                        >
-                          <Lock className="h-2.5 w-2.5" /> Bảo mật
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-slate-500">
-                      {d.docNumber ? `Số: ${d.docNumber} · ` : ""}
-                      {(d.fileSizeBytes / 1024).toFixed(0)} KB
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 font-semibold text-slate-800">
-                    {d.counterpartyName}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <span className="rounded-full bg-[#eef7f1] px-2 py-0.5 text-[11px] font-semibold text-[#217d3d]">
-                      {catLabel(d.docCategory)}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">
-                    {new Date(d.docDate).toLocaleDateString("vi-VN")}
-                  </td>
-                  <td className="px-3 py-2.5 text-right">
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewDoc(d)}
-                        className="rounded border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
-                        title="Xem trước"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
-                      <a
-                        href={`/api/admin/vault/${d.id}/file?download=1`}
-                        className="rounded border border-[#217d3d] p-1.5 text-[#217d3d] hover:bg-[#eef7f1]"
-                        title="Tải về"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                      </a>
-                      {canWrite && (
+              <thead className="bg-[#faf6ef] text-slate-600">
+                <tr>
+                  <th className="px-3 py-2.5 font-semibold">Chứng từ</th>
+                  <th className="px-3 py-2.5 font-semibold">
+                    Khách hàng / NCC
+                  </th>
+                  <th className="px-3 py-2.5 font-semibold">Loại</th>
+                  <th className="px-3 py-2.5 font-semibold">Ngày</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#efe8dc]">
+                {docs.map((d) => (
+                  <tr key={d.id} className="hover:bg-[#fffdf9]">
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-1.5 font-bold text-[#0d1b2a]">
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-[#217d3d]" />
+                        <span>{d.title}</span>
+                        {d.isSensitive && (
+                          <span
+                            title="Chứng từ bảo mật (ẩn với STAFF)"
+                            className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"
+                          >
+                            <Lock className="h-2.5 w-2.5" /> Bảo mật
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        {d.docNumber ? `Số: ${d.docNumber} · ` : ""}
+                        {(d.fileSizeBytes / 1024).toFixed(0)} KB
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 font-semibold text-slate-800">
+                      {d.counterpartyName}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className="rounded-full bg-[#eef7f1] px-2 py-0.5 text-[11px] font-semibold text-[#217d3d]">
+                        {catLabel(d.docCategory)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">
+                      {new Date(d.docDate).toLocaleDateString("vi-VN")}
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => handleDelete(d)}
-                          className="rounded border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
-                          title="Xóa"
+                          onClick={() => setPreviewDoc(d)}
+                          className="rounded border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
+                          title="Xem trước"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                        <a
+                          href={`/api/admin/vault/${d.id}/file?download=1`}
+                          className="rounded border border-[#217d3d] p-1.5 text-[#217d3d] hover:bg-[#eef7f1]"
+                          title="Tải về"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </a>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(d)}
+                            className="rounded border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                            title="Xóa"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </>
       )}
@@ -423,7 +437,9 @@ export function DocumentsVaultClient() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Tiêu đề chứng từ *</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Tiêu đề chứng từ *
+            </label>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -446,7 +462,9 @@ export function DocumentsVaultClient() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Loại chứng từ</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Loại chứng từ
+              </label>
               <select
                 value={docCategory}
                 onChange={(e) => setDocCategory(e.target.value)}
@@ -460,10 +478,14 @@ export function DocumentsVaultClient() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Phạm vi</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Phạm vi
+              </label>
               <select
                 value={scope}
-                onChange={(e) => setScope(e.target.value as "EXPORT" | "DOMESTIC")}
+                onChange={(e) =>
+                  setScope(e.target.value as "EXPORT" | "DOMESTIC")
+                }
                 className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
               >
                 <option value="EXPORT">Xuất khẩu</option>
@@ -473,7 +495,9 @@ export function DocumentsVaultClient() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">Số HĐ / B/L / Invoice</label>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Số HĐ / B/L / Invoice
+              </label>
               <input
                 value={docNumber}
                 onChange={(e) => setDocNumber(e.target.value)}
@@ -482,7 +506,9 @@ export function DocumentsVaultClient() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">Ngày chứng từ</label>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Ngày chứng từ
+              </label>
               <input
                 type="date"
                 value={docDate}
@@ -541,7 +567,8 @@ export function DocumentsVaultClient() {
               />
             ) : (
               <div className="py-10 text-center text-sm text-slate-600">
-                Tệp định dạng Office ({previewDoc.originalFileName}). Bấm nút bên dưới để tải về xem.
+                Tệp định dạng Office ({previewDoc.originalFileName}). Bấm nút
+                bên dưới để tải về xem.
               </div>
             )}
             <div className="flex justify-end">

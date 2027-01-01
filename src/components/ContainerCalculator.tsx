@@ -1,6 +1,13 @@
 "use client";
 
-import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -48,8 +55,11 @@ import { Container2DViews } from "@/components/diagrams2d/Container2DViews";
 import { CleanNumberInput } from "@/components/ui/NumericInputs";
 
 const Container3DViewer = dynamic(
-  () => import("@/components/viewer3d/Container3DViewer").then((m) => m.Container3DViewer),
-  { ssr: false, loading: () => <ViewerSkeleton /> }
+  () =>
+    import("@/components/viewer3d/Container3DViewer").then(
+      (m) => m.Container3DViewer,
+    ),
+  { ssr: false, loading: () => <ViewerSkeleton /> },
 );
 
 function fmt(n: number, digits = 1): string {
@@ -95,7 +105,9 @@ export function ContainerCalculator() {
     "20DC",
     "40HC",
   ]);
-  const [manualCounts, setManualCounts] = useState<Record<ContainerTypeId, number>>({
+  const [manualCounts, setManualCounts] = useState<
+    Record<ContainerTypeId, number>
+  >({
     "20DC": 0,
     "40DC": 0,
     "40HC": 1,
@@ -124,7 +136,9 @@ export function ContainerCalculator() {
   // Authenticated 3D-to-CONT save bridge (hidden for public visitors)
   const [isAuthed, setIsAuthed] = useState(false);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
-  const [saveContTab, setSaveContTab] = useState<"create" | "existing">("create");
+  const [saveContTab, setSaveContTab] = useState<"create" | "existing">(
+    "create",
+  );
   const [newBuyerName, setNewBuyerName] = useState("");
   const [newPolPort, setNewPolPort] = useState("HCM");
   const [newPodPort, setNewPodPort] = useState("");
@@ -134,7 +148,12 @@ export function ContainerCalculator() {
   const [selectedShipmentId, setSelectedShipmentId] = useState("");
   const [syncPlannedItems, setSyncPlannedItems] = useState(true);
   const [savingToCont, setSavingToCont] = useState(false);
-  const [saveContMsg, setSaveContMsg] = useState<{ type: "ok" | "err"; text: string; shipmentId?: string; code?: string } | null>(null);
+  const [saveContMsg, setSaveContMsg] = useState<{
+    type: "ok" | "err";
+    text: string;
+    shipmentId?: string;
+    code?: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -154,7 +173,12 @@ export function ContainerCalculator() {
     setSaveContTab("create");
     setSaveModalOpen(true);
     const res = await apiFetch<{
-      shipments: { id: string; code: string; buyerName: string; stage: string }[];
+      shipments: {
+        id: string;
+        code: string;
+        buyerName: string;
+        stage: string;
+      }[];
     }>("/api/admin/shipments");
     if (res.ok && res.data?.shipments) {
       setActiveShipments(res.data.shipments);
@@ -167,7 +191,10 @@ export function ContainerCalculator() {
   const handleSaveToCont = async () => {
     if (!result) return;
     if (saveContTab === "create" && newBuyerName.trim().length < 2) {
-      setSaveContMsg({ type: "err", text: "Vui lòng nhập tên khách hàng (tối thiểu 2 ký tự)." });
+      setSaveContMsg({
+        type: "err",
+        text: "Vui lòng nhập tên khách hàng (tối thiểu 2 ký tự).",
+      });
       return;
     }
     if (saveContTab === "existing" && !selectedShipmentId) {
@@ -184,21 +211,20 @@ export function ContainerCalculator() {
       let createdCode: string | undefined;
 
       if (saveContTab === "create") {
-        const createRes = await apiFetch<{ shipment: { id: string; code: string } }>(
-          "/api/admin/shipments",
-          {
-            method: "POST",
-            body: JSON.stringify({
-              buyerName: newBuyerName.trim(),
-              commodityType: cargoMode === "charcoal" ? "CHARCOAL" : "GENERAL",
-              charcoalNylonWrap: cargoMode === "charcoal",
-              containerCount,
-              containerType,
-              polPort: newPolPort.trim() || "HCM",
-              podPort: newPodPort.trim() || undefined,
-            }),
-          },
-        );
+        const createRes = await apiFetch<{
+          shipment: { id: string; code: string };
+        }>("/api/admin/shipments", {
+          method: "POST",
+          body: JSON.stringify({
+            buyerName: newBuyerName.trim(),
+            commodityType: cargoMode === "charcoal" ? "CHARCOAL" : "GENERAL",
+            charcoalNylonWrap: cargoMode === "charcoal",
+            containerCount,
+            containerType,
+            polPort: newPolPort.trim() || "HCM",
+            podPort: newPodPort.trim() || undefined,
+          }),
+        });
         if (!createRes.ok || !createRes.data?.shipment?.id) {
           setSaveContMsg({
             type: "err",
@@ -220,34 +246,41 @@ export function ContainerCalculator() {
         })),
       }));
 
-      const res = await apiFetch(`/api/admin/shipments/${targetShipmentId}/packing`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          cargoMode,
-          containerType,
-          containerCount,
-          syncPlannedItems: saveContTab === "create" ? true : syncPlannedItems,
-          plannedContainers,
-          packingPlanJson: {
-            savedAt: new Date().toISOString(),
+      const res = await apiFetch(
+        `/api/admin/shipments/${targetShipmentId}/packing`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
             cargoMode,
-            shipmentMode: effectiveShipmentMode,
-            totalPlacedBoxes: result.totalPlacedBoxes,
-            totalWeightKg: result.totalWeightKg,
-            overallFillPct: result.overallFillPct,
-            containers: result.containers.map((c, idx) => ({
-              seqNo: idx + 1,
-              containerType: c.spec.id,
-              fillPct: c.fillPct,
-              totalBoxes: c.totalBoxes,
-              totalWeightKg: c.totalWeightKg,
-              skuSummary: c.skuSummary,
-            })),
-          },
-        }),
-      });
+            containerType,
+            containerCount,
+            syncPlannedItems:
+              saveContTab === "create" ? true : syncPlannedItems,
+            plannedContainers,
+            packingPlanJson: {
+              savedAt: new Date().toISOString(),
+              cargoMode,
+              shipmentMode: effectiveShipmentMode,
+              totalPlacedBoxes: result.totalPlacedBoxes,
+              totalWeightKg: result.totalWeightKg,
+              overallFillPct: result.overallFillPct,
+              containers: result.containers.map((c, idx) => ({
+                seqNo: idx + 1,
+                containerType: c.spec.id,
+                fillPct: c.fillPct,
+                totalBoxes: c.totalBoxes,
+                totalWeightKg: c.totalWeightKg,
+                skuSummary: c.skuSummary,
+              })),
+            },
+          }),
+        },
+      );
       if (!res.ok) {
-        setSaveContMsg({ type: "err", text: res.error || "Không thể lưu phương án 3D" });
+        setSaveContMsg({
+          type: "err",
+          text: res.error || "Không thể lưu phương án 3D",
+        });
         return;
       }
 
@@ -299,7 +332,7 @@ export function ContainerCalculator() {
     try {
       const worker = new Worker(
         new URL("../engine/worker.ts", import.meta.url),
-        { type: "module" }
+        { type: "module" },
       );
       worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
         const { id, result: res, error } = event.data;
@@ -416,7 +449,7 @@ export function ContainerCalculator() {
         });
       }
     },
-    [buildInput]
+    [buildInput],
   );
 
   const liveTotals = useMemo(() => {
@@ -490,12 +523,16 @@ export function ContainerCalculator() {
   };
 
   const handleRemoveSku = useCallback((id: string) => {
-    setItems((prev) => (prev.length > 1 ? prev.filter((i) => i.id !== id) : prev));
+    setItems((prev) =>
+      prev.length > 1 ? prev.filter((i) => i.id !== id) : prev,
+    );
     setIsDirty(true);
   }, []);
 
   const updateSku = useCallback((id: string, patch: Partial<SkuInput>) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    );
     setIsDirty(true);
   }, []);
 
@@ -505,7 +542,7 @@ export function ContainerCalculator() {
       prev.map((item) => ({
         ...item,
         firstContainerQty: Math.max(1, Math.round(item.quantity / 2)),
-      }))
+      })),
     );
   };
 
@@ -554,7 +591,9 @@ export function ContainerCalculator() {
 
     const rows = result.skuBreakdown.map((row) => {
       const unitWeightKg = skuWeightMap.get(row.skuId) ?? 0;
-      const inThisEntry = activeContainer.skuSummary.find((s) => s.skuId === row.skuId);
+      const inThisEntry = activeContainer.skuSummary.find(
+        (s) => s.skuId === row.skuId,
+      );
       const inThisCont = inThisEntry?.count ?? 0;
       const weightInThisContKg = inThisCont * unitWeightKg;
 
@@ -563,10 +602,17 @@ export function ContainerCalculator() {
         .map((c) => {
           const match = c.skuSummary.find((s) => s.skuId === row.skuId);
           return match && match.count > 0
-            ? { index: c.index, shortName: c.spec.shortName, count: match.count }
+            ? {
+                index: c.index,
+                shortName: c.spec.shortName,
+                count: match.count,
+              }
             : null;
         })
-        .filter((x): x is { index: number; shortName: string; count: number } => x !== null);
+        .filter(
+          (x): x is { index: number; shortName: string; count: number } =>
+            x !== null,
+        );
 
       const inOtherConts = otherConts.reduce((sum, c) => sum + c.count, 0);
       const notInThisCont = Math.max(0, row.requestedQty - inThisCont);
@@ -625,7 +671,7 @@ export function ContainerCalculator() {
                   : "text-slate-600 hover:text-[#0d1b2a]"
               }`}
             >
-              Hàng than (-20 cm)
+              Hàng than
             </button>
             <button
               type="button"
@@ -809,9 +855,14 @@ export function ContainerCalculator() {
                 </div>
               </div>
               <div className="rounded-lg border border-[#e9e2d5] bg-[#fffbf6] p-2.5 text-[11px] text-slate-600">
-                Tự động sinh mã lô <strong>VA-{new Date().getFullYear()}-XXX</strong>, khởi tạo sẵn{" "}
-                <strong>{result?.containers.length || 1} × {result?.containers[0]?.spec.shortName || "40' HC"}</strong>,{" "}
-                tỷ giá dự toán hôm nay, 17 dòng chi phí nội địa và sản lượng 3D dự kiến.
+                Tự động sinh mã lô{" "}
+                <strong>VA-{new Date().getFullYear()}-XXX</strong>, khởi tạo sẵn{" "}
+                <strong>
+                  {result?.containers.length || 1} ×{" "}
+                  {result?.containers[0]?.spec.shortName || "40' HC"}
+                </strong>
+                , tỷ giá dự toán hôm nay, 17 dòng chi phí nội địa và sản lượng
+                3D dự kiến.
               </div>
               <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
                 <button
@@ -828,7 +879,9 @@ export function ContainerCalculator() {
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-5 py-2 font-bold text-white hover:bg-[#1a6531] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  {savingToCont ? "Đang khởi tạo..." : "Khởi tạo & Lưu hồ sơ CONT"}
+                  {savingToCont
+                    ? "Đang khởi tạo..."
+                    : "Khởi tạo & Lưu hồ sơ CONT"}
                 </button>
               </div>
             </div>
@@ -863,7 +916,8 @@ export function ContainerCalculator() {
                   onChange={(e) => setSyncPlannedItems(e.target.checked)}
                   className="h-4 w-4 accent-[#217d3d]"
                 />
-                Đồng bộ số lượng Dự kiến (3D) vào Tab 4 (giữ nguyên số Thực đóng nếu đã nhập)
+                Đồng bộ số lượng Dự kiến (3D) vào Tab 4 (giữ nguyên số Thực đóng
+                nếu đã nhập)
               </label>
 
               <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
@@ -976,7 +1030,9 @@ export function ContainerCalculator() {
         {/* Presets Bar (scrollable on mobile) */}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-            <span className="shrink-0 text-xs font-semibold text-slate-500">Thêm nhanh:</span>
+            <span className="shrink-0 text-xs font-semibold text-slate-500">
+              Thêm nhanh:
+            </span>
             {VIETARGO_CHARCOAL_PRESETS.map((p) => (
               <button
                 key={p.label}
@@ -1011,7 +1067,9 @@ export function ContainerCalculator() {
                   type="color"
                   aria-label="Chọn màu hàng"
                   value={item.color.startsWith("#") ? item.color : "#2563eb"}
-                  onChange={(e) => updateSku(item.id, { color: e.target.value })}
+                  onChange={(e) =>
+                    updateSku(item.id, { color: e.target.value })
+                  }
                   className="h-7 w-7 shrink-0 cursor-pointer rounded border border-white/80 bg-transparent p-0 shadow-2xs"
                 />
                 <input
@@ -1027,7 +1085,8 @@ export function ContainerCalculator() {
                     const nextType = e.target.value as CargoType;
                     updateSku(item.id, {
                       cargoType: nextType,
-                      compressionPct: nextType === "bag" ? item.compressionPct || 8 : 0,
+                      compressionPct:
+                        nextType === "bag" ? item.compressionPct || 8 : 0,
                       bulgeMm: nextType === "bag" ? item.bulgeMm || 15 : 0,
                     });
                   }}
@@ -1058,7 +1117,9 @@ export function ContainerCalculator() {
                     min={1}
                     value={toDisplayDim(item.lengthMm)}
                     onChange={(val) =>
-                      updateSku(item.id, { lengthMm: fromDisplayDim(String(val)) })
+                      updateSku(item.id, {
+                        lengthMm: fromDisplayDim(String(val)),
+                      })
                     }
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
@@ -1072,7 +1133,9 @@ export function ContainerCalculator() {
                     min={1}
                     value={toDisplayDim(item.widthMm)}
                     onChange={(val) =>
-                      updateSku(item.id, { widthMm: fromDisplayDim(String(val)) })
+                      updateSku(item.id, {
+                        widthMm: fromDisplayDim(String(val)),
+                      })
                     }
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
@@ -1086,7 +1149,9 @@ export function ContainerCalculator() {
                     min={1}
                     value={toDisplayDim(item.heightMm)}
                     onChange={(val) =>
-                      updateSku(item.id, { heightMm: fromDisplayDim(String(val)) })
+                      updateSku(item.id, {
+                        heightMm: fromDisplayDim(String(val)),
+                      })
                     }
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
@@ -1152,7 +1217,10 @@ export function ContainerCalculator() {
                     value={item.maxStack || ""}
                     onChange={(e) =>
                       updateSku(item.id, {
-                        maxStack: Math.max(0, parseInt(e.target.value || "0", 10)),
+                        maxStack: Math.max(
+                          0,
+                          parseInt(e.target.value || "0", 10),
+                        ),
                       })
                     }
                     className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm text-[#0d1b2a]"
@@ -1175,7 +1243,7 @@ export function ContainerCalculator() {
                       updateSku(item.id, {
                         firstContainerQty: Math.max(
                           0,
-                          parseInt(e.target.value || "0", 10)
+                          parseInt(e.target.value || "0", 10),
                         ),
                       })
                     }
@@ -1200,7 +1268,7 @@ export function ContainerCalculator() {
                         updateSku(item.id, {
                           compressionPct: Math.min(
                             30,
-                            Math.max(0, Number(e.target.value || 0))
+                            Math.max(0, Number(e.target.value || 0)),
                           ),
                         })
                       }
@@ -1221,7 +1289,7 @@ export function ContainerCalculator() {
                         updateSku(item.id, {
                           bulgeMm: Math.min(
                             80,
-                            Math.max(0, Number(e.target.value || 0))
+                            Math.max(0, Number(e.target.value || 0)),
                           ),
                         })
                       }
@@ -1257,20 +1325,29 @@ export function ContainerCalculator() {
             <tbody className="divide-y divide-stone-100">
               {items.map((item) => (
                 <React.Fragment key={item.id}>
-                  <tr style={skuRowStyle(item.color)} className="align-middle transition-colors">
+                  <tr
+                    style={skuRowStyle(item.color)}
+                    className="align-middle transition-colors"
+                  >
                     <td className="px-2.5 py-2">
                       <div className="flex items-center gap-2">
                         <input
                           type="color"
                           aria-label="Chọn màu hàng"
-                          value={item.color.startsWith("#") ? item.color : "#2563eb"}
-                          onChange={(e) => updateSku(item.id, { color: e.target.value })}
+                          value={
+                            item.color.startsWith("#") ? item.color : "#2563eb"
+                          }
+                          onChange={(e) =>
+                            updateSku(item.id, { color: e.target.value })
+                          }
                           className="h-6 w-6 shrink-0 cursor-pointer rounded border border-white/80 bg-transparent p-0"
                         />
                         <input
                           type="text"
                           value={item.name}
-                          onChange={(e) => updateSku(item.id, { name: e.target.value })}
+                          onChange={(e) =>
+                            updateSku(item.id, { name: e.target.value })
+                          }
                           className="w-32 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm font-semibold text-[#0d1b2a] focus:border-[#217d3d] focus:outline-none"
                         />
                       </div>
@@ -1282,8 +1359,10 @@ export function ContainerCalculator() {
                           const nextType = e.target.value as CargoType;
                           updateSku(item.id, {
                             cargoType: nextType,
-                            compressionPct: nextType === "bag" ? item.compressionPct || 8 : 0,
-                            bulgeMm: nextType === "bag" ? item.bulgeMm || 15 : 0,
+                            compressionPct:
+                              nextType === "bag" ? item.compressionPct || 8 : 0,
+                            bulgeMm:
+                              nextType === "bag" ? item.bulgeMm || 15 : 0,
                           });
                         }}
                         className="rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs font-bold"
@@ -1298,7 +1377,9 @@ export function ContainerCalculator() {
                         min={1}
                         value={toDisplayDim(item.lengthMm)}
                         onChange={(val) =>
-                          updateSku(item.id, { lengthMm: fromDisplayDim(String(val)) })
+                          updateSku(item.id, {
+                            lengthMm: fromDisplayDim(String(val)),
+                          })
                         }
                         className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
                       />
@@ -1309,7 +1390,9 @@ export function ContainerCalculator() {
                         min={1}
                         value={toDisplayDim(item.widthMm)}
                         onChange={(val) =>
-                          updateSku(item.id, { widthMm: fromDisplayDim(String(val)) })
+                          updateSku(item.id, {
+                            widthMm: fromDisplayDim(String(val)),
+                          })
                         }
                         className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
                       />
@@ -1320,7 +1403,9 @@ export function ContainerCalculator() {
                         min={1}
                         value={toDisplayDim(item.heightMm)}
                         onChange={(val) =>
-                          updateSku(item.id, { heightMm: fromDisplayDim(String(val)) })
+                          updateSku(item.id, {
+                            heightMm: fromDisplayDim(String(val)),
+                          })
                         }
                         className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
                       />
@@ -1329,7 +1414,9 @@ export function ContainerCalculator() {
                       <CleanNumberInput
                         min={0}
                         value={item.quantity}
-                        onChange={(val) => updateSku(item.id, { quantity: val })}
+                        onChange={(val) =>
+                          updateSku(item.id, { quantity: val })
+                        }
                         className="w-20 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm font-bold text-[#0d1b2a]"
                       />
                     </td>
@@ -1338,7 +1425,9 @@ export function ContainerCalculator() {
                         allowDecimal
                         min={0}
                         value={item.weightKg}
-                        onChange={(val) => updateSku(item.id, { weightKg: val })}
+                        onChange={(val) =>
+                          updateSku(item.id, { weightKg: val })
+                        }
                         className="w-18 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
                       />
                     </td>
@@ -1365,7 +1454,10 @@ export function ContainerCalculator() {
                         value={item.maxStack || ""}
                         onChange={(e) =>
                           updateSku(item.id, {
-                            maxStack: Math.max(0, parseInt(e.target.value || "0", 10)),
+                            maxStack: Math.max(
+                              0,
+                              parseInt(e.target.value || "0", 10),
+                            ),
                           })
                         }
                         className="w-14 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
@@ -1382,7 +1474,7 @@ export function ContainerCalculator() {
                             updateSku(item.id, {
                               firstContainerQty: Math.max(
                                 0,
-                                parseInt(e.target.value || "0", 10)
+                                parseInt(e.target.value || "0", 10),
                               ),
                             })
                           }
@@ -1404,9 +1496,14 @@ export function ContainerCalculator() {
                   </tr>
                   {item.cargoType === "bag" && (
                     <tr className="bg-amber-50/40">
-                      <td colSpan={splitStrategy === "first-full-mix" ? 11 : 10} className="px-3 py-1.5">
+                      <td
+                        colSpan={splitStrategy === "first-full-mix" ? 11 : 10}
+                        className="px-3 py-1.5"
+                      >
                         <div className="flex flex-wrap items-center gap-4 text-[11px] text-amber-950">
-                          <span className="font-bold">Thông số bao (xếp phía ngoài):</span>
+                          <span className="font-bold">
+                            Thông số bao (xếp phía ngoài):
+                          </span>
                           <label className="inline-flex items-center gap-1.5">
                             Nén chiều cao (%):
                             <input
@@ -1418,7 +1515,7 @@ export function ContainerCalculator() {
                                 updateSku(item.id, {
                                   compressionPct: Math.min(
                                     30,
-                                    Math.max(0, Number(e.target.value || 0))
+                                    Math.max(0, Number(e.target.value || 0)),
                                   ),
                                 })
                               }
@@ -1436,7 +1533,7 @@ export function ContainerCalculator() {
                                 updateSku(item.id, {
                                   bulgeMm: Math.min(
                                     80,
-                                    Math.max(0, Number(e.target.value || 0))
+                                    Math.max(0, Number(e.target.value || 0)),
                                   ),
                                 })
                               }
@@ -1503,7 +1600,10 @@ export function ContainerCalculator() {
                       onChange={(e) =>
                         setManualCounts((prev) => ({
                           ...prev,
-                          [typeId]: Math.max(0, parseInt(e.target.value || "0", 10)),
+                          [typeId]: Math.max(
+                            0,
+                            parseInt(e.target.value || "0", 10),
+                          ),
                         }))
                       }
                       className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-1 text-center font-bold"
@@ -1528,20 +1628,26 @@ export function ContainerCalculator() {
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
             <div className="text-xs font-bold text-slate-700">
-              Tổng: {fmtInt(liveTotals.qty)} đơn vị · {fmtInt(liveTotals.kg)} kg ·{" "}
-              {fmt(liveTotals.volM3, 1)} m³
+              Tổng: {fmtInt(liveTotals.qty)} đơn vị · {fmtInt(liveTotals.kg)} kg
+              · {fmt(liveTotals.volM3, 1)} m³
             </div>
             <button
               type="submit"
               disabled={isCalculating}
               className={`relative inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f26b1d] px-6 py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-[#d95b14] disabled:opacity-60 sm:w-auto sm:py-2 ${
-                isDirty && !isCalculating ? "ring-2 ring-[#f26b1d]/40 ring-offset-2" : ""
+                isDirty && !isCalculating
+                  ? "ring-2 ring-[#f26b1d]/40 ring-offset-2"
+                  : ""
               }`}
             >
               {isDirty && !isCalculating && (
                 <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
               )}
-              {isCalculating ? "Đang tính..." : isDirty ? "Tính lại" : "Tính xếp hàng"}
+              {isCalculating
+                ? "Đang tính..."
+                : isDirty
+                  ? "Tính lại"
+                  : "Tính xếp hàng"}
             </button>
           </div>
         </div>
@@ -1550,10 +1656,14 @@ export function ContainerCalculator() {
         {showAdvanced && (
           <div className="grid gap-3 rounded-lg border border-[#e9e2d5] bg-[#fffbf6] p-4 text-xs sm:grid-cols-3 lg:grid-cols-6">
             <div>
-              <label className="mb-1 block font-semibold text-slate-600">Chia nhiều cont</label>
+              <label className="mb-1 block font-semibold text-slate-600">
+                Chia nhiều cont
+              </label>
               <select
                 value={splitStrategy}
-                onChange={(e) => setSplitStrategy(e.target.value as SplitStrategy)}
+                onChange={(e) =>
+                  setSplitStrategy(e.target.value as SplitStrategy)
+                }
                 className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5"
               >
                 <option value="fill">Nhồi đầy (ít cont)</option>
@@ -1571,7 +1681,9 @@ export function ContainerCalculator() {
               )}
             </div>
             <div>
-              <label className="mb-1 block text-slate-600">Khe ngang (mm)</label>
+              <label className="mb-1 block text-slate-600">
+                Khe ngang (mm)
+              </label>
               <input
                 type="number"
                 min={0}
@@ -1581,7 +1693,9 @@ export function ContainerCalculator() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-slate-600">Khe chồng (mm)</label>
+              <label className="mb-1 block text-slate-600">
+                Khe chồng (mm)
+              </label>
               <input
                 type="number"
                 min={0}
@@ -1596,19 +1710,25 @@ export function ContainerCalculator() {
                 type="number"
                 min={0}
                 value={doorClearanceMm}
-                onChange={(e) => setDoorClearanceMm(Math.max(0, Number(e.target.value)))}
+                onChange={(e) =>
+                  setDoorClearanceMm(Math.max(0, Number(e.target.value)))
+                }
                 className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5"
               />
             </div>
             <div>
-              <label className="mb-1 block text-slate-600">Ngưỡng lấp (%)</label>
+              <label className="mb-1 block text-slate-600">
+                Ngưỡng lấp (%)
+              </label>
               <input
                 type="number"
                 min={50}
                 max={100}
                 value={safeFillPct}
                 onChange={(e) =>
-                  setSafeFillPct(Math.min(100, Math.max(50, Number(e.target.value))))
+                  setSafeFillPct(
+                    Math.min(100, Math.max(50, Number(e.target.value))),
+                  )
                 }
                 className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5"
               />
@@ -1622,7 +1742,9 @@ export function ContainerCalculator() {
                   type="number"
                   min={0}
                   value={nylonDeductHMm}
-                  onChange={(e) => setNylonDeductHMm(Math.max(0, Number(e.target.value)))}
+                  onChange={(e) =>
+                    setNylonDeductHMm(Math.max(0, Number(e.target.value)))
+                  }
                   className="w-full rounded border border-[#217d3d] bg-white px-2 py-1.5 font-bold"
                 />
               </div>
@@ -1663,7 +1785,9 @@ export function ContainerCalculator() {
                       type="number"
                       min={0}
                       value={nylonDeductLMm}
-                      onChange={(e) => setNylonDeductLMm(Math.max(0, Number(e.target.value)))}
+                      onChange={(e) =>
+                        setNylonDeductLMm(Math.max(0, Number(e.target.value)))
+                      }
                       className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-0.5"
                     />
                   </label>
@@ -1673,7 +1797,9 @@ export function ContainerCalculator() {
                       type="number"
                       min={0}
                       value={nylonDeductWMm}
-                      onChange={(e) => setNylonDeductWMm(Math.max(0, Number(e.target.value)))}
+                      onChange={(e) =>
+                        setNylonDeductWMm(Math.max(0, Number(e.target.value)))
+                      }
                       className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-0.5"
                     />
                   </label>
@@ -1685,7 +1811,9 @@ export function ContainerCalculator() {
                   type="number"
                   min={0}
                   value={globalMaxStack}
-                  onChange={(e) => setGlobalMaxStack(Math.max(0, Number(e.target.value)))}
+                  onChange={(e) =>
+                    setGlobalMaxStack(Math.max(0, Number(e.target.value)))
+                  }
                   className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-0.5"
                 />
               </label>
@@ -1711,16 +1839,20 @@ export function ContainerCalculator() {
                   {result.allPlaced
                     ? `Vào đủ ${fmtInt(result.totalPlacedBoxes)} đơn vị · Cần ${containerSummaryText}`
                     : `Chưa vào hết: xếp được ${fmtInt(result.totalPlacedBoxes)} / ${fmtInt(
-                        result.totalRequestedBoxes
+                        result.totalRequestedBoxes,
                       )} đơn vị`}
                 </h2>
               </div>
               <div className="grid grid-cols-2 gap-1.5 text-xs sm:flex sm:flex-wrap sm:gap-2">
                 <span className="rounded-md bg-white px-2.5 py-1.5 font-bold text-[#0d1b2a] shadow-2xs sm:px-3">
-                  Lấp đầy: <strong className="text-[#217d3d]">{fmt(result.overallFillPct, 1)}%</strong>
+                  Lấp đầy:{" "}
+                  <strong className="text-[#217d3d]">
+                    {fmt(result.overallFillPct, 1)}%
+                  </strong>
                 </span>
                 <span className="rounded-md bg-white px-2.5 py-1.5 font-bold text-[#0d1b2a] shadow-2xs sm:px-3">
-                  Nặng: <strong>{fmt(result.totalWeightKg / 1000, 2)} tấn</strong>
+                  Nặng:{" "}
+                  <strong>{fmt(result.totalWeightKg / 1000, 2)} tấn</strong>
                 </span>
                 <span className="rounded-md bg-white px-2.5 py-1.5 font-bold text-[#0d1b2a] shadow-2xs sm:px-3">
                   Hàng: <strong>{fmt(result.totalCargoVolumeM3, 2)} m³</strong>
@@ -1739,13 +1871,15 @@ export function ContainerCalculator() {
                 const isActive = idx === activeContainerIdx;
                 const remainingPayloadT = Math.max(
                   0,
-                  (c.spec.maxPayloadKg - c.totalWeightKg) / 1000
+                  (c.spec.maxPayloadKg - c.totalWeightKg) / 1000,
                 );
                 return (
                   <button
                     key={c.index}
                     type="button"
-                    onClick={() => startTransition(() => setActiveContainerIdx(idx))}
+                    onClick={() =>
+                      startTransition(() => setActiveContainerIdx(idx))
+                    }
                     className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition ${
                       isActive
                         ? "border-[#0d1b2a] bg-[#0d1b2a] text-white shadow-xs"
@@ -1771,14 +1905,16 @@ export function ContainerCalculator() {
                         isActive ? "text-stone-200" : "text-slate-600"
                       }`}
                     >
-                      Chứa: {fmtInt(c.totalBoxes)} đv · {fmt(c.totalWeightKg / 1000, 1)}t
+                      Chứa: {fmtInt(c.totalBoxes)} đv ·{" "}
+                      {fmt(c.totalWeightKg / 1000, 1)}t
                     </div>
                     <div
                       className={`text-[10px] ${
                         isActive ? "text-amber-300" : "text-amber-700"
                       }`}
                     >
-                      Còn trống: {fmt(c.emptyVolumeM3, 1)} m³ · dư tải {fmt(remainingPayloadT, 1)}t
+                      Còn trống: {fmt(c.emptyVolumeM3, 1)} m³ · dư tải{" "}
+                      {fmt(remainingPayloadT, 1)}t
                     </div>
                   </button>
                 );
@@ -1791,10 +1927,18 @@ export function ContainerCalculator() {
             {(
               [
                 ["3d", "Mô phỏng 3D & Chi tiết", Eye],
-                ["warnings", `Cảnh báo (${result.warnings.length})`, AlertTriangle],
+                [
+                  "warnings",
+                  `Cảnh báo (${result.warnings.length})`,
+                  AlertTriangle,
+                ],
                 ["2d", "Bản vẽ 2D & Phiếu xếp", Ruler],
                 ["sales", "Thêm hàng & So cont", PackagePlus],
-              ] as [ResultTab, string, React.ComponentType<{ className?: string }>][]
+              ] as [
+                ResultTab,
+                string,
+                React.ComponentType<{ className?: string }>,
+              ][]
             ).map(([id, label, Icon]) => (
               <button
                 key={id}
@@ -1819,7 +1963,8 @@ export function ContainerCalculator() {
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-extrabold text-[#0d1b2a]">
-                      Cont {activeContainer.index} · {activeContainer.spec.shortName}
+                      Cont {activeContainer.index} ·{" "}
+                      {activeContainer.spec.shortName}
                     </h3>
                     <p className="text-[11px] text-slate-500">
                       Lòng {fmtInt(activeContainer.spec.innerL)} ×{" "}
@@ -1843,7 +1988,8 @@ export function ContainerCalculator() {
                       {fmtInt(activeContainer.totalBoxes)} đv
                     </div>
                     <div className="text-[11px] text-slate-600">
-                      {fmt(activeContainer.totalWeightKg / 1000, 2)} tấn · {fmt(activeContainer.fillPct, 1)}%
+                      {fmt(activeContainer.totalWeightKg / 1000, 2)} tấn ·{" "}
+                      {fmt(activeContainer.fillPct, 1)}%
                     </div>
                   </div>
 
@@ -1855,7 +2001,8 @@ export function ContainerCalculator() {
                       {fmt(activeContainer.emptyVolumeM3, 2)} m³
                     </div>
                     <div className="text-[11px] text-slate-600">
-                      Trống {fmt(Math.max(0, 100 - activeContainer.fillPct), 1)}% lòng cont
+                      Trống {fmt(Math.max(0, 100 - activeContainer.fillPct), 1)}
+                      % lòng cont
                     </div>
                   </div>
 
@@ -1867,10 +2014,11 @@ export function ContainerCalculator() {
                       {fmt(
                         Math.max(
                           0,
-                          (activeContainer.spec.maxPayloadKg - activeContainer.totalWeightKg) /
-                            1000
+                          (activeContainer.spec.maxPayloadKg -
+                            activeContainer.totalWeightKg) /
+                            1000,
                         ),
-                        2
+                        2,
                       )}{" "}
                       tấn
                     </div>
@@ -1933,7 +2081,8 @@ export function ContainerCalculator() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9e2d5] pb-3">
                   <div>
                     <h3 className="text-sm font-extrabold text-[#0d1b2a] sm:text-base">
-                      Hàng trong Cont {activeContainer.index} ({activeContainer.spec.shortName})
+                      Hàng trong Cont {activeContainer.index} (
+                      {activeContainer.spec.shortName})
                     </h3>
                     <p className="text-xs text-slate-500">
                       Đã vào:{" "}
@@ -1952,7 +2101,8 @@ export function ContainerCalculator() {
                                 : "text-amber-700"
                             }
                           >
-                            {fmtInt(activeContainerBreakdown.totalNotInCont)} đơn vị
+                            {fmtInt(activeContainerBreakdown.totalNotInCont)}{" "}
+                            đơn vị
                           </strong>
                         </>
                       )}
@@ -1970,7 +2120,8 @@ export function ContainerCalculator() {
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-extrabold uppercase tracking-wide text-[#217d3d]">
-                      1. Đã vào Cont {activeContainer.index} ({activeContainerBreakdown.inCont.length} mặt hàng ·{" "}
+                      1. Đã vào Cont {activeContainer.index} (
+                      {activeContainerBreakdown.inCont.length} mặt hàng ·{" "}
                       {fmtInt(activeContainerBreakdown.totalInCont)} đơn vị)
                     </h4>
                   </div>
@@ -2001,7 +2152,8 @@ export function ContainerCalculator() {
                             </span>
                           </div>
                           <span className="shrink-0 font-extrabold text-[#217d3d]">
-                            {fmtInt(row.inThisCont)} / {fmtInt(row.requestedQty)}
+                            {fmtInt(row.inThisCont)} /{" "}
+                            {fmtInt(row.requestedQty)}
                           </span>
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
@@ -2016,7 +2168,9 @@ export function ContainerCalculator() {
                               <button
                                 key={oc.index}
                                 type="button"
-                                onClick={() => setActiveContainerIdx(oc.index - 1)}
+                                onClick={() =>
+                                  setActiveContainerIdx(oc.index - 1)
+                                }
                                 className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900"
                               >
                                 Cont {oc.index}: {fmtInt(oc.count)}
@@ -2041,8 +2195,12 @@ export function ContainerCalculator() {
                           <th className="px-2.5 py-2">Tên hàng</th>
                           <th className="px-2.5 py-2">Loại</th>
                           <th className="px-2.5 py-2">Kích thước</th>
-                          <th className="px-2.5 py-2 text-right">SL trong Cont {activeContainer.index}</th>
-                          <th className="px-2.5 py-2 text-right">Tổng yêu cầu</th>
+                          <th className="px-2.5 py-2 text-right">
+                            SL trong Cont {activeContainer.index}
+                          </th>
+                          <th className="px-2.5 py-2 text-right">
+                            Tổng yêu cầu
+                          </th>
                           <th className="px-2.5 py-2 text-right">Khối lượng</th>
                           <th className="px-2.5 py-2">Phần còn lại</th>
                         </tr>
@@ -2082,14 +2240,18 @@ export function ContainerCalculator() {
                             </td>
                             <td className="px-2.5 py-2 text-xs">
                               {row.notInThisCont === 0 ? (
-                                <span className="font-semibold text-[#217d3d]">Vào đủ</span>
+                                <span className="font-semibold text-[#217d3d]">
+                                  Vào đủ
+                                </span>
                               ) : (
                                 <div className="flex flex-wrap gap-1">
                                   {row.otherConts.map((oc) => (
                                     <button
                                       key={oc.index}
                                       type="button"
-                                      onClick={() => setActiveContainerIdx(oc.index - 1)}
+                                      onClick={() =>
+                                        setActiveContainerIdx(oc.index - 1)
+                                      }
                                       className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-200"
                                     >
                                       Cont {oc.index}: {fmtInt(oc.count)}
@@ -2114,7 +2276,8 @@ export function ContainerCalculator() {
                 {activeContainerBreakdown.notInCont.length > 0 && (
                   <div className="space-y-2.5 border-t border-[#e9e2d5] pt-4">
                     <h4 className="text-xs font-extrabold uppercase tracking-wide text-amber-800">
-                      2. Chưa vào Cont {activeContainer.index} ({activeContainerBreakdown.notInCont.length} mặt hàng ·{" "}
+                      2. Chưa vào Cont {activeContainer.index} (
+                      {activeContainerBreakdown.notInCont.length} mặt hàng ·{" "}
                       {fmtInt(activeContainerBreakdown.totalNotInCont)} đơn vị)
                     </h4>
 
@@ -2145,7 +2308,9 @@ export function ContainerCalculator() {
                             </div>
                             <span
                               className={`shrink-0 font-extrabold ${
-                                row.unplacedQty > 0 ? "text-red-700" : "text-amber-800"
+                                row.unplacedQty > 0
+                                  ? "text-red-700"
+                                  : "text-amber-800"
                               }`}
                             >
                               {fmtInt(row.notInThisCont)} đv
@@ -2160,7 +2325,9 @@ export function ContainerCalculator() {
                               <button
                                 key={oc.index}
                                 type="button"
-                                onClick={() => setActiveContainerIdx(oc.index - 1)}
+                                onClick={() =>
+                                  setActiveContainerIdx(oc.index - 1)
+                                }
                                 className="rounded-full bg-amber-200/80 px-2.5 py-0.5 font-bold text-amber-950"
                               >
                                 → Đã xếp Cont {oc.index}: {fmtInt(oc.count)}
@@ -2169,7 +2336,9 @@ export function ContainerCalculator() {
                             {row.unplacedQty > 0 && (
                               <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-bold text-red-700">
                                 Chưa xếp được: {fmtInt(row.unplacedQty)}
-                                {row.unplacedReason ? ` (${row.unplacedReason})` : ""}
+                                {row.unplacedReason
+                                  ? ` (${row.unplacedReason})`
+                                  : ""}
                               </span>
                             )}
                           </div>
@@ -2185,8 +2354,12 @@ export function ContainerCalculator() {
                             <th className="px-2.5 py-2">Tên hàng</th>
                             <th className="px-2.5 py-2">Loại</th>
                             <th className="px-2.5 py-2">Kích thước</th>
-                            <th className="px-2.5 py-2 text-right">Ngoài Cont {activeContainer.index}</th>
-                            <th className="px-2.5 py-2 text-right">Khối lượng</th>
+                            <th className="px-2.5 py-2 text-right">
+                              Ngoài Cont {activeContainer.index}
+                            </th>
+                            <th className="px-2.5 py-2 text-right">
+                              Khối lượng
+                            </th>
                             <th className="px-2.5 py-2">Phân bổ / Lý do</th>
                           </tr>
                         </thead>
@@ -2194,7 +2367,11 @@ export function ContainerCalculator() {
                           {activeContainerBreakdown.notInCont.map((row) => (
                             <tr
                               key={row.skuId}
-                              className={row.unplacedQty > 0 ? "bg-red-50/40" : "bg-amber-50/30"}
+                              className={
+                                row.unplacedQty > 0
+                                  ? "bg-red-50/40"
+                                  : "bg-amber-50/30"
+                              }
                             >
                               <td className="px-2.5 py-2 font-semibold text-[#0d1b2a]">
                                 <span
@@ -2219,7 +2396,9 @@ export function ContainerCalculator() {
                               </td>
                               <td
                                 className={`px-2.5 py-2 text-right font-extrabold ${
-                                  row.unplacedQty > 0 ? "text-red-700" : "text-amber-800"
+                                  row.unplacedQty > 0
+                                    ? "text-red-700"
+                                    : "text-amber-800"
                                 }`}
                               >
                                 {fmtInt(row.notInThisCont)}
@@ -2233,7 +2412,9 @@ export function ContainerCalculator() {
                                     <button
                                       key={oc.index}
                                       type="button"
-                                      onClick={() => setActiveContainerIdx(oc.index - 1)}
+                                      onClick={() =>
+                                        setActiveContainerIdx(oc.index - 1)
+                                      }
                                       className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-950 hover:bg-amber-200"
                                     >
                                       → Cont {oc.index}: {fmtInt(oc.count)}
@@ -2242,7 +2423,9 @@ export function ContainerCalculator() {
                                   {row.unplacedQty > 0 && (
                                     <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
                                       Chưa xếp: {fmtInt(row.unplacedQty)}
-                                      {row.unplacedReason ? ` · ${row.unplacedReason}` : ""}
+                                      {row.unplacedReason
+                                        ? ` · ${row.unplacedReason}`
+                                        : ""}
                                     </span>
                                   )}
                                 </div>
@@ -2259,7 +2442,8 @@ export function ContainerCalculator() {
                 {result.containers.length > 1 && (
                   <div className="space-y-2 border-t border-[#e9e2d5] pt-4">
                     <h4 className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
-                      Tổng hợp phân bổ toàn đơn ({result.containers.length} cont)
+                      Tổng hợp phân bổ toàn đơn ({result.containers.length}{" "}
+                      cont)
                     </h4>
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[460px] border-collapse text-left text-xs">
@@ -2298,7 +2482,9 @@ export function ContainerCalculator() {
                               </td>
                               {result.containers.map((c, idx) => {
                                 const cnt =
-                                  c.skuSummary.find((s) => s.skuId === row.skuId)?.count ?? 0;
+                                  c.skuSummary.find(
+                                    (s) => s.skuId === row.skuId,
+                                  )?.count ?? 0;
                                 return (
                                   <td
                                     key={c.index}
@@ -2341,7 +2527,9 @@ export function ContainerCalculator() {
                 Cần coi trước khi chốt đơn ({result.warnings.length})
               </h3>
               {result.warnings.length === 0 ? (
-                <p className="text-sm text-[#217d3d]">Không có cảnh báo rủi ro nào.</p>
+                <p className="text-sm text-[#217d3d]">
+                  Không có cảnh báo rủi ro nào.
+                </p>
               ) : (
                 <ul className="space-y-2.5">
                   {result.warnings.map((w, idx) => (
@@ -2361,13 +2549,17 @@ export function ContainerCalculator() {
                         ) : (
                           <AlertTriangle
                             className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              w.severity === "error" ? "text-red-600" : "text-amber-700"
+                              w.severity === "error"
+                                ? "text-red-600"
+                                : "text-amber-700"
                             }`}
                           />
                         )}
                         <div>
                           <div className="font-bold">{w.title}</div>
-                          <p className="mt-1 text-xs leading-relaxed opacity-90">{w.detail}</p>
+                          <p className="mt-1 text-xs leading-relaxed opacity-90">
+                            {w.detail}
+                          </p>
                         </div>
                       </div>
                     </li>
@@ -2419,7 +2611,9 @@ export function ContainerCalculator() {
                         <th className="px-2 py-2 text-right">Dài</th>
                         <th className="px-2 py-2 text-right">Ngang</th>
                         <th className="px-2 py-2 text-right">Số lượng</th>
-                        <th className="px-2 py-2 text-right">Cách vách trong</th>
+                        <th className="px-2 py-2 text-right">
+                          Cách vách trong
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100">
@@ -2432,7 +2626,9 @@ export function ContainerCalculator() {
                             />
                             {b.skuName}
                           </td>
-                          <td className="px-2 py-2 text-slate-600">{b.orientationLabel}</td>
+                          <td className="px-2 py-2 text-slate-600">
+                            {b.orientationLabel}
+                          </td>
                           <td className="px-2 py-2 font-mono">
                             {b.dx}×{b.dz}×{b.dy}
                           </td>
@@ -2465,8 +2661,12 @@ export function ContainerCalculator() {
                       <PackagePlus className="h-4 w-4 text-[#217d3d]" />
                       <h3 className="text-sm font-bold text-[#0d1b2a]">
                         Cont cuối còn trống{" "}
-                        {fmt(result.containers[result.containers.length - 1].emptyVolumeM3, 2)} m³,
-                        thêm được gì
+                        {fmt(
+                          result.containers[result.containers.length - 1]
+                            .emptyVolumeM3,
+                          2,
+                        )}{" "}
+                        m³, thêm được gì
                       </h3>
                     </div>
                     <table className="mt-3 w-full border-collapse text-left text-sm">
@@ -2519,9 +2719,15 @@ export function ContainerCalculator() {
                     <tbody className="divide-y divide-stone-100">
                       {result.singleTypeComparisons.map((c) => (
                         <tr key={c.typeId}>
-                          <td className="py-1.5 pr-2 font-semibold">{c.label}</td>
-                          <td className="px-2 py-1.5 text-right font-bold">{c.count}</td>
-                          <td className="px-2 py-1.5 text-right">{fmt(c.fillPct, 1)}%</td>
+                          <td className="py-1.5 pr-2 font-semibold">
+                            {c.label}
+                          </td>
+                          <td className="px-2 py-1.5 text-right font-bold">
+                            {c.count}
+                          </td>
+                          <td className="px-2 py-1.5 text-right">
+                            {fmt(c.fillPct, 1)}%
+                          </td>
                           <td className="py-1.5 pl-2 text-right">
                             {c.fitsAll ? (
                               <span className="rounded-full bg-[#eef7f1] px-2 py-0.5 text-xs font-bold text-[#217d3d]">
@@ -2549,9 +2755,13 @@ export function ContainerCalculator() {
                     <thead>
                       <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
                         <th className="py-1.5 pr-3">Loại</th>
-                        <th className="px-2 py-1.5">Lòng: Dài × Rộng × Cao (mm)</th>
+                        <th className="px-2 py-1.5">
+                          Lòng: Dài × Rộng × Cao (mm)
+                        </th>
                         <th className="px-2 py-1.5">Cửa: Rộng × Cao (mm)</th>
-                        <th className="py-1.5 pl-2 text-right">Tải hàng (kg)</th>
+                        <th className="py-1.5 pl-2 text-right">
+                          Tải hàng (kg)
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100">
@@ -2559,9 +2769,12 @@ export function ContainerCalculator() {
                         const s = CONTAINER_SPECS[typeId];
                         return (
                           <tr key={typeId}>
-                            <td className="py-1.5 pr-3 font-semibold">{s.name}</td>
+                            <td className="py-1.5 pr-3 font-semibold">
+                              {s.name}
+                            </td>
                             <td className="px-2 py-1.5 font-mono text-xs">
-                              {fmtInt(s.innerL)} × {fmtInt(s.innerW)} × {fmtInt(s.innerH)}
+                              {fmtInt(s.innerL)} × {fmtInt(s.innerW)} ×{" "}
+                              {fmtInt(s.innerH)}
                             </td>
                             <td className="px-2 py-1.5 font-mono text-xs">
                               {fmtInt(s.doorW)} × {fmtInt(s.doorH)}

@@ -29,7 +29,10 @@ interface BankAccountsManagerProps {
   onRefresh: () => Promise<void>;
 }
 
-export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerProps) {
+export function BankAccountsManager({
+  banks,
+  onRefresh,
+}: BankAccountsManagerProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -40,8 +43,12 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
   const [bankNameEn, setBankNameEn] = useState("");
   const [bankNameVn, setBankNameVn] = useState("");
   const [branchName, setBranchName] = useState("");
-  const [beneficiaryEn, setBeneficiaryEn] = useState("VIET ARGO IMPORT EXPORT COMPANY LIMITED");
-  const [beneficiaryVn, setBeneficiaryVn] = useState("CÔNG TY TNHH XUẤT NHẬP KHẨU VIỆT ARGO");
+  const [beneficiaryEn, setBeneficiaryEn] = useState(
+    "VIET ARGO IMPORT EXPORT COMPANY LIMITED",
+  );
+  const [beneficiaryVn, setBeneficiaryVn] = useState(
+    "CÔNG TY TNHH XUẤT NHẬP KHẨU VIỆT ARGO",
+  );
   const [accountNumber, setAccountNumber] = useState("");
   const [currency, setCurrency] = useState<"USD" | "VND">("USD");
   const [swiftCode, setSwiftCode] = useState("");
@@ -123,7 +130,11 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
         return;
       }
       setModalOpen(false);
-      setMsg(editingId ? "Đã cập nhật tài khoản ngân hàng." : "Đã thêm tài khoản ngân hàng công ty.");
+      setMsg(
+        editingId
+          ? "Đã cập nhật tài khoản ngân hàng."
+          : "Đã thêm tài khoản ngân hàng công ty.",
+      );
       await onRefresh();
     } finally {
       setSaving(false);
@@ -134,7 +145,9 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
     if (!confirm(`Xóa tài khoản "${b.label}"?`)) return;
     setMsg(null);
     setError(null);
-    const res = await apiFetch(`/api/admin/banks/${b.id}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/admin/banks/${b.id}`, {
+      method: "DELETE",
+    });
     if (!res.ok) {
       setError(res.error || "Không thể xóa tài khoản.");
       return;
@@ -147,10 +160,9 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-[#0d1b2a]">Tài khoản Ngân hàng Công ty</h2>
-          <p className="text-xs text-slate-500">
-            Khai báo sẵn Techcombank, ACB, MB, Vietcombank... để chọn 1-click khi lập PI / CI / Hợp đồng.
-          </p>
+          <h2 className="text-base font-bold text-[#0d1b2a]">
+            Tài khoản Ngân hàng Công ty
+          </h2>
         </div>
         <button
           type="button"
@@ -162,12 +174,14 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
         </button>
       </div>
 
-      <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+      {/* <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
         <span>
-          <strong>Quy định thuế xuất khẩu:</strong> Chỉ khai báo tài khoản <strong>pháp nhân Công ty VietArgo</strong>. Tuyệt đối không đưa tài khoản cá nhân vào form PI / CI / Sales Contract.
+          <strong>Quy định thuế xuất khẩu:</strong> Chỉ khai báo tài khoản{" "}
+          <strong>pháp nhân Công ty VietArgo</strong>. Tuyệt đối không đưa tài
+          khoản cá nhân vào form PI / CI / Sales Contract.
         </span>
-      </div>
+      </div> */}
 
       {msg && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
@@ -233,16 +247,24 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
             <div className="mt-2.5 space-y-1 text-xs text-slate-600">
               <div>
                 <span className="font-semibold text-slate-800">STK:</span>{" "}
-                <span className="font-mono font-bold text-[#0d1b2a]">{b.accountNumber}</span>
+                <span className="font-mono font-bold text-[#0d1b2a]">
+                  {b.accountNumber}
+                </span>
               </div>
               <div>
-                <span className="font-semibold text-slate-800">Ngân hàng (EN):</span> {b.bankNameEn}
+                <span className="font-semibold text-slate-800">
+                  Ngân hàng (EN):
+                </span>{" "}
+                {b.bankNameEn}
               </div>
               <div>
-                <span className="font-semibold text-slate-800">Thụ hưởng:</span> {b.beneficiaryEn}
+                <span className="font-semibold text-slate-800">Thụ hưởng:</span>{" "}
+                {b.beneficiaryEn}
               </div>
               {b.bankAddressEn && (
-                <div className="text-[11px] text-slate-500">{b.bankAddressEn}</div>
+                <div className="text-[11px] text-slate-500">
+                  {b.bankAddressEn}
+                </div>
               )}
             </div>
           </div>
@@ -252,7 +274,11 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingId ? "Sửa Tài khoản Ngân hàng" : "Thêm Tài khoản Ngân hàng Công ty"}
+        title={
+          editingId
+            ? "Sửa Tài khoản Ngân hàng"
+            : "Thêm Tài khoản Ngân hàng Công ty"
+        }
         maxWidthClass="max-w-2xl"
       >
         <form onSubmit={handleSave} className="space-y-3">
@@ -290,7 +316,9 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Loại tiền</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Loại tiền
+                </label>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value as "USD" | "VND")}
@@ -301,7 +329,9 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">SWIFT Code</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  SWIFT Code
+                </label>
                 <input
                   value={swiftCode}
                   onChange={(e) => setSwiftCode(e.target.value.toUpperCase())}
@@ -313,7 +343,8 @@ export function BankAccountsManager({ banks, onRefresh }: BankAccountsManagerPro
 
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Tên Ngân hàng (Tiếng Anh — in lên PI/CI) <span className="text-red-600">*</span>
+                Tên Ngân hàng (Tiếng Anh — in lên PI/CI){" "}
+                <span className="text-red-600">*</span>
               </label>
               <input
                 value={bankNameEn}

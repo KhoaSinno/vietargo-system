@@ -35,10 +35,14 @@ export function DocumentsVaultDemo({
   canManageSensitive: boolean;
   uploaderName: string;
 }) {
-  const [docs, setDocs] = useState<VaultDocumentDemo[]>(INITIAL_VAULT_DOCUMENTS);
+  const [docs, setDocs] = useState<VaultDocumentDemo[]>(
+    INITIAL_VAULT_DOCUMENTS,
+  );
   const [query, setQuery] = useState("");
   const [catFilter, setCatFilter] = useState<"ALL" | VaultCategory>("ALL");
-  const [scopeFilter, setScopeFilter] = useState<"ALL" | "SHIPMENT" | "COMPANY">("ALL");
+  const [scopeFilter, setScopeFilter] = useState<
+    "ALL" | "SHIPMENT" | "COMPANY"
+  >("ALL");
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<VaultDocumentDemo | null>(null);
@@ -94,9 +98,7 @@ export function DocumentsVaultDemo({
 
   const expiringDocs = useMemo(
     () =>
-      docs.filter(
-        (d) => d.expiresAt && (!d.isSensitive || canManageSensitive),
-      ),
+      docs.filter((d) => d.expiresAt && (!d.isSensitive || canManageSensitive)),
     [docs, canManageSensitive],
   );
 
@@ -145,9 +147,6 @@ export function DocumentsVaultDemo({
               Bản Demo · Phase 9
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-600">
-            Lưu trữ tập trung Hợp đồng đã ký, B/L, Tờ khai Hải quan, C/O, Phyto/Fumi và MSDS/Test Report.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -175,8 +174,12 @@ export function DocumentsVaultDemo({
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
-              <strong>{expiringDocs.length} hồ sơ có thời hạn cần theo dõi:</strong>{" "}
-              {expiringDocs.map((d) => `${d.title} (hết hạn ${d.expiresAt})`).join(" · ")}
+              <strong>
+                {expiringDocs.length} hồ sơ có thời hạn cần theo dõi:
+              </strong>{" "}
+              {expiringDocs
+                .map((d) => `${d.title} (hết hạn ${d.expiresAt})`)
+                .join(" · ")}
             </span>
           </div>
         </div>
@@ -232,20 +235,22 @@ export function DocumentsVaultDemo({
           >
             Tất cả loại ({visibleDocs.length})
           </button>
-          {(Object.keys(VAULT_CATEGORY_LABELS) as VaultCategory[]).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCatFilter(cat)}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
-                catFilter === cat
-                  ? "bg-[#217d3d] text-white"
-                  : "border border-[#e9e2d5] bg-[#fffbf6] text-slate-600 hover:border-[#217d3d]"
-              }`}
-            >
-              {VAULT_CATEGORY_LABELS[cat]}
-            </button>
-          ))}
+          {(Object.keys(VAULT_CATEGORY_LABELS) as VaultCategory[]).map(
+            (cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCatFilter(cat)}
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
+                  catFilter === cat
+                    ? "bg-[#217d3d] text-white"
+                    : "border border-[#e9e2d5] bg-[#fffbf6] text-slate-600 hover:border-[#217d3d]"
+                }`}
+              >
+                {VAULT_CATEGORY_LABELS[cat]}
+              </button>
+            ),
+          )}
         </div>
       </div>
 
@@ -269,7 +274,8 @@ export function DocumentsVaultDemo({
                       <span className="truncate">{d.title}</span>
                     </div>
                     <div className="mt-0.5 text-[11px] text-slate-500">
-                      {d.partnerName} · {d.fileName} ({formatFileSize(d.fileSizeKb)})
+                      {d.partnerName} · {d.fileName} (
+                      {formatFileSize(d.fileSizeKb)})
                     </div>
                   </div>
                   {d.isSensitive && (
@@ -310,7 +316,9 @@ export function DocumentsVaultDemo({
                     {canManageSensitive && (
                       <button
                         type="button"
-                        onClick={() => persist(docs.filter((x) => x.id !== d.id))}
+                        onClick={() =>
+                          persist(docs.filter((x) => x.id !== d.id))
+                        }
                         className="rounded-lg border border-red-200 p-1 text-red-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -373,7 +381,9 @@ export function DocumentsVaultDemo({
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-[11px]">
-                      <div className="font-semibold text-slate-700">{d.uploadedAt}</div>
+                      <div className="font-semibold text-slate-700">
+                        {d.uploadedAt}
+                      </div>
                       {d.expiresAt ? (
                         <div className="font-bold text-amber-700">
                           Hết hạn: {d.expiresAt}
@@ -394,7 +404,9 @@ export function DocumentsVaultDemo({
                         {canManageSensitive && (
                           <button
                             type="button"
-                            onClick={() => persist(docs.filter((x) => x.id !== d.id))}
+                            onClick={() =>
+                              persist(docs.filter((x) => x.id !== d.id))
+                            }
                             className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
                             title="Xóa chứng từ"
                           >
@@ -444,11 +456,13 @@ export function DocumentsVaultDemo({
                 onChange={(e) => setCategory(e.target.value as VaultCategory)}
                 className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm"
               >
-                {(Object.keys(VAULT_CATEGORY_LABELS) as VaultCategory[]).map((k) => (
-                  <option key={k} value={k}>
-                    {VAULT_CATEGORY_LABELS[k]}
-                  </option>
-                ))}
+                {(Object.keys(VAULT_CATEGORY_LABELS) as VaultCategory[]).map(
+                  (k) => (
+                    <option key={k} value={k}>
+                      {VAULT_CATEGORY_LABELS[k]}
+                    </option>
+                  ),
+                )}
               </select>
             </div>
             <div>
@@ -519,7 +533,9 @@ export function DocumentsVaultDemo({
           </div>
 
           <div>
-            <label className="mb-1 block font-bold text-slate-600">Ghi chú</label>
+            <label className="mb-1 block font-bold text-slate-600">
+              Ghi chú
+            </label>
             <textarea
               rows={2}
               value={notes}
@@ -564,7 +580,11 @@ export function DocumentsVaultDemo({
         open={Boolean(previewDoc)}
         onClose={() => setPreviewDoc(null)}
         title={previewDoc?.title || ""}
-        subtitle={previewDoc ? `${VAULT_CATEGORY_LABELS[previewDoc.category]} · ${previewDoc.fileName}` : ""}
+        subtitle={
+          previewDoc
+            ? `${VAULT_CATEGORY_LABELS[previewDoc.category]} · ${previewDoc.fileName}`
+            : ""
+        }
       >
         {previewDoc && (
           <div className="space-y-3 text-xs">
@@ -577,7 +597,9 @@ export function DocumentsVaultDemo({
               </div>
               <div>
                 <span className="text-slate-500">Đối tác:</span>{" "}
-                <strong className="text-[#0d1b2a]">{previewDoc.partnerName}</strong>
+                <strong className="text-[#0d1b2a]">
+                  {previewDoc.partnerName}
+                </strong>
               </div>
               <div>
                 <span className="text-slate-500">Ngày tải lên:</span>{" "}
@@ -595,13 +617,16 @@ export function DocumentsVaultDemo({
             </div>
             {previewDoc.notes && (
               <div className="rounded-lg border border-[#e9e2d5] p-3 text-slate-700">
-                <div className="mb-1 text-[11px] font-bold text-slate-500">Ghi chú</div>
+                <div className="mb-1 text-[11px] font-bold text-slate-500">
+                  Ghi chú
+                </div>
                 {previewDoc.notes}
               </div>
             )}
             <div className="rounded-lg border border-dashed border-[#cbe3d4] bg-[#eef7f1]/50 p-3 text-[11px] text-[#1f5c3a]">
-              <strong>Chế độ Demo:</strong> Khi nâng cấp lên bản chính thức, nút Tải xuống sẽ cấp{" "}
-              <em>Signed URL bảo mật (hết hạn sau 5 phút)</em> từ Cloudflare R2 Private Bucket.
+              <strong>Chế độ Demo:</strong> Khi nâng cấp lên bản chính thức, nút
+              Tải xuống sẽ cấp <em>Signed URL bảo mật (hết hạn sau 5 phút)</em>{" "}
+              từ Cloudflare R2 Private Bucket.
             </div>
           </div>
         )}

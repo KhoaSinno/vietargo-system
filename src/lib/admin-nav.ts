@@ -44,7 +44,7 @@ export function getAdminNavItems(role: AppRole): AdminNavItem[] {
     },
     {
       href: "/admin/commercial",
-      label: "Hợp đồng & Hóa đơn",
+      label: "Hợp đồng",
       shortLabel: "Chứng từ",
       icon: "commercial",
       show: canCost,
@@ -67,11 +67,10 @@ export function getAdminNavItems(role: AppRole): AdminNavItem[] {
     },
     {
       href: "/admin/approvals",
-      label: "Duyệt yêu cầu xóa",
+      label: "Duyệt yêu cầu",
       shortLabel: "Duyệt xóa",
       icon: "approvals",
-      show:
-        hasPermission(role, "approval:review") || role === "ACCOUNTANT",
+      show: hasPermission(role, "approval:review") || role === "ACCOUNTANT",
     },
     {
       href: "/admin/catalog",
