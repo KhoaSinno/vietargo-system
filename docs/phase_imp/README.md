@@ -26,6 +26,7 @@
 | **Phase 9** | [phase_9_commercial_docs_banks_customers.md](./phase_9_commercial_docs_banks_customers.md) | **Production Commercial Docs, Customers & Banks:** Export (`Quotation -> Sales Contract -> PI -> CI` with Incoterms 2020, Deposit & Actual Received bank-shortfall override, EN Say-in-Words, 3×2 Required Docs), Domestic 6-page `TN` bundle (Dịch vụ / Mua / Bán + auto Bên A/B swap), editable `.docx` + A4 `.pdf` parity, RBAC Customer Directory, Company Bank Accounts, and inline Quick-Create modals. | Done |
 | **Phase 10** | [phase_10_packaging_inventory_vault_accountant_storage.md](./phase_10_packaging_inventory_vault_accountant_storage.md) | **Packaging Inventory, Digital Vault, Accountant Role & Private R2:** Packaging Stock-In/Out (MOQ 5,000 linked to CONT Tab 2), Production Digital Vault with fast search & Private Cloudflare R2 (`vietargo-vault`), 4-Tier RBAC (`ACCOUNTANT` + Admin Deletion Approval Queue), Dual Tax Mode (`%` OR direct `VNĐ`), Local Charges color re-grouping (`O.F + Insurance` / `FOB`), Supplier/Location Dual Google Maps + Zalo copy, and Dokploy Daily DB Backup to R2. | Done |
 | **Phase 11** | [phase_11_electronic_loading_log_pallet_i18n_tracking.md](./phase_11_electronic_loading_log_pallet_i18n_tracking.md) | **Electronic Loading Log, 2-Page A4 Report, Pallet Upsell & Tracking:** Tab 4 row-by-row tally (`Hàng 1 -> Hàng cuối`, Truck Plate/Driver/Staff for `STAFF`) + live interactive Row-by-Row 3D Container Visualizer (auto-snapshotted on Boss/Internal PDF, excluded on Buyer report), 2-Stage `9:16` photos (Before 4–6 + After 6 + Cargo), Separate 2-Page A4 Loading Report (VN + EN buyer-safe), `cm` default unit, Full-Pallet Upsell Advisor, Public VI/EN toggle, Top-3 shipping lines (Maersk/MSC/Hapag-Lloyd), Phaata schedules, and JSONCargo Live Tracking API with DB cache. | Done |
+| **Phase 11.1** | [phase_11_1_ux_polish_photos_incoterms_audit.md](./phase_11_1_ux_polish_photos_incoterms_audit.md) | **UX Polish, Grouped Incoterms, Mobile Photos, Realistic 3D & Audit Log:** Inline-wrap `DOCUMENTS REQUIRED`, exact 5-group Incoterms (`FOB`, `CIF`, `CNF/C&F/CF`, `DDP`, `DP`), flexible 0–10 Before/After mobile photo galleries (direct camera + gallery multi-select + drag/tap reorder), optional inline Camera icon & thumbnails on `"Sản lượng thực đóng"`, realistic 3D container shell (no redundant badges), and RBAC auto-attribution + CONT activity audit log (no manual staff name input). | Planned |
 
 ---
 
@@ -46,6 +47,7 @@ flowchart LR
     P81 --> P9["Phase 9<br/>Commercial Docs (.docx/.pdf) · Customers · Banks"]
     P9 --> P10["Phase 10<br/>Packaging Stock · Vault · Accountant · Private R2"]
     P10 --> P11["Phase 11<br/>Loading Log · 2-Page Report · Pallet Upsell · Tracking"]
+    P11 --> P111["Phase 11.1<br/>Inline Docs · 5-Group Incoterms · Mobile Photos · Audit Log"]
 ```
 
 ---
