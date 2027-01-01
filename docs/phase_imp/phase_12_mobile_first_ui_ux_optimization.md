@@ -9,18 +9,21 @@
 ## 1. Module Goal & Architecture Diagram
 
 ### 1.1 Business & Field Pain Points Solved
-An audit of the live VietArgo codebase revealed six concrete mobile UX bottlenecks:
-1. **Triple-Stacked Top Chrome (~210 px lost on `375×812`):** `SiteHeader` renders two sticky bars (WordPress green bar + App Tools pill bar) plus `AdminSidebar` renders a third card with user info and horizontal pills at the top of every `/admin/*` page—consuming ~26% of the phone viewport before any content appears.
-2. **Desktop-Only `<table>` Overflows:** Five core screens still render raw horizontal-scroll tables without mobile card layouts:
+An audit of the live VietArgo codebase revealed eight concrete mobile UX bottlenecks:
+1. **Triple-Stacked Top Chrome (~210 px lost on `375×812`):** `SiteHeader` renders two sticky bars (WordPress green bar + App Tools pill bar) plus `AdminSidebar` renders a third card with user info and horizontal pills at the top of every `/admin/*` page—consuming ~26% of the phone viewport before any content appears. Hiding both `AdminSidebar` AND `SiteHeader` Row 2 on `/admin/*` at `< lg` (moving tool links into `MobileBottomNav` + `"Thêm"` sheet) reclaims **~160 px** of vertical space.
+2. **Desktop-Only `<table>` Overflows:** Seven core screens still render raw horizontal-scroll tables without mobile card layouts:
    - `CommercialWorkspace.tsx` (Export `QT/SC/PI/CI` and Domestic `TN` lists)
    - `CustomersTab.tsx` (Customer directory)
    - `DocumentsVaultClient.tsx` (Digital Document Vault)
-   - `ShipmentWorkspace.tsx` Tab 4 (`"Sản lượng thực đóng"`—the #1 mobile warehouse screen)
+   - `ShipmentWorkspace.tsx` Tab 4 (`"Sản lượng thực đóng"`—the #1 mobile warehouse screen) plus Tab 2 (`Giá xưởng` / `Giá bao bì`) & Tab 3 (`Chi phí nội địa & O.F`) responsive wrappers
+   - `CatalogManager.tsx` (Shipping Lines, Suppliers with Dual Maps/Zalo, Products/Variants, Loading Locations) & `UsersManager.tsx`
    - `ContainerCalculator.tsx` (Summary, Sales, and Container Breakdown tables with `min-w-[680px]`)
-3. **iOS Safari Auto-Zoom & Tiny Touch Targets:** Inputs using `text-xs` (`12px`) or `text-sm` (`14px`) trigger forced viewport zooming on iOS Safari on focus (`font-size < 16px`). Icon buttons (`p-1`, `24×24px`) fail the `44×44px` minimum touch target guideline, and numeric inputs lack `inputMode="decimal"` / `inputMode="numeric"`.
-4. **Modal Clipping & Missing Sticky Save Bars:** Mobile modals using `vh` instead of `dvh` get clipped by iOS Safari's dynamic address bar and on-screen keyboard. On Tab 4 (`"Đóng hàng thực tế & Ảnh"`), warehouse staff must scroll past 10–20 loading rows and up to 20 photos to tap `"Lưu Nhật ký"` / `"Lưu đóng hàng thực tế"`.
-5. **3D Canvas Touch-Scroll Hijacking:** Three.js `OrbitControls` canvases (`/container-packing`, `/pallet-packing`, `ActualRowLoading3D.tsx`) capture vertical finger swipes on touchscreens, trapping users inside the 3D viewport when scrolling down.
-6. **Safe-Area & Sticky-Safe Overflow Guards:** Missing `viewportFit: "cover"` and `env(safe-area-inset-bottom)` padding cause fixed controls to collide with the iPhone home indicator bar.
+3. **iOS Safari Auto-Zoom & Tiny Touch Targets:** Inputs using `text-xs` (`12px`) or `text-sm` (`14px`) trigger forced viewport zooming on iOS Safari on focus (`font-size < 16px`). Icon buttons (`p-1`, `24×24px`) fail the `44×44px` minimum touch target guideline, and numeric inputs outside `CleanNumberInput`/`CurrencyInput` lack `inputMode="decimal"` / `inputMode="numeric"`.
+4. **iOS Native Date Picker & Photo Lightbox Gaps:** `DateInputVN.tsx` invokes `showPicker()` on a `0×0` `pointer-events-none` `<input type="date">`, which silently fails on iOS Safari. `ImageLightbox.tsx` lacks touch left/right swipe gestures and notch safe-area padding (`env(safe-area-inset-top)`).
+5. **Modal Clipping, Print Preview Overflow & Virtual Keyboard Overlap:** Mobile modals using `vh` instead of `dvh` get clipped by iOS Safari's dynamic address bar and keyboard. `CommercialPrintModal.tsx` renders an `A4` (`210mm`) sheet that needs a clean pinch/scroll wrapper on `< sm`. On Android Chrome, fixed bottom bars can float over focused inputs unless hidden at `@media (max-height: 480px)` when the virtual keyboard is open.
+6. **Missing Sticky Save Bars on Tab 4:** Warehouse staff must scroll past 10–20 loading rows and up to 20 photos to tap `"Lưu Nhật ký"` / `"Lưu đóng hàng thực tế"`.
+7. **3D Canvas Touch-Scroll Hijacking:** Three.js `OrbitControls` canvases (`/container-packing`, `/pallet-packing`, `ActualRowLoading3D.tsx`) capture vertical finger swipes on touchscreens, trapping users inside the 3D viewport when scrolling down.
+8. **Safe-Area & Sticky-Safe Overflow Guards:** Missing `viewportFit: "cover"` and `env(safe-area-inset-bottom)` padding cause fixed controls to collide with the iPhone home indicator bar.
 
 ### 1.2 Mobile-First Architecture Diagram
 
@@ -77,7 +80,12 @@ flowchart TB
 | --- | --- |
 | `src/app/layout.tsx` | Export Next.js `viewport: Viewport` with `width: "device-width"`, `initialScale: 1`, `viewportFit: "cover"`; add bottom clearance hooks; keep `@media print` untouched. |
 | `src/app/globals.css` | Add `overflow-x: clip` on `html, body` (sticky-safe), `.no-scrollbar` utility, `touch-manipulation` on interactive elements, `@media (max-width: 767px)` `16px` input font-size floor (stops iOS Safari auto-zoom), and safe-area helper classes. |
-| `src/components/SiteHeader.tsx` | Tighten vertical padding on `< lg`, hide scrollbars cleanly on the tool pill strip (`no-scrollbar`), keep `min-h-[44px]` tap targets on menu toggle and language switch. |
+| `src/components/SiteHeader.tsx` | Tighten vertical padding on `< lg`, hide Row 2 tool strip on `/admin/*` at `< lg` (`isAdminRoute ? "hidden lg:block" : ""`) since `MobileBottomNav` + `"Thêm"` sheet cover all tools (reclaims an extra 44 px), hide scrollbars cleanly (`no-scrollbar`), and keep `min-h-[44px]` tap targets on menu toggle and language switch. |
+| `src/components/ui/DateInputVN.tsx` | Fix iOS Safari native calendar picker: overlay a transparent `<input type="date">` (`opacity-0 cursor-pointer`) directly over a `40×40px` calendar icon button so tapping opens the native iOS/Android date wheel reliably without relying solely on `showPicker()`. |
+| `src/components/ui/ImageLightbox.tsx` | Add horizontal touch-swipe navigation (`onTouchStart` / `onTouchEnd`, threshold `45px`), `h-[100dvh]`, `44×44px` close/prev/next buttons, and `pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]` safe-area clearance. |
+| `src/components/admin/CatalogManager.tsx` | Add `md:hidden` mobile cards for Shipping Lines, Suppliers (with 1-tap `tel:`, Google Maps, and Zalo copy buttons), Products/Variants, and Loading Locations. |
+| `src/components/admin/UsersManager.tsx` | Add `md:hidden` mobile cards for User accounts with role badge, active status, Reset Password, and Edit actions (`SUPER_ADMIN` remains hidden/protected). |
+| `src/components/admin/CommercialPrintModal.tsx` | Wrap the A4 preview container in a clean mobile horizontal-scroll/zoom viewport (`overflow-x-auto`) with a sticky mobile top toolbar (`In / Lưu PDF` + `Đóng` `44px` buttons). |
 | `src/app/admin/layout.tsx` | Render `<AdminSidebar />` (`hidden lg:block`) + `<MobileBottomNav session={session} />` (`lg:hidden`), and add `pb-24 lg:pb-0` on the admin content column so the fixed bottom nav never covers page footers or save buttons. |
 | `src/components/admin/AdminSidebar.tsx` | Consume shared `getAdminNavItems(session.role)` from `src/lib/admin-nav.ts`; hide entire top card on mobile (`hidden lg:block`) to reclaim ~115 px of viewport height. |
 | `src/components/ui/Modal.tsx` | Upgrade to true mobile bottom sheet: drag-handle pill on `< sm`, `max-h-[92dvh]`, `overscroll-contain`, `pb-[calc(1rem+env(safe-area-inset-bottom))]`, `44×44px` close button, and optional `footer` slot that stays pinned above the iOS keyboard. |
@@ -202,12 +210,19 @@ export function getAdminNavItems(role: Role): AdminNavItem[] {
      touch-action: manipulation; /* Eliminates 300ms double-tap delay on mobile */
    }
 
-   /* Prevent iOS Safari forced zoom when focusing form controls */
-   @media (max-width: 767px) {
-     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-     select,
-     textarea {
+   /* Prevent iOS Safari forced zoom when focusing form controls (screen only — never affects @media print) */
+   @media screen and (max-width: 767px) {
+     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([data-compact-input="true"]),
+     select:not([data-compact-input="true"]),
+     textarea:not([data-compact-input="true"]) {
        font-size: 16px !important;
+     }
+   }
+
+   /* Hide fixed mobile bottom chrome when virtual keyboard shrinks viewport height on Android/iOS */
+   @media screen and (max-height: 480px) and (max-width: 1023px) {
+     .mobile-keyboard-hide {
+       display: none !important;
      }
    }
 
@@ -224,6 +239,9 @@ export function getAdminNavItems(role: Role): AdminNavItem[] {
    - Use `max-h-[92dvh]` instead of `max-h-[90vh]` so iOS Safari's dynamic toolbar never clips the footer.
    - Add a visual drag-handle pill (`<div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-stone-300 sm:hidden" />`) and `overscroll-contain` on the scrollable body.
    - Enforce `min-h-[44px] min-w-[44px]` on the close `×` button on `< sm` and `pb-[calc(1rem+env(safe-area-inset-bottom))]` on the bottom padding.
+4. **`src/components/ui/DateInputVN.tsx` & `src/components/ui/ImageLightbox.tsx`:**
+   - In `DateInputVN.tsx`, replace the `h-0 w-0 pointer-events-none` hidden date input with a real `40×40px` hit target positioned directly over the Calendar icon (`absolute inset-0 opacity-0 cursor-pointer`) inside a relative `h-10 w-10` wrapper so iOS Safari opens the native date wheel on tap while desktop keeps `showPicker()`.
+   - In `ImageLightbox.tsx`, track `touchStartX` / `touchEndX` (delta `> 45px` swaps prev/next photo), switch `max-h-[82vh]` to `max-h-[82dvh]`, and add `pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]`.
 
 ### Step 2 — Compact Mobile Header & Admin Bottom Navigation Bar
 1. **Create `src/lib/admin-nav.ts`** with `getAdminNavItems(role)` (exact RBAC parity with `src/lib/rbac.ts`).
@@ -231,7 +249,7 @@ export function getAdminNavItems(role: Role): AdminNavItem[] {
    - Replace hardcoded `navItems` with `getAdminNavItems(session.role)`.
    - Change `<aside>` class to `hidden lg:block rounded-xl border border-[#e9e2d5] bg-white p-4 print:hidden` so the desktop sidebar stays identical while freeing ~115 px on mobile.
 3. **Create `src/components/admin/MobileBottomNav.tsx`:**
-   - Renders `fixed inset-x-0 bottom-0 z-40 border-t border-[#e9e2d5] bg-white/95 backdrop-blur-md lg:hidden print:hidden` with `pb-[env(safe-area-inset-bottom)]`.
+   - Renders `fixed inset-x-0 bottom-0 z-40 border-t border-[#e9e2d5] bg-white/95 backdrop-blur-md lg:hidden print:hidden mobile-keyboard-hide` with `pb-[env(safe-area-inset-bottom)]`.
    - Displays up to **4 primary tabs** (`primaryMobile: true`, capped at 4) + 1 **"Thêm"** button that toggles a bottom-sheet drawer (`role="dialog"`, `aria-modal="true"`).
    - Inside the **"Thêm"** bottom-sheet drawer:
      - Displays current user `fullName`, `email`, and `ROLE_LABELS_VI[session.role]` pill.
@@ -262,7 +280,7 @@ export function getAdminNavItems(role: Role): AdminNavItem[] {
    }: StickyActionBarProps) {
      return (
        <div
-         className={`fixed inset-x-0 z-30 border-t border-[#e9e2d5] bg-white/95 px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden print:hidden ${
+         className={`mobile-keyboard-hide fixed inset-x-0 z-30 border-t border-[#e9e2d5] bg-white/95 px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden print:hidden ${
            aboveBottomNav
              ? "bottom-[calc(4rem+env(safe-area-inset-bottom))]"
              : "bottom-0 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
@@ -302,6 +320,10 @@ Convert all remaining desktop-only admin tables to the **Dual-View Pattern** (`m
    - Mobile card: File icon + Title (`line-clamp-2`), Category badge, Customer / Supplier / Contract No. chips, file size & upload date, plus full-width 2-button bar (`Xem trước` & `Tải xuống`).
 4. **`src/components/admin/PackagingInventoryManager.tsx`:**
    - Audit stock cards & ledger rows on `375px`: ensure `"Nhập kho (+)"` / `"Điều chỉnh"` buttons are `min-h-[44px]`, and ledger table switches to compact mobile rows on `< md`.
+5. **`src/components/admin/CatalogManager.tsx` & `src/components/admin/UsersManager.tsx`:**
+   - Add `md:hidden` mobile cards for Shipping Lines, Suppliers (1-tap `tel:`, Google Maps, Zalo copy), Products/Variants, Loading Locations, and Users (role pill + Reset Password / Edit).
+6. **`src/components/admin/CommercialPrintModal.tsx`:**
+   - Wrap the `210mm` A4 sheet preview in a horizontal-scroll container on `< md` (`overflow-x-auto`) while keeping the modal header & `In / Lưu PDF` button full-width and pinned (`min-h-[44px]`).
 
 ### Step 5 — Touch-Safe 3D Viewers & Public Tool Mobile Polish
 1. **Create `src/components/ui/TouchSafe3DWrapper.tsx`:**
