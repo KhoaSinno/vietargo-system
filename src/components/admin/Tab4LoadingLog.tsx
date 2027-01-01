@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { CopyPlus, History, Plus, Save, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { CleanNumberInput } from "@/components/ui/NumericInputs";
@@ -11,7 +12,18 @@ import {
   type ActualRowSkuEntry,
   type RowPlacementMode,
 } from "@/engine/actual-row-builder";
-import { ActualRowLoading3D } from "./ActualRowLoading3D";
+
+const ActualRowLoading3D = dynamic(
+  () => import("./ActualRowLoading3D").then((m) => m.ActualRowLoading3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[320px] items-center justify-center rounded-xl border border-[#e9e2d5] bg-slate-50 text-xs text-slate-500">
+        Đang tải mô hình 3D container...
+      </div>
+    ),
+  },
+);
 
 export interface ContainerLoadingRowDto {
   id?: string;

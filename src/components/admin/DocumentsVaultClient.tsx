@@ -127,7 +127,7 @@ export function DocumentsVaultClient() {
         timeoutMs: 45_000,
       });
       if (!res.ok) {
-        setErr(res.error || "Không thể tải chứng từ lên Kho R2.");
+        setErr(res.error || "Không thể tải chứng từ lên hệ thống.");
         return;
       }
       setUploadOpen(false);
@@ -136,9 +136,7 @@ export function DocumentsVaultClient() {
       setCounterpartyName("");
       setDocNumber("");
       setNotes("");
-      setMsg(
-        "Đã lưu chứng từ vào Kho Private Cloudflare R2 (ảnh tự nén WebP).",
-      );
+      setMsg("Đã lưu chứng từ vào Kho chứng từ.");
       await load();
     } finally {
       setUploading(false);
@@ -416,7 +414,7 @@ export function DocumentsVaultClient() {
       <Modal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
-        title="Tải chứng từ lên Kho Private Cloudflare R2"
+        title="Tải chứng từ lên"
         maxWidthClass="max-w-lg"
       >
         <form onSubmit={handleUpload} className="space-y-3">

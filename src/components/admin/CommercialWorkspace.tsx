@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowRight,
   Building2,
@@ -37,11 +38,15 @@ import {
   BankAccountsManager,
   type BankAccountRow,
 } from "./BankAccountsManager";
-import {
-  CommercialPrintModal,
-  type CommercialDocDto,
-  type CompanyProfileDto,
+import type {
+  CommercialDocDto,
+  CompanyProfileDto,
 } from "./CommercialPrintModal";
+
+const CommercialPrintModal = dynamic(
+  () => import("./CommercialPrintModal").then((m) => m.CommercialPrintModal),
+  { ssr: false },
+);
 import {
   QuickCreateModal,
   type QuickCreatedCustomer,

@@ -159,11 +159,8 @@ export function PackagingInventoryManager() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-[#0d1b2a]">
-            Kho Bao bì (MOQ 5.000 & Tự trừ theo CONT)
+            Kho Bao bì
           </h1>
-          <p className="text-xs text-slate-500">
-            Theo dõi lô in thùng carton / bao PP gửi tại xưởng. Khi chọn mã bao bì ở Tab 2 &ldquo;Giá vốn tiền hàng&rdquo; của CONT, tồn kho sẽ tự động trừ khớp từng chuyến.
-          </p>
         </div>
         <button
           type="button"

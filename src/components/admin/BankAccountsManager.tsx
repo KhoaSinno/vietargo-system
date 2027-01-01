@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertTriangle, Building2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
 
@@ -173,15 +173,6 @@ export function BankAccountsManager({
           Thêm Tài khoản Ngân hàng
         </button>
       </div>
-
-      {/* <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-        <span>
-          <strong>Quy định thuế xuất khẩu:</strong> Chỉ khai báo tài khoản{" "}
-          <strong>pháp nhân Công ty VietArgo</strong>. Tuyệt đối không đưa tài
-          khoản cá nhân vào form PI / CI / Sales Contract.
-        </span>
-      </div> */}
 
       {msg && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">

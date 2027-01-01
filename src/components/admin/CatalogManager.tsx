@@ -792,8 +792,7 @@ export function CatalogManager({
             <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
-                  Sản phẩm &amp; Biến thể (Than đòn / Sì ke / Than cục / Trái
-                  cây)
+                  Sản phẩm &amp; Biến thể
                 </h2>
                 <button
                   type="button"

@@ -93,11 +93,8 @@ export function DeletionApprovalsClient() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-extrabold text-[#0d1b2a]">
-          Duyệt yêu cầu xóa dữ liệu ({pendingCount} chờ duyệt)
+          Duyệt yêu cầu ({pendingCount} chờ duyệt)
         </h1>
-        <p className="text-xs text-slate-500">
-          Tài khoản Kế toán có quyền Xem / Thêm / Sửa nhưng mọi thao tác Xóa dữ liệu quan trọng đều đi qua hàng đợi này để Admin / Super Admin duyệt.
-        </p>
       </div>
 
       {msg && (

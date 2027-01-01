@@ -27,16 +27,24 @@ const createShipmentSchema = z.object({
   assignedStaffId: z.string().optional().nullable(),
 });
 
-export async function GET() {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "STAFF"]);
+export async function GET(request: Request) {
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT", "STAFF"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "DATABASE_URL chưa được cấu hình" }, { status: 503 });
   }
 
+  const { searchParams } = new URL(request.url);
+  const rawLimit = Number(searchParams.get("limit") || 200);
+  const rawOffset = Number(searchParams.get("offset") || 0);
+  const take = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), 500) : 200;
+  const skip = Number.isFinite(rawOffset) ? Math.max(0, Math.trunc(rawOffset)) : 0;
+
   const shipments = await prisma.shipment.findMany({
     orderBy: { createdAt: "desc" },
+    take,
+    skip,
     include: {
       shippingLine: { select: { id: true, name: true } },
       loadingLocation: { select: { id: true, name: true } },

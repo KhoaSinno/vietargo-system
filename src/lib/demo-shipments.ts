@@ -169,7 +169,7 @@ export async function seedDemoShipments(
                     totalNetWeightKg: 16000,
                   },
                   {
-                    skuLabel: "Than đòn Sì ke (Thùng 15kg)",
+                    skuLabel: "Than đòn Xì ke (Thùng 15kg)",
                     plannedQty: 533,
                     actualQty: 533,
                     unitNetWeightKg: 15,
@@ -193,7 +193,7 @@ export async function seedDemoShipments(
             },
             {
               supplierId: supHauGiang.id,
-              productName: "Than đòn Sì ke (Thùng 15kg)",
+              productName: "Than đòn Xì ke (Thùng 15kg)",
               category: "Than đòn",
               quantityKg: 7995,
               unitPrice: 17200,

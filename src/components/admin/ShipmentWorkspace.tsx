@@ -8,6 +8,7 @@ import React, {
   useState,
 } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -31,7 +32,19 @@ import {
 } from "@/components/ui/ImageLightbox";
 import { CleanNumberInput, CurrencyInput } from "@/components/ui/NumericInputs";
 import { StickyActionBar } from "@/components/ui/StickyActionBar";
-import { Tab4LoadingLog, type ContainerLoadingRowDto } from "./Tab4LoadingLog";
+import type { ContainerLoadingRowDto } from "./Tab4LoadingLog";
+
+const Tab4LoadingLog = dynamic(
+  () => import("./Tab4LoadingLog").then((m) => m.Tab4LoadingLog),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-xl border border-[#e9e2d5] bg-slate-50 p-6 text-center text-xs text-slate-500">
+        Đang tải Nhật ký đóng hàng &amp; mô hình 3D...
+      </div>
+    ),
+  },
+);
 import {
   MobilePhotoGallery,
   type GalleryPhotoItem,
@@ -637,7 +650,7 @@ export function ShipmentWorkspace({
       });
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok) {
-        setError(uploadData.error || "Không thể tải ảnh lên Cloudflare R2.");
+        setError(uploadData.error || "Không thể tải ảnh lên hệ thống.");
         return;
       }
 
@@ -663,7 +676,7 @@ export function ShipmentWorkspace({
         `Đã tối ưu WebP & tải lên ${PHOTO_SLOT_LABELS[slotIndex] || `Ảnh hàng hóa`}. Bấm "Lưu đóng hàng thực tế" để ghi vào DB.`,
       );
     } catch {
-      setError("Lỗi khi upload ảnh lên R2");
+      setError("Lỗi khi tải ảnh lên hệ thống.");
     }
   };
 
@@ -696,7 +709,7 @@ export function ShipmentWorkspace({
         });
         const uploadData = await uploadRes.json();
         if (!uploadRes.ok) {
-          setError(uploadData.error || "Không thể tải ảnh hàng hóa lên R2.");
+          setError(uploadData.error || "Không thể tải ảnh hàng hóa.");
           continue;
         }
         uploadedNew.push({
@@ -795,7 +808,7 @@ export function ShipmentWorkspace({
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Lỗi tải ảnh lên Cloudflare R2",
+        err instanceof Error ? err.message : "Lỗi tải ảnh lên hệ thống",
       );
     }
   };
@@ -2635,7 +2648,7 @@ export function ShipmentWorkspace({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-700">
-                    Sản lượng thực đóng (phục vụ Báo cáo Sếp &amp; Packing List)
+                    Sản lượng thực đóng
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {canViewCosts && factoryCosts.length > 0 && (

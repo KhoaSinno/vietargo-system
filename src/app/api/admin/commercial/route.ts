@@ -66,8 +66,14 @@ export async function GET(request: Request) {
   const scope = searchParams.get("scope");
   const docType = searchParams.get("docType");
   const q = (searchParams.get("q") || "").trim();
+  const rawLimit = Number(searchParams.get("limit") || 200);
+  const rawOffset = Number(searchParams.get("offset") || 0);
+  const take = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), 500) : 200;
+  const skip = Number.isFinite(rawOffset) ? Math.max(0, Math.trunc(rawOffset)) : 0;
 
   const documents = await prisma.commercialDocument.findMany({
+    take,
+    skip,
     where: {
       ...(scope === "EXPORT" || scope === "DOMESTIC" ? { scope } : {}),
       ...(docType ? { docType: docType as CommercialDocType } : {}),

@@ -13,6 +13,7 @@ export async function GET() {
 
   await ensureVietArgoCompanyDefaults();
   const banks = await prisma.companyBankAccount.findMany({
+    take: 100,
     orderBy: [{ isDefaultExport: "desc" }, { isDefaultVnd: "desc" }, { createdAt: "asc" }],
     include: { _count: { select: { documents: true } } },
   });

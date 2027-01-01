@@ -2,9 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ArrowLeft, Printer } from "lucide-react";
 import type { ActualLoadingRowInput } from "@/engine/actual-row-builder";
-import { ActualRowLoading3D } from "./ActualRowLoading3D";
+
+const ActualRowLoading3D = dynamic(
+  () => import("./ActualRowLoading3D").then((m) => m.ActualRowLoading3D),
+  { ssr: false },
+);
 
 export interface LoadingReportPhotoDto {
   slotIndex: number;
