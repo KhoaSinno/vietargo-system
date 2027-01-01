@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Box, Layers, Menu, ShieldCheck, Ship, X } from "lucide-react";
+import { usePublicLang } from "./PublicLangProvider";
 
 const WORDPRESS_NAV_LINKS = [
   { label: "Home", href: "https://vietargo.com/" },
@@ -28,6 +29,15 @@ const APP_TOOL_LINKS = [
 export function SiteHeader() {
   const pathname = usePathname() || "";
   const [wpMenuOpen, setWpMenuOpen] = useState(false);
+  const { lang, setLang, t } = usePublicLang();
+  const isAdminRoute = pathname.startsWith("/admin");
+
+  const toolLinks = [
+    { label: isAdminRoute ? "Xếp Container" : t.navContainer, href: "/container-packing", icon: Box },
+    { label: isAdminRoute ? "Xếp Pallet" : t.navPallet, href: "/pallet-packing", icon: Layers },
+    { label: isAdminRoute ? "Tracking" : t.navTracking, href: "/tracking", icon: Ship },
+    { label: isAdminRoute ? "Quản trị" : t.navAdmin, href: "/admin", icon: ShieldCheck, accent: true },
+  ];
 
   return (
     <header className="sticky top-0 z-30 shadow-xs print:hidden">
@@ -71,19 +81,34 @@ export function SiteHeader() {
             })}
           </nav>
 
-          {/* Right: Language indicator (like vietargo.com) + Mobile WP menu button */}
+          {/* Right: VI / EN toggle for public tools + Mobile WP menu button */}
           <div className="flex items-center gap-2.5">
-            {/* <div className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90 sm:inline-flex">
-              <a
-                href="https://vietargo.com/"
-                className="hover:text-amber-200"
-                title="English"
+            {!isAdminRoute && (
+              <div
+                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold text-white"
+                role="group"
+                aria-label="Language toggle"
               >
-                EN
-              </a>
-              <span className="opacity-40">|</span>
-              <span className="text-amber-200">VN</span>
-            </div> */}
+                <button
+                  type="button"
+                  onClick={() => setLang("vi")}
+                  className={`rounded-full px-1.5 py-0.5 transition ${
+                    lang === "vi" ? "bg-white text-[#217d3d]" : "text-white/90 hover:text-amber-200"
+                  }`}
+                >
+                  VI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang("en")}
+                  className={`rounded-full px-1.5 py-0.5 transition ${
+                    lang === "en" ? "bg-white text-[#217d3d]" : "text-white/90 hover:text-amber-200"
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -126,7 +151,7 @@ export function SiteHeader() {
             aria-label="VietArgo Logistics Tools"
             className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:gap-2 sm:overflow-visible sm:pb-0"
           >
-            {APP_TOOL_LINKS.map((tool) => {
+            {toolLinks.map((tool) => {
               const Icon = tool.icon;
               const isActive =
                 pathname === tool.href ||

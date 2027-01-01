@@ -22,6 +22,10 @@ import { DateInputVN } from "@/components/ui/DateInputVN";
 import { ImageLightbox, type LightboxImageItem } from "@/components/ui/ImageLightbox";
 import { CleanNumberInput, CurrencyInput } from "@/components/ui/NumericInputs";
 import {
+  Tab4LoadingLog,
+  type ContainerLoadingRowDto,
+} from "./Tab4LoadingLog";
+import {
   calculateShipmentCosting,
   type ChargeBasisType,
   type CostGroupType,
@@ -51,7 +55,12 @@ interface ContainerRow {
   containerNumber: string;
   sealNumber: string;
   loadingDate: string;
+  truckPlate: string;
+  driverName: string;
+  driverPhone: string;
+  supervisorName: string;
   loadItems: ContainerLoadItemRow[];
+  loadingRows: ContainerLoadingRowDto[];
   photos: ContainerPhotoRow[];
 }
 
@@ -61,7 +70,17 @@ interface CatalogLists {
   locations: { id: string; name: string }[];
 }
 
+const BEFORE_PHOTO_SLOT_LABELS: Record<number, string> = {
+  11: "Trước 1 · Cont trống",
+  12: "Trước 2 · Sàn cont",
+  13: "Trước 3 · Số cont",
+  14: "Trước 4 · Lót / treo bạt",
+  15: "Trước 5 · Seal & Phiếu nhận",
+  16: "Trước 6 · Góc kiểm tra khác",
+};
+
 const PHOTO_SLOT_LABELS: Record<number, string> = {
+  ...BEFORE_PHOTO_SLOT_LABELS,
   1: "Ảnh 1 · Lót bạt / nilon",
   2: "Ảnh 2 · Xếp lớp đầu",
   3: "Ảnh 3 · Xếp giữa cont",
@@ -255,6 +274,20 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
             loadingDate: c.loadingDate
               ? String(c.loadingDate).slice(0, 10)
               : "",
+            truckPlate: String(c.truckPlate || ""),
+            driverName: String(c.driverName || ""),
+            driverPhone: String(c.driverPhone || ""),
+            supervisorName: String(c.supervisorName || ""),
+            loadingRows: ((c.loadingRows as Record<string, unknown>[]) || []).map(
+              (r) => ({
+                id: String(r.id || ""),
+                rowIndex: Number(r.rowIndex || 1),
+                positionNote: (r.positionNote as string) || null,
+                skuBreakdownJson: Array.isArray(r.skuBreakdownJson)
+                  ? (r.skuBreakdownJson as ContainerLoadingRowDto["skuBreakdownJson"])
+                  : [],
+              }),
+            ),
             loadItems: ((c.loadItems as Record<string, unknown>[]) || []).map(
               (li) => ({
                 skuLabel: String(li.skuLabel || ""),
@@ -667,17 +700,23 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href={`/admin/shipments/${shipmentId}/print-buyer`}
+            href={`/admin/shipments/${shipmentId}/print-loading`}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#217d3d] bg-[#eef7f1] px-3.5 py-1.5 text-xs font-bold text-[#217d3d] hover:bg-[#217d3d] hover:text-white"
           >
-            Báo cáo Khách (PDF / Excel)
+            Báo cáo Đóng CONT (VN + 3D)
+          </Link>
+          <Link
+            href={`/admin/shipments/${shipmentId}/print-loading-en`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-3.5 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-600 hover:text-white"
+          >
+            Báo cáo Khách (EN · 2 trang)
           </Link>
           {canViewCosts && (
             <Link
               href={`/admin/shipments/${shipmentId}/print-boss`}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#0d1b2a] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
             >
-              Báo cáo Sếp
+              Báo cáo Chi phí Sếp
             </Link>
           )}
         </div>
@@ -2611,10 +2650,82 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                 )}
               </div>
 
-              {/* 6-Slot Photo Uploader with Lightbox Preview */}
+              {/* Phase 11: Row-by-Row Electronic Loading Log + Live 3D Container Visualizer */}
+              <Tab4LoadingLog
+                shipmentId={shipmentId}
+                containerId={c.id}
+                containerSeqNo={c.seqNo}
+                containerType={containerType}
+                charcoalNylonWrap={true}
+                initialContainerNumber={c.containerNumber}
+                initialSealNumber={c.sealNumber}
+                initialLoadingDate={c.loadingDate}
+                initialTruckPlate={c.truckPlate}
+                initialDriverName={c.driverName}
+                initialDriverPhone={c.driverPhone}
+                initialSupervisorName={c.supervisorName}
+                skuOptions={c.loadItems.map((li) => ({
+                  skuLabel: li.skuLabel,
+                  unitNetWeightKg: li.unitNetWeightKg,
+                }))}
+                initialRows={c.loadingRows}
+                canDeleteSavedRow={canViewCosts}
+                onSaved={() => loadShipment(false)}
+              />
+
+              {/* Phase 11: Stage A — Before-Loading 9:16 Photos (Slots 11..16) */}
               <div>
                 <div className="mb-2 text-xs font-bold text-slate-700">
-                  Bộ 6 ảnh chụp đóng Container (bấm ảnh để xem phóng to)
+                  Giai đoạn 1 · Ảnh Trước khi đóng CONT (4–6 ảnh dọc 9:16 — cont trống, sàn, số cont, bạt, seal)
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  {[11, 12, 13, 14, 15, 16].map((slot) => {
+                    const existing = c.photos.find((p) => p.slotIndex === slot);
+                    return (
+                      <div
+                        key={slot}
+                        className="flex flex-col items-center justify-between rounded-lg border-2 border-dashed border-[#d6cfc2] bg-[#fffbf6] p-2 text-center transition hover:border-[#217d3d]"
+                      >
+                        {existing?.url ? (
+                          <img
+                            src={existing.url}
+                            alt={PHOTO_SLOT_LABELS[slot]}
+                            onClick={() =>
+                              setLightboxState({
+                                images: [{ url: existing.url!, caption: PHOTO_SLOT_LABELS[slot] }],
+                                index: 0,
+                              })
+                            }
+                            className="mb-1.5 aspect-[9/16] w-full cursor-zoom-in rounded object-cover"
+                          />
+                        ) : (
+                          <div className="mb-1.5 flex aspect-[9/16] w-full items-center justify-center rounded bg-stone-100 px-1 text-[10px] font-semibold text-slate-500">
+                            {PHOTO_SLOT_LABELS[slot]}
+                          </div>
+                        )}
+                        <label className="w-full cursor-pointer text-[10px] font-bold text-[#217d3d] hover:underline">
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) handlePhotoUpload(contIdx, slot, file);
+                              e.currentTarget.value = "";
+                            }}
+                          />
+                          {existing ? "Đổi ảnh" : "+ Tải lên"}
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Stage B: 6-Slot After-Loading Photo Uploader with Lightbox Preview */}
+              <div>
+                <div className="mb-2 text-xs font-bold text-slate-700">
+                  Giai đoạn 2 · Bộ 6 ảnh Sau khi đóng Container (bấm ảnh để xem phóng to)
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {[1, 2, 3, 4, 5, 6].map((slot) => {

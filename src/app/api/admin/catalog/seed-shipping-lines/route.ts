@@ -11,11 +11,26 @@ export async function POST() {
     return NextResponse.json({ error: "DATABASE_URL chưa được cấu hình" }, { status: 503 });
   }
 
-  for (const line of VIETNAM_SHIPPING_LINES) {
+  const priorityMap: Record<string, number> = {
+    MAEU: 1, // Maersk
+    MSCU: 2, // MSC
+    HLCU: 3, // Hapag-Lloyd
+  };
+
+  for (let i = 0; i < VIETNAM_SHIPPING_LINES.length; i += 1) {
+    const line = VIETNAM_SHIPPING_LINES[i];
+    const displayOrder = (line.scacCode && priorityMap[line.scacCode]) || 10 + i;
     await prisma.shippingLine.upsert({
       where: { name: line.name },
-      update: { scacCode: line.scacCode, trackingUrl: line.trackingUrl },
-      create: line,
+      update: {
+        scacCode: line.scacCode,
+        trackingUrl: line.trackingUrl,
+        displayOrder,
+      },
+      create: {
+        ...line,
+        displayOrder,
+      },
     });
   }
 

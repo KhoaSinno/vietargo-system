@@ -10,16 +10,23 @@
 
 Complete the warehouse-floor operations, buyer-facing reports, public 3D tool conversion UX, and ocean tracking upgrades discussed in the 31/12 client review:
 
-1. **Tab 4 Electronic Loading Log (`Nhật ký điện tử đóng CONT` — `STAFF` permission):**
+1. **Tab 4 Electronic Loading Log (`Nhật ký điện tử đóng CONT` — `STAFF` permission) & Row-by-Row Actual 3D Visualizer:**
    - Replace paper tally books: record actual loaded cartons/bags **row-by-row from container front wall to doors (`Hàng 1 → Hàng cuối`)** with progressive **Save** per row so warehouse supervisors reconcile every single row with the loading crew leader as proof against foreign buyer shortage claims.
-   - Add trip fields per container: **`Biển số xe đầu kéo`**, **`Tên tài xế`**, **`SĐT tài xế`**, and **`Nhân viên phụ trách`** (with `STAFF` allowed to edit actual row counts & upload photos, zero access to Tab 2/3 pricing, and no delete permission).
+   - **Row-by-Row Actual 3D Model (Distinct from `/container-packing` Planning Tool):**
+     - Unlike `/container-packing` (auto-solver for pre-sale estimation), Tab 4 renders a **live interactive 3D Container directly from the staff's actual row-by-row entries (`Hàng 1 → Hàng cuối`)**!
+     - Each row represents a cross-sectional slice from **Left to Right** (`trái → phải`) stacked floor-to-ceiling. Within any single row, `STAFF` can enter **1 SKU or multiple SKUs** and choose placement mode:
+       - `BASE` (main stack from floor up, left-to-right),
+       - `TOP_FILL` (**small bags / cartons tucked into remaining ceiling headroom above the main stack** — e.g. 10 main bags stacked up + small bags tucked on top),
+       - `LEFT` / `RIGHT` (side-by-side split within the same row).
+     - On the **Internal/Boss 2-Page A4 Container Loading Report (`/print-loading`)**, the 3D container model **automatically renders and snapshots itself into a crisp high-DPI `<img>` at the top of Page 1** directly from saved `loadingRows` (zero manual capture button, zero stale screenshots). The **Buyer English Report (`/print-loading-en`)** intentionally omits the 3D diagram per client policy.
+   - Add trip fields per container: **`Biển số xe đầu kéo`**, **`Tên tài xế`**, **`SĐT tài xế`**, and **`Nhân viên phụ trách`** (with `STAFF` allowed to edit actual row counts, adjust row 3D placement & upload photos, zero access to Tab 2/3 pricing, and no delete permission).
 2. **2-Stage Vertical `9:16` Photo Workflow:**
    - **Stage A — Trước khi đóng cont (4–6 photos, vertical `9:16` phone format):** Empty container, container floor, container number, tarpaulin/bạt installation, seal & pickup slip.
    - **Stage B — Sau khi đóng cont (6 photos, vertical `9:16`)** + **Cargo Photos (`1..N`)**.
 3. **Separate 2-Page A4 Container Loading Report (`Báo cáo Đóng CONT` — VN & EN):**
    - Strictly separate **Container Loading Report** from **Export Costing Report (`Báo cáo Chi phí Sếp`)** so internal FOB/CFR/CIF prices NEVER appear on operational or buyer loading reports.
-   - **Page 1:** Trip header (Date/Time, Staff in charge, Location, Cont Type, Cont#/Seal#, Truck Plate, Driver) + Row-by-Row table (`Hàng 1 → Hàng N`) with color-coded SKU columns, Net Weight totals, and `Đầu cont` / `Cửa cont` notes.
-   - **Page 2:** Vertical `9:16` Before-Loading + After-Loading photo grids + 3D color-coded visual snapshot.
+   - **Page 1:** Trip header (Date/Time, Staff in charge, Location, Cont Type, Cont#/Seal#, Truck Plate, Driver) + **Actual Row-by-Row 3D Container Snapshot at the top** + Row-by-Row table (`Hàng 1 → Hàng N`) with color-coded SKU columns, Net Weight totals, and `Đầu cont` / `Cửa cont` notes.
+   - **Page 2:** Vertical `9:16` Before-Loading + After-Loading photo grids.
    - **English Buyer Version (`/print-loading-en`):** 100% English labels, zero cost/price leakage, ready to email directly to foreign buyers.
 4. **3D Tools Upgrades (`/container-packing` & `/pallet-packing`):**
    - Change default dimension unit to **`cm`** on both `/container-packing` and `/pallet-packing`.
@@ -62,6 +69,9 @@ flowchart TB
 | --- | :---: | --- |
 | `prisma/schema.prisma` | Edit | Add `truckPlate`, `driverName`, `driverPhone`, `supervisorName`, `loadingStartedAt`, `loadingFinishedAt`, `loading3dSnapshotKey` to `ShipmentContainer`; add `ContainerLoadingRow` model (`rowIndex 1..N`, `skuQuantitiesJson`, `note`, `savedAt`); add `displayOrder` to `ShippingLine`; add `TrackingCache` model (TTL cache for 3rd-party Tracking API responses). |
 | `prisma/seed.ts` | Edit | Set `displayOrder` on `ShippingLine` (`1 = Maersk`, `2 = MSC`, `3 = Hapag-Lloyd`, others `>= 10`). |
+| `src/engine/actual-row-builder.ts` | Create | Pure TypeScript 3D geometry builder converting staff's actual `Hàng 1 → Hàng N` entries (with `BASE` / `TOP_FILL` / `LEFT` / `RIGHT` placement per SKU) into exact 3D blocks inside the container (Front Wall -> Door End, Left -> Right, Floor -> Ceiling) for Three.js rendering. |
+| `src/engine/__tests__/actual-row-builder.test.ts` | Create | Unit tests verifying row depth partitioning, `TOP_FILL` stacking above `BASE` bags, bounds safety inside container dimensions, and color parity. |
+| `src/components/admin/ActualRowLoading3D.tsx` | Create | Interactive Three.js 3D viewer mounted inside Tab 4 (`Tab4LoadingLog.tsx`) that live-renders `Hàng 1 → Hàng N` with `Đầu cont`/`Cửa cont` markers and SKU color legend, plus an `autoPrintSnapshot` mode that automatically renders a print-safe `<img>` on `/print-loading` (Boss/Internal report only — zero manual capture button). |
 | `src/engine/pallet-upsell.ts` | Create | Pure TypeScript calculator computing `cartonsPerFullPallet`, `fullPallets`, `remainderCartons`, `cartonsNeededForFullPallet`, `fillPctLastPallet`, and `recommendedTotalQty` for the Full-Pallet Upsell Advisor. |
 | `src/engine/__tests__/pallet-upsell.test.ts` | Create | Unit tests for exact-pallet, partial-pallet (`40/50 -> missing 10`), multi-pallet (`110/50 -> 2 full + 10 -> missing 40`), and edge cases (`0` qty). |
 | `src/lib/i18n/public-dict.ts` | Create | Lightweight, zero-dependency **VI / EN** dictionary for public navigation, `/container-packing`, `/pallet-packing`, and `/tracking` (persisted via cookie `va_lang` / localStorage). |
@@ -99,7 +109,7 @@ model ContainerLoadingRow {
   containerId       String
   container         ShipmentContainer @relation(fields: [containerId], references: [id], onDelete: Cascade)
   rowIndex          Int               // 1 = Đầu cont (Front Wall) ... N = Cửa cont (Door End)
-  // JSON map of { [loadItemId]: { skuLabel: string, colorHex: string, qty: number, netKg: number } }
+  // JSON array of { loadItemId, skuLabel, colorHex, qty, netKg, placement: "BASE" | "TOP_FILL" | "LEFT" | "RIGHT" }
   skuBreakdownJson  Json
   positionNote      String?           // e.g. "Đầu cont", "Giữa cont", "Cửa cont"
   savedByUserId     String?

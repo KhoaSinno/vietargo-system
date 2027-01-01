@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PublicLangProvider } from "@/components/PublicLangProvider";
 import "./globals.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -23,11 +24,13 @@ export default function RootLayout({
   return (
     <html lang="vi" className={beVietnamPro.variable}>
       <body className="flex min-h-screen flex-col antialiased">
-        <SiteHeader />
+        <PublicLangProvider>
+          <SiteHeader />
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 py-4 sm:px-6 sm:py-6 print:m-0 print:max-w-none print:p-0">
-          {children}
-        </main>
+          <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 py-4 sm:px-6 sm:py-6 print:m-0 print:max-w-none print:p-0">
+            {children}
+          </main>
+        </PublicLangProvider>
 
         <footer className="mt-auto border-t border-[#e9e2d5] bg-white py-5 text-center text-xs text-slate-500 print:hidden">
           <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">

@@ -116,12 +116,13 @@ model Supplier {
 }
 
 model ShippingLine {
-  id          String           @id @default(cuid())
-  name        String           @unique
-  scacCode    String?
-  trackingUrl String?
-  shipments   Shipment[]
-  schedules   VesselSchedule[]
+  id           String           @id @default(cuid())
+  name         String           @unique
+  scacCode     String?
+  trackingUrl  String?
+  displayOrder Int              @default(100)
+  shipments    Shipment[]
+  schedules    VesselSchedule[]
 }
 
 model VesselSchedule {
@@ -213,18 +214,39 @@ model Shipment {
 }
 
 model ShipmentContainer {
-  id              String              @id @default(cuid())
-  shipmentId      String
-  shipment        Shipment            @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  seqNo           Int
-  containerNumber String?
-  sealNumber      String?
-  loadingDate     DateTime?
-  loadItems       ContainerLoadItem[]
-  photos          ContainerPhoto[]
+  id                String                @id @default(cuid())
+  shipmentId        String
+  shipment          Shipment              @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  seqNo             Int
+  containerNumber   String?
+  sealNumber        String?
+  loadingDate       DateTime?
+  truckPlate        String?
+  driverName        String?
+  driverPhone       String?
+  supervisorName    String?
+  loadingStartedAt  DateTime?
+  loadingFinishedAt DateTime?
+  loadItems         ContainerLoadItem[]
+  loadingRows       ContainerLoadingRow[]
+  photos            ContainerPhoto[]
 
   @@unique([shipmentId, seqNo])
   @@index([containerNumber])
+}
+
+model ContainerLoadingRow {
+  id               String            @id @default(cuid())
+  containerId      String
+  container        ShipmentContainer @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  rowIndex         Int
+  skuBreakdownJson Json
+  positionNote     String?
+  savedByUserId    String?
+  savedAt          DateTime          @default(now())
+
+  @@unique([containerId, rowIndex])
+  @@index([containerId, rowIndex])
 }
 
 model ContainerLoadItem {
@@ -592,4 +614,15 @@ model DeletionRequest {
 
   @@index([status, createdAt(sort: Desc)])
   @@index([targetType, targetId])
+}
+
+model TrackingCache {
+  id          String   @id @default(cuid())
+  queryKey    String   @unique
+  provider    String
+  payloadJson Json
+  fetchedAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@index([expiresAt])
 }

@@ -14,7 +14,7 @@ const uploadMetaSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "STAFF"]);
+  const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT", "STAFF"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const rl = checkRateLimit(auth.session.userId, RATE_LIMITS.MEDIA_UPLOAD);

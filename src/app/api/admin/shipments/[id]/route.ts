@@ -52,6 +52,7 @@ export async function GET(
         orderBy: { seqNo: "asc" },
         include: {
           loadItems: true,
+          loadingRows: { orderBy: { rowIndex: "asc" } },
           photos: { orderBy: { slotIndex: "asc" } },
         },
       },

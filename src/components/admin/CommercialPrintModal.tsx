@@ -216,7 +216,7 @@ export function CommercialPrintModal({
             <div className="flex items-center justify-between rounded-md bg-[#217d3d] px-4 py-3 text-white">
               <div>
                 <img
-                  src="/images/logo_long.png"
+                  src="/images/logo-long.webp"
                   alt="VietArgo"
                   className="h-10 w-auto object-contain"
                 />

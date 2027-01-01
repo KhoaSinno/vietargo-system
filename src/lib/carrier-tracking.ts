@@ -1,5 +1,9 @@
+import type { Prisma } from "@prisma/client";
+import { isDatabaseConfigured, prisma } from "./prisma";
+
 /**
  * Live Multi-Carrier Container / B/L / Booking Tracking Adapter
+ * With PostgreSQL TrackingCache (2-hour TTL) to protect paid JSONCargo quota.
  *
  * Fetches live vessel & container milestones server-side so results render
  * directly inside app.vietargo.com/tracking without redirecting users away.
@@ -205,26 +209,65 @@ async function fetchFromJsonCargo(ref: string, apiKey: string): Promise<LiveTrac
 export async function fetchLiveCarrierTracking(
   ref: string
 ): Promise<LiveTrackingResult | null> {
+  const normalizedKey = `TRACK:${ref.trim().toUpperCase()}`;
+  const ttlMinutes = Math.max(15, Number(process.env.TRACKING_CACHE_TTL_MIN || 120));
+
+  // 1. Check PostgreSQL TrackingCache first (protects monthly JSONCargo quota)
+  if (isDatabaseConfigured()) {
+    try {
+      const cached = await prisma.trackingCache.findUnique({
+        where: { queryKey: normalizedKey },
+      });
+      if (cached && cached.expiresAt > new Date()) {
+        return cached.payloadJson as unknown as LiveTrackingResult;
+      }
+    } catch {
+      // Ignore cache read error
+    }
+  }
+
   const jsonCargoKey = process.env.JSONCARGO_API_KEY?.trim();
   const maerskKey = process.env.MAERSK_CONSUMER_KEY?.trim();
+  let liveResult: LiveTrackingResult | null = null;
 
   if (jsonCargoKey) {
     try {
-      const res = await fetchFromJsonCargo(ref, jsonCargoKey);
-      if (res) return res;
+      liveResult = await fetchFromJsonCargo(ref, jsonCargoKey);
     } catch {
       // Fallback to Maersk if configured
     }
   }
 
-  if (maerskKey) {
+  if (!liveResult && maerskKey) {
     try {
-      const res = await fetchFromMaerskDcsa(ref, maerskKey);
-      if (res) return res;
+      liveResult = await fetchFromMaerskDcsa(ref, maerskKey);
     } catch {
       // Ignore upstream errors
     }
   }
 
-  return null;
+  if (liveResult && isDatabaseConfigured()) {
+    try {
+      const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+      await prisma.trackingCache.upsert({
+        where: { queryKey: normalizedKey },
+        update: {
+          provider: liveResult.source,
+          payloadJson: liveResult as unknown as Prisma.InputJsonValue,
+          fetchedAt: new Date(),
+          expiresAt,
+        },
+        create: {
+          queryKey: normalizedKey,
+          provider: liveResult.source,
+          payloadJson: liveResult as unknown as Prisma.InputJsonValue,
+          expiresAt,
+        },
+      });
+    } catch {
+      // Ignore cache write error
+    }
+  }
+
+  return liveResult;
 }

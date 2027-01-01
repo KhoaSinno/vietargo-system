@@ -81,8 +81,8 @@ function skuRowStyle(color: string): React.CSSProperties {
 type ResultTab = "3d" | "warnings" | "2d" | "sales";
 
 export function ContainerCalculator() {
-  // Input State
-  const [unit, setUnit] = useState<Unit>("mm");
+  // Input State (Default unit: cm per Phase 11)
+  const [unit, setUnit] = useState<Unit>("cm");
   const [cargoMode, setCargoMode] = useState<CargoMode>("charcoal");
   const [shipmentMode, setShipmentMode] = useState<ShipmentLoadMode>("fcl");
   const [nylonDeductLMm, setNylonDeductLMm] = useState<number>(0);

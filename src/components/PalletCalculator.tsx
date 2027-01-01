@@ -9,6 +9,8 @@ import {
   type PalletPlanInput,
   type PalletPlanResult,
 } from "@/engine/pallet-solver";
+import { computePalletUpsellAdvice } from "@/engine/pallet-upsell";
+import { usePublicLang } from "@/components/PublicLangProvider";
 import type { ContainerTypeId, Unit } from "@/engine/types";
 import type { WorkerRequest, WorkerResponse } from "@/engine/worker";
 import { ViewerSkeleton } from "@/components/viewer3d/ViewerSkeleton";
@@ -34,7 +36,7 @@ function fmtInt(n: number): string {
 }
 
 const DEFAULT_PALLET_INPUT: PalletPlanInput = {
-  unit: "mm",
+  unit: "cm",
   cargoType: "carton",
   bagBulgeMm: 0,
   bagCompressionPct: 0,
@@ -67,6 +69,7 @@ const DEFAULT_PALLET_INPUT: PalletPlanInput = {
 };
 
 export function PalletCalculator() {
+  const { t } = usePublicLang();
   const [input, setInput] = useState<PalletPlanInput>(DEFAULT_PALLET_INPUT);
   const [solvedInput, setSolvedInput] = useState<PalletPlanInput>(DEFAULT_PALLET_INPUT);
   const [result, setResult] = useState<PalletPlanResult | null>(null);
@@ -823,6 +826,44 @@ export function PalletCalculator() {
                     Đi {result.containersNeeded} cont {result.containerSpec.shortName}
                   </span>
                 </div>
+
+                {/* Phase 11: Full-Pallet Upsell Advisor for Dried Fruit / LCL */}
+                {(() => {
+                  const advice = computePalletUpsellAdvice({
+                    cartonsPerFullPallet: result.boxesPerPallet,
+                    orderedCartons: input.totalBoxes,
+                  });
+                  if (advice.cartonsPerFullPallet <= 0) return null;
+                  return advice.shouldSuggestUpsell ? (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                      <div>
+                        <div className="font-extrabold text-amber-900">
+                          {t.upsellHeading}
+                        </div>
+                        <div className="mt-0.5 font-semibold">
+                          {t.upsellMissing(
+                            advice.cartonsNeededForFullPallet,
+                            advice.recommendedTotalPallets
+                          )}{" "}
+                          <span className="font-normal text-amber-800">
+                            (pallet cuối hiện đầy {advice.fillPctLastPallet}%)
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => patch({ totalBoxes: advice.recommendedTotalCartons })}
+                        className="rounded-full bg-[#f26b1d] px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-[#d95b14]"
+                      >
+                        {t.upsellAction(advice.recommendedTotalCartons)}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-3 rounded-lg border border-emerald-300 bg-white/80 px-3.5 py-2 text-xs font-bold text-[#217d3d]">
+                      ✓ {t.upsellExact(advice.fullPallets)}
+                    </div>
+                  );
+                })()}
 
                 <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div className="rounded-md border border-[#d6e7dc] bg-white p-3">

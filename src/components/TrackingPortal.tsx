@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { VIETNAM_SHIPPING_LINES } from "@/lib/shipping-lines-data";
 import { formatIsoToVN } from "@/components/ui/DateInputVN";
+import { usePublicLang } from "@/components/PublicLangProvider";
 
 const COMMON_VN_POLS = ["Cát Lái (HCM)", "Hải Phòng", "Cái Mép", "Đà Nẵng"];
 const COMMON_PODS = ["Dammam", "Jeddah", "Jebel Ali", "Kattupalli", "Busan", "Tokyo"];
@@ -70,6 +71,7 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 export function TrackingPortal() {
+  const { t } = usePublicLang();
   const [activeTab, setActiveTab] = useState<"track" | "schedule">("track");
 
   // Tab 1: Shipment tracking state
@@ -460,6 +462,22 @@ export function TrackingPortal() {
               </div>
             </div>
           </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#cbe3d4] bg-[#eef7f1] p-4">
+            <div>
+              <div className="text-sm font-extrabold text-[#217d3d]">{t.phaataTitle}</div>
+              <p className="mt-0.5 text-xs text-slate-700">{t.phaataDesc}</p>
+            </div>
+            <a
+              href="https://phaata.com/en/schedules"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white hover:bg-[#196330]"
+            >
+              {t.phaataBtn}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
 
           <div className="overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white">
             {schedules.length === 0 ? (

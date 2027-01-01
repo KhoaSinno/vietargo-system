@@ -62,7 +62,9 @@ export async function GET() {
       orderBy: { name: "asc" },
     }),
     prisma.supplier.findMany({ orderBy: { name: "asc" } }),
-    prisma.shippingLine.findMany({ orderBy: { name: "asc" } }),
+    prisma.shippingLine.findMany({
+      orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
+    }),
     prisma.loadingLocation.findMany({ orderBy: { name: "asc" } }),
     prisma.user.findMany({
       where: { isActive: true, role: { not: "SUPER_ADMIN" } },
