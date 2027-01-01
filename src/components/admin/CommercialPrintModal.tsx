@@ -177,15 +177,15 @@ export function CommercialPrintModal({
   const paymentDays = doc.paymentDays ?? (doc.vietArgoSide === "SELLER" ? 30 : 180);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/60 p-3 backdrop-blur-xs print:static print:block print:bg-white print:p-0">
+    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-slate-900/60 p-2 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-xs sm:p-3 print:static print:block print:h-auto print:bg-white print:p-0">
       {/* Toolbar (hidden on print) */}
-      <div className="mx-auto mb-3 flex w-full max-w-[210mm] flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-2.5 shadow-md print:hidden">
-        <div className="text-sm font-bold text-[#0d1b2a]">
+      <div className="mx-auto mb-2.5 flex w-full max-w-[210mm] flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 shadow-md sm:mb-3 sm:px-4 sm:py-2.5 print:hidden">
+        <div className="min-w-0 text-xs font-bold text-[#0d1b2a] sm:text-sm">
           Xem trước A4 · <span className="text-[#217d3d]">{doc.docNumber}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {doc.scope === "EXPORT" && (
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+            <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 sm:min-h-0">
               <input
                 type="checkbox"
                 checked={showStamp}
@@ -196,31 +196,35 @@ export function CommercialPrintModal({
           )}
           <a
             href={`/api/admin/commercial/${doc.id}/docx?stamp=${showStamp ? "1" : "0"}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#217d3d] bg-[#eef7f1] px-3 py-1.5 text-xs font-semibold text-[#217d3d] hover:bg-[#dcf0e3]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#217d3d] bg-[#eef7f1] px-3 py-1.5 text-xs font-semibold text-[#217d3d] hover:bg-[#dcf0e3] sm:min-h-0"
           >
             <Download className="h-3.5 w-3.5" />
-            Tải file Word (.docx)
+            <span className="hidden sm:inline">Tải file Word (.docx)</span>
+            <span className="sm:hidden">.docx</span>
           </a>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#217d3d] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#196330]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#217d3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#196330] sm:min-h-0 sm:px-3.5"
           >
             <Printer className="h-3.5 w-3.5" />
-            In / Xuất PDF A4
+            <span className="hidden sm:inline">In / Xuất PDF A4</span>
+            <span className="sm:hidden">In PDF</span>
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-100"
+            aria-label="Đóng xem trước"
+            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 sm:min-h-0 sm:min-w-0 sm:p-1.5"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Scrollable A4 sheet */}
-      <div className="mx-auto w-full max-w-[210mm] flex-1 overflow-y-auto rounded-xl bg-white shadow-xl print:max-w-none print:overflow-visible print:rounded-none print:shadow-none">
+      {/* Scrollable A4 sheet (horizontal pan enabled on < md so 210mm layout stays crisp) */}
+      <div className="mx-auto w-full max-w-[210mm] flex-1 overflow-auto overscroll-contain rounded-xl bg-white shadow-xl print:max-w-none print:overflow-visible print:rounded-none print:shadow-none">
+        <div className="min-w-[680px] sm:min-w-0">
         {doc.scope === "EXPORT" ? (
           <div className="relative min-h-[275mm] overflow-hidden p-5 text-[11px] leading-snug text-[#0d1b2a] print:p-0">
             {/* Centered Faded Lotus Watermark (exact match to client Word template) */}
@@ -758,6 +762,7 @@ export function CommercialPrintModal({
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

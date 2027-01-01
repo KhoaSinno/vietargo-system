@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 
 export interface LightboxImageItem {
@@ -22,6 +22,7 @@ export function ImageLightbox({
   onChangeIndex,
 }: ImageLightboxProps) {
   const isOpen = index !== null && images.length > 0 && index >= 0 && index < images.length;
+  const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isOpen || index === null) return;
@@ -45,13 +46,30 @@ export function ImageLightbox({
   if (!isOpen || index === null) return null;
   const current = images[index];
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null || images.length <= 1) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const delta = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(delta) < 45) return;
+    if (delta > 0) {
+      onChangeIndex((index - 1 + images.length) % images.length);
+    } else {
+      onChangeIndex((index + 1) % images.length);
+    }
+  };
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={current.caption}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-4 backdrop-blur-xs print:hidden"
+      className="fixed inset-0 z-50 flex h-[100dvh] flex-col items-center justify-center bg-black/90 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xs sm:p-4 print:hidden"
     >
       {/* Top Bar */}
       <div
@@ -62,40 +80,44 @@ export function ImageLightbox({
           <div className="truncate text-sm font-bold">{current.caption}</div>
           <div className="text-xs text-white/65">
             Ảnh {index + 1} / {images.length}
+            {images.length > 1 ? " · Vuốt trái/phải để chuyển" : ""}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <a
             href={current.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25 sm:min-h-0"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            Mở ảnh gốc
+            <span className="hidden sm:inline">Mở ảnh gốc</span>
+            <span className="sm:hidden">Gốc</span>
           </a>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng xem ảnh"
-            className="rounded-full bg-white/15 p-2 text-white transition hover:bg-white/25"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 sm:min-h-0 sm:min-w-0 sm:p-2"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
       </div>
 
-      {/* Main Image + Prev/Next */}
+      {/* Main Image + Prev/Next + Touch Swipe */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[82vh] w-full max-w-5xl items-center justify-center"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="relative flex max-h-[82dvh] w-full max-w-5xl flex-1 items-center justify-center"
       >
         {images.length > 1 && (
           <button
             type="button"
             onClick={() => onChangeIndex((index - 1 + images.length) % images.length)}
             aria-label="Ảnh trước"
-            className="absolute left-2 z-10 rounded-full bg-black/60 p-2.5 text-white transition hover:bg-black/80"
+            className="absolute left-1.5 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80 sm:left-2"
           >
             <ChevronLeft className="h-6 w-6" />
           </button>
@@ -105,7 +127,7 @@ export function ImageLightbox({
         <img
           src={current.url}
           alt={current.caption}
-          className="max-h-[80vh] max-w-full rounded-lg object-contain shadow-2xl"
+          className="max-h-[78dvh] max-w-full select-none rounded-lg object-contain shadow-2xl"
         />
 
         {images.length > 1 && (
@@ -113,7 +135,7 @@ export function ImageLightbox({
             type="button"
             onClick={() => onChangeIndex((index + 1) % images.length)}
             aria-label="Ảnh tiếp theo"
-            className="absolute right-2 z-10 rounded-full bg-black/60 p-2.5 text-white transition hover:bg-black/80"
+            className="absolute right-1.5 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80 sm:right-2"
           >
             <ChevronRight className="h-6 w-6" />
           </button>

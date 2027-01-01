@@ -8,10 +8,48 @@
   --vietargo-cta: #f26b1d;
 }
 
+html,
+body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: rgba(33, 125, 61, 0.14);
+}
+
 body {
   background-color: var(--bg-page);
   color: var(--ink-primary);
   font-family: var(--font-be-vietnam), system-ui, -apple-system, sans-serif;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+/* Prevent iOS Safari forced viewport zoom when focusing inputs on mobile (screen only — never affects print) */
+@media screen and (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([data-compact-input="true"]),
+  select:not([data-compact-input="true"]),
+  textarea:not([data-compact-input="true"]) {
+    font-size: 16px !important;
+  }
+}
+
+/* Hide fixed mobile bottom chrome when virtual keyboard shrinks viewport height */
+@media screen and (max-height: 480px) and (max-width: 1023px) {
+  .mobile-keyboard-hide {
+    display: none !important;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @page {

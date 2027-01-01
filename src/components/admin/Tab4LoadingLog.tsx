@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { CopyPlus, History, Plus, Save, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { CleanNumberInput } from "@/components/ui/NumericInputs";
+import { TouchSafe3DWrapper } from "@/components/ui/TouchSafe3DWrapper";
 import {
   pickSkuColor,
   type ActualLoadingRowInput,
@@ -310,10 +311,13 @@ export function Tab4LoadingLog({
             Biển số xe đầu kéo
           </label>
           <input
+            type="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
             value={truckPlate}
             onChange={(e) => setTruckPlate(e.target.value.toUpperCase())}
             placeholder="VD: 51C-888.99"
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs sm:py-1.5"
           />
         </div>
         <div>
@@ -332,10 +336,12 @@ export function Tab4LoadingLog({
             SĐT tài xế
           </label>
           <input
+            type="tel"
+            inputMode="tel"
             value={driverPhone}
             onChange={(e) => setDriverPhone(e.target.value)}
             placeholder="09xx xxx xxx"
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs sm:py-1.5"
           />
         </div>
         <div className="flex flex-col justify-between rounded-lg border border-[#cbe3d4] bg-white px-2.5 py-1.5">
@@ -391,12 +397,14 @@ export function Tab4LoadingLog({
         </div>
       )}
 
-      {/* Live Interactive 3D Model built strictly from Staff's actual rows */}
-      <ActualRowLoading3D
-        containerType={containerType}
-        charcoalNylonWrap={charcoalNylonWrap}
-        rows={rows}
-      />
+      {/* Live Interactive 3D Model built strictly from Staff's actual rows (Touch-safe on mobile) */}
+      <TouchSafe3DWrapper unlockLabel="Chạm để xoay 3D đóng hàng">
+        <ActualRowLoading3D
+          containerType={containerType}
+          charcoalNylonWrap={charcoalNylonWrap}
+          rows={rows}
+        />
+      </TouchSafe3DWrapper>
 
       {msg && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
@@ -717,7 +725,7 @@ export function Tab4LoadingLog({
                               )
                             )
                           }
-                          className="shrink-0 rounded bg-stone-200 px-1.5 py-1 text-[10px] font-bold text-slate-700 hover:bg-stone-300"
+                          className="min-h-[40px] min-w-[40px] shrink-0 rounded bg-stone-200 px-2 py-1 text-xs font-bold text-slate-700 hover:bg-stone-300 sm:min-h-0 sm:min-w-0 sm:px-1.5 sm:text-[10px]"
                         >
                           +10
                         </button>
@@ -737,7 +745,7 @@ export function Tab4LoadingLog({
                               )
                             )
                           }
-                          className="shrink-0 rounded bg-stone-200 px-1.5 py-1 text-[10px] font-bold text-slate-700 hover:bg-stone-300"
+                          className="min-h-[40px] min-w-[40px] shrink-0 rounded bg-stone-200 px-2 py-1 text-xs font-bold text-slate-700 hover:bg-stone-300 sm:min-h-0 sm:min-w-0 sm:px-1.5 sm:text-[10px]"
                         >
                           +50
                         </button>

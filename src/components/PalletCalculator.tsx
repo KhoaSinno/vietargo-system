@@ -14,6 +14,7 @@ import { usePublicLang } from "@/components/PublicLangProvider";
 import type { ContainerTypeId, Unit } from "@/engine/types";
 import type { WorkerRequest, WorkerResponse } from "@/engine/worker";
 import { ViewerSkeleton } from "@/components/viewer3d/ViewerSkeleton";
+import { TouchSafe3DWrapper } from "@/components/ui/TouchSafe3DWrapper";
 import {
   ContainerFloorPalletsSVG,
   PalletLayerSVG,
@@ -964,9 +965,11 @@ export function PalletCalculator() {
               </section>
 
               {/* 2C. 3D Viewer & 2D Pallet Layer */}
-              <section className="space-y-5 rounded-lg border border-[#e9e2d5] bg-white p-5">
+              <section className="space-y-5 rounded-lg border border-[#e9e2d5] bg-white p-3.5 sm:p-5">
                 <h2 className="text-lg font-bold text-[#0d1b2a]">Nhìn thử</h2>
-                <Pallet3DViewer input={solvedInput} result={result} />
+                <TouchSafe3DWrapper unlockLabel="Chạm để xoay 3D Pallet">
+                  <Pallet3DViewer input={solvedInput} result={result} />
+                </TouchSafe3DWrapper>
                 <div className="border-t border-[#e9e2d5] pt-4">
                   <PalletLayerSVG result={result} />
                 </div>

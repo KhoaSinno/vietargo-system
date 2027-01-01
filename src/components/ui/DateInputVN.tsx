@@ -127,37 +127,41 @@ export function DateInputVN({
         onBlur={handleBlur}
         placeholder={placeholder}
         maxLength={10}
-        className={`w-full rounded-lg border px-2.5 py-1.5 pr-8 text-sm focus:outline-none ${
+        className={`w-full rounded-lg border px-2.5 py-2 pr-10 text-sm focus:outline-none sm:py-1.5 ${
           invalid
             ? "border-red-400 bg-red-50/40 focus:border-red-500"
             : "border-[#d6cfc2] bg-white focus:border-[#217d3d]"
         } ${className}`}
       />
-      <input
-        ref={nativeRef}
-        type="date"
-        tabIndex={-1}
-        aria-hidden="true"
-        disabled={disabled}
-        value={/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ""}
-        onChange={(e) => {
-          const iso = e.target.value;
-          setText(formatIsoToVN(iso));
-          setInvalid(false);
-          onChange(iso);
-        }}
-        className="pointer-events-none absolute right-2 h-0 w-0 opacity-0"
-      />
-      <button
-        type="button"
-        tabIndex={-1}
-        disabled={disabled}
-        onClick={openPicker}
-        title="Chọn ngày trên lịch"
-        className="absolute right-2 rounded p-0.5 text-slate-400 hover:text-[#217d3d] disabled:opacity-40"
-      >
-        <Calendar className="h-4 w-4" />
-      </button>
+      {/* Native date picker overlay: 40x40px hit target ensures iOS Safari & Android open the native date wheel reliably */}
+      <div className="absolute right-0.5 flex h-10 w-10 items-center justify-center">
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={disabled}
+          onClick={openPicker}
+          title="Chọn ngày trên lịch"
+          aria-label="Chọn ngày trên lịch"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:text-[#217d3d] disabled:opacity-40"
+        >
+          <Calendar className="h-4 w-4" />
+        </button>
+        <input
+          ref={nativeRef}
+          type="date"
+          tabIndex={-1}
+          aria-label="Chọn ngày"
+          disabled={disabled}
+          value={/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ""}
+          onChange={(e) => {
+            const iso = e.target.value;
+            setText(formatIsoToVN(iso));
+            setInvalid(false);
+            onChange(iso);
+          }}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 sm:pointer-events-none"
+        />
+      </div>
     </div>
   );
 }

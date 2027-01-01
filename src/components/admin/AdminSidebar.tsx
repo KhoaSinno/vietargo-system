@@ -15,7 +15,19 @@ import {
   Users,
 } from "lucide-react";
 import type { SessionPayload } from "@/lib/auth";
-import { hasPermission, ROLE_LABELS_VI } from "@/lib/rbac";
+import { ROLE_LABELS_VI } from "@/lib/rbac";
+import { getAdminNavItems, type AdminNavIconKey } from "@/lib/admin-nav";
+
+const ICON_MAP: Record<AdminNavIconKey, React.ComponentType<{ className?: string }>> = {
+  dashboard: LayoutDashboard,
+  shipments: Package,
+  documents: FolderArchive,
+  commercial: FileSignature,
+  packaging: Boxes,
+  approvals: ShieldAlert,
+  catalog: Database,
+  users: Users,
+};
 
 interface AdminSidebarProps {
   session: SessionPayload;
@@ -31,58 +43,12 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
     router.refresh();
   };
 
-  const navItems = [
-    { href: "/admin", label: "Tổng quan", icon: LayoutDashboard, show: true },
-    {
-      href: "/admin/shipments",
-      label: "Hồ sơ CONT",
-      icon: Package,
-      show: true,
-    },
-    {
-      href: "/admin/documents",
-      label: "Kho chứng từ",
-      icon: FolderArchive,
-      show: true,
-    },
-    {
-      href: "/admin/commercial",
-      label: "Hợp đồng & Hóa đơn",
-      icon: FileSignature,
-      show: hasPermission(session.role, "costing:read"),
-    },
-    {
-      href: "/admin/packaging",
-      label: "Kho Bao bì",
-      icon: Boxes,
-      show: hasPermission(session.role, "packaging:manage"),
-    },
-    {
-      href: "/admin/approvals",
-      label: "Duyệt yêu cầu xóa",
-      icon: ShieldAlert,
-      show:
-        hasPermission(session.role, "approval:review") ||
-        session.role === "ACCOUNTANT",
-    },
-    {
-      href: "/admin/catalog",
-      label: "Danh mục",
-      icon: Database,
-      show: hasPermission(session.role, "catalog:manage"),
-    },
-    {
-      href: "/admin/users",
-      label: "Tài khoản",
-      icon: Users,
-      show: hasPermission(session.role, "users:manage"),
-    },
-  ].filter((i) => i.show);
+  const navItems = getAdminNavItems(session.role);
 
   return (
-    <aside className="rounded-xl border border-[#e9e2d5] bg-white p-3 lg:p-4 print:hidden">
-      {/* User identity bar — compact inline on mobile, stacked on lg+ */}
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#e9e2d5] pb-2.5 lg:mb-4 lg:block lg:pb-3">
+    <aside className="hidden rounded-xl border border-[#e9e2d5] bg-white p-4 lg:block print:hidden">
+      {/* User identity bar */}
+      <div className="mb-4 border-b border-[#e9e2d5] pb-3">
         <div className="min-w-0">
           <div className="truncate text-sm font-bold text-[#0d1b2a]">
             {session.fullName}
@@ -92,20 +58,12 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
             {ROLE_LABELS_VI[session.role]}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 lg:hidden"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          Thoát
-        </button>
       </div>
 
-      {/* Nav links — horizontal scroll pills on mobile, vertical list on lg+ */}
-      <nav className="flex gap-1.5 overflow-x-auto pb-0.5 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
+      {/* Desktop vertical nav links */}
+      <nav className="space-y-1">
         {navItems.map((item) => {
-          const Icon = item.icon;
+          const Icon = ICON_MAP[item.icon];
           const active =
             item.href === "/admin"
               ? pathname === "/admin"
@@ -114,13 +72,13 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition lg:py-2 lg:text-sm ${
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
                 active
                   ? "bg-[#217d3d] text-white"
-                  : "border border-[#e9e2d5] text-slate-700 hover:bg-stone-100 lg:border-0"
+                  : "text-slate-700 hover:bg-stone-100"
               }`}
             >
-              <Icon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
+              <Icon className="h-4 w-4" />
               {item.label}
             </Link>
           );
@@ -128,7 +86,7 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
       </nav>
 
       {/* Desktop footer links */}
-      <div className="mt-4 hidden border-t border-[#e9e2d5] pt-3 lg:block">
+      <div className="mt-4 border-t border-[#e9e2d5] pt-3">
         <button
           type="button"
           onClick={handleLogout}

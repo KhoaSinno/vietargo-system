@@ -43,6 +43,7 @@ import type {
 } from "@/engine/types";
 import type { WorkerRequest, WorkerResponse } from "@/engine/worker";
 import { ViewerSkeleton } from "@/components/viewer3d/ViewerSkeleton";
+import { TouchSafe3DWrapper } from "@/components/ui/TouchSafe3DWrapper";
 import { Container2DViews } from "@/components/diagrams2d/Container2DViews";
 import { CleanNumberInput } from "@/components/ui/NumericInputs";
 
@@ -1922,7 +1923,9 @@ export function ContainerCalculator() {
                   </div>
                 </div>
 
-                <Container3DViewer container={activeContainer} />
+                <TouchSafe3DWrapper unlockLabel="Chạm để xoay 3D Container">
+                  <Container3DViewer container={activeContainer} />
+                </TouchSafe3DWrapper>
               </section>
 
               {/* PER-CONTAINER BREAKDOWN: WHAT IS INSIDE CONT X vs WHAT DID NOT FIT IN CONT X */}

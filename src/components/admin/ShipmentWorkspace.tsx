@@ -21,6 +21,7 @@ import { apiFetch } from "@/lib/api-client";
 import { DateInputVN } from "@/components/ui/DateInputVN";
 import { ImageLightbox, type LightboxImageItem } from "@/components/ui/ImageLightbox";
 import { CleanNumberInput, CurrencyInput } from "@/components/ui/NumericInputs";
+import { StickyActionBar } from "@/components/ui/StickyActionBar";
 import {
   Tab4LoadingLog,
   type ContainerLoadingRowDto,
@@ -2654,7 +2655,212 @@ export function ShipmentWorkspace({
                 </div>
 
                 {c.loadItems.length > 0 && (
-                  <table className="w-full border-collapse text-left text-xs">
+                  <>
+                    {/* Mobile Card View (< md) for 1-thumb warehouse tallying + inline Camera */}
+                    <div className="space-y-2.5 md:hidden">
+                      {c.loadItems.map((li, liIdx) => {
+                        const skuPhotos = c.photos.filter(
+                          (p) => p.slotIndex >= 101 && p.caption === li.skuLabel,
+                        );
+                        return (
+                          <div
+                            key={liIdx}
+                            className="space-y-2.5 rounded-xl border border-[#e9e2d5] bg-[#fffbf6] p-3"
+                          >
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={li.skuLabel}
+                                onChange={(e) =>
+                                  setContainers((prev) =>
+                                    prev.map((item, idx) =>
+                                      idx === contIdx
+                                        ? {
+                                            ...item,
+                                            loadItems: item.loadItems.map((x, j) =>
+                                              j === liIdx
+                                                ? { ...x, skuLabel: e.target.value }
+                                                : x,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                                className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm font-bold text-[#0d1b2a]"
+                              />
+                              <label
+                                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#cbe3d4] bg-[#eef7f1] text-[#217d3d] active:bg-[#217d3d] active:text-white"
+                                title="Chụp / thêm ảnh hàng hóa"
+                              >
+                                <Camera className="h-5 w-5" />
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  capture="environment"
+                                  multiple
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    if (e.target.files && e.target.files.length > 0) {
+                                      handleRangePhotosUpload(
+                                        contIdx,
+                                        e.target.files,
+                                        101,
+                                        199,
+                                        li.skuLabel,
+                                      );
+                                      e.target.value = "";
+                                    }
+                                  }}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setContainers((prev) =>
+                                    prev.map((item, idx) =>
+                                      idx === contIdx
+                                        ? {
+                                            ...item,
+                                            loadItems: item.loadItems.filter(
+                                              (_, j) => j !== liIdx,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                                aria-label="Xóa dòng hàng"
+                                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 active:bg-red-50"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2">
+                              <div>
+                                <div className="mb-0.5 text-[11px] font-semibold text-slate-500">
+                                  Dự kiến (3D)
+                                </div>
+                                <CleanNumberInput
+                                  value={li.plannedQty}
+                                  onChange={(val) =>
+                                    setContainers((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === contIdx
+                                          ? {
+                                              ...item,
+                                              loadItems: item.loadItems.map((x, j) =>
+                                                j === liIdx ? { ...x, plannedQty: val } : x,
+                                              ),
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                  className="min-h-[42px] w-full rounded-lg border border-[#d6cfc2] bg-white px-2 py-1.5 text-right font-mono"
+                                />
+                              </div>
+                              <div>
+                                <div className="mb-0.5 text-[11px] font-bold text-[#217d3d]">
+                                  Thực đóng
+                                </div>
+                                <CleanNumberInput
+                                  value={li.actualQty}
+                                  onChange={(val) =>
+                                    setContainers((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === contIdx
+                                          ? {
+                                              ...item,
+                                              loadItems: item.loadItems.map((x, j) =>
+                                                j === liIdx ? { ...x, actualQty: val } : x,
+                                              ),
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                  className="min-h-[42px] w-full rounded-lg border border-[#217d3d] bg-white px-2 py-1.5 text-right font-mono font-bold text-[#0d1b2a]"
+                                />
+                              </div>
+                              <div>
+                                <div className="mb-0.5 text-[11px] font-semibold text-slate-500">
+                                  Net kg/kiện
+                                </div>
+                                <CleanNumberInput
+                                  value={li.unitNetWeightKg}
+                                  allowDecimal
+                                  onChange={(val) =>
+                                    setContainers((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === contIdx
+                                          ? {
+                                              ...item,
+                                              loadItems: item.loadItems.map((x, j) =>
+                                                j === liIdx
+                                                  ? { ...x, unitNetWeightKg: val }
+                                                  : x,
+                                              ),
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                  className="min-h-[42px] w-full rounded-lg border border-[#d6cfc2] bg-white px-2 py-1.5 text-right font-mono"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 border-t border-[#e9e2d5]/80 pt-2">
+                              <span className="text-xs font-semibold text-slate-500">
+                                Tổng Net Weight:
+                              </span>
+                              <span className="rounded-full bg-[#eef7f1] px-2.5 py-0.5 font-mono text-xs font-extrabold text-[#217d3d]">
+                                {fmtVnd(li.actualQty * li.unitNetWeightKg)} kg
+                              </span>
+                            </div>
+
+                            {skuPhotos.length > 0 && (
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                {skuPhotos.map((ph) => (
+                                  <div key={ph.slotIndex} className="relative h-12 w-12 shrink-0">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={ph.url}
+                                      alt={li.skuLabel}
+                                      onClick={() =>
+                                        setLightboxState({
+                                          images: skuPhotos
+                                            .filter((p) => Boolean(p.url))
+                                            .map((p) => ({ url: p.url!, caption: li.skuLabel })),
+                                          index: skuPhotos.findIndex(
+                                            (p) => p.slotIndex === ph.slotIndex,
+                                          ),
+                                        })
+                                      }
+                                      className="h-12 w-12 cursor-zoom-in rounded-lg border border-slate-300 object-cover"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePhotoSlot(contIdx, ph.slotIndex)}
+                                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow-xs"
+                                      aria-label="Xóa ảnh hàng hóa"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table View (md+) */}
+                    <div className="hidden overflow-x-auto md:block">
+                      <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] font-semibold text-slate-600">
                         <th className="px-2 py-1.5">Tên loại hàng</th>
@@ -2839,6 +3045,8 @@ export function ShipmentWorkspace({
                       ))}
                     </tbody>
                   </table>
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -2942,11 +3150,44 @@ export function ShipmentWorkspace({
             type="button"
             onClick={handleSaveActuals}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#1a6531]"
+            className="hidden items-center gap-1.5 rounded-full bg-[#217d3d] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#1a6531] lg:inline-flex"
           >
             <Save className="h-4 w-4" />
-            {saving ? "Đang lưu..." : "Lưu đóng hàng thực tế & 6 Ảnh"}
+            {saving ? "Đang lưu..." : "Lưu đóng hàng thực tế & Ảnh"}
           </button>
+
+          {/* Mobile Sticky Save Bar above MobileBottomNav */}
+          <div className="h-16 lg:hidden" aria-hidden="true" />
+          <StickyActionBar aboveBottomNav>
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase text-slate-500">
+                Tổng thực đóng ({containers.length} CONT)
+              </div>
+              <div className="truncate font-mono text-sm font-extrabold text-[#217d3d]">
+                {fmtVnd(
+                  containers.reduce(
+                    (sum, cont) =>
+                      sum +
+                      cont.loadItems.reduce(
+                        (s, li) => s + li.actualQty * li.unitNetWeightKg,
+                        0,
+                      ),
+                    0,
+                  ),
+                )}{" "}
+                kg
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveActuals}
+              disabled={saving}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white shadow-xs active:bg-[#1a6531] disabled:opacity-50"
+            >
+              <Save className="h-4 w-4" />
+              {saving ? "Đang lưu..." : "Lưu đóng hàng"}
+            </button>
+          </StickyActionBar>
         </div>
       )}
 

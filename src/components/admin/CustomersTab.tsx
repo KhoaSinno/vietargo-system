@@ -298,8 +298,77 @@ export function CustomersTab() {
           Chưa có khách hàng nào khớp điều kiện lọc.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#e9e2d5]">
-          <table className="w-full text-left text-xs">
+        <>
+          {/* Mobile Cards (< md) */}
+          <div className="space-y-2.5 md:hidden">
+            {filtered.map((c) => (
+              <div
+                key={c.id}
+                className="space-y-2 rounded-xl border border-[#e9e2d5] bg-white p-3.5 shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#0d1b2a]">{c.companyName}</div>
+                    {c.address && (
+                      <div className="mt-0.5 text-xs text-slate-500">{c.address}</div>
+                    )}
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      c.customerScope === "EXPORT"
+                        ? "bg-[#eef7f1] text-[#217d3d]"
+                        : "bg-sky-50 text-sky-700"
+                    }`}
+                  >
+                    {c.customerScope === "EXPORT"
+                      ? `XK${c.country ? ` · ${c.country}` : ""}`
+                      : "Nội địa"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#faf6ef] px-2.5 py-2 text-xs">
+                  <div>
+                    <div className="text-[10px] font-semibold text-slate-500">Đại diện</div>
+                    <div className="font-semibold text-slate-800">{c.representativeName || "—"}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold text-slate-500">MST / Reg No</div>
+                    <div className="font-mono text-slate-700">{c.taxOrRegNumber || "—"}</div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {c.phone && (
+                    <a
+                      href={`tel:${c.phone.replace(/\s+/g, "")}`}
+                      className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#217d3d] bg-[#eef7f1] px-3 py-1.5 text-xs font-bold text-[#217d3d]"
+                    >
+                      Gọi {c.phone}
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openEdit(c)}
+                    className="inline-flex min-h-[42px] min-w-[44px] items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 active:bg-slate-100"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Sửa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(c)}
+                    aria-label="Xóa khách hàng"
+                    className="inline-flex min-h-[42px] min-w-[44px] items-center justify-center rounded-lg border border-red-200 bg-red-50/50 text-red-600 active:bg-red-100"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table (md+) */}
+          <div className="hidden overflow-x-auto rounded-xl border border-[#e9e2d5] md:block">
+            <table className="w-full text-left text-xs">
             <thead className="bg-[#faf6ef] text-slate-600">
               <tr>
                 <th className="px-3 py-2.5 font-semibold">Khách hàng</th>
@@ -364,7 +433,8 @@ export function CustomersTab() {
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       <Modal

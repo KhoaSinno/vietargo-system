@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PublicLangProvider } from "@/components/PublicLangProvider";
@@ -9,6 +9,13 @@ const beVietnamPro = Be_Vietnam_Pro({
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-be-vietnam",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#217d3d",
+};
 
 export const metadata: Metadata = {
   title: "VietArgo Export & 3D Packing System",

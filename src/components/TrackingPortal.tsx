@@ -195,15 +195,17 @@ export function TrackingPortal() {
           >
             <input
               type="text"
+              autoCapitalize="characters"
+              autoCorrect="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Nhập Số Booking (vd: 283064008), Số B/L hoặc Số Container..."
-              className="flex-1 rounded-lg border border-[#d6cfc2] px-4 py-2.5 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
+              className="min-h-[44px] flex-1 rounded-lg border border-[#d6cfc2] px-4 py-2.5 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
             />
             <button
               type="submit"
               disabled={trackLoading}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#f26b1d] px-6 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#d95b14] disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#f26b1d] px-6 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#d95b14] disabled:opacity-60"
             >
               <Search className="h-4 w-4" />
               {trackLoading ? "Đang tìm..." : "Tra cứu"}
@@ -213,8 +215,8 @@ export function TrackingPortal() {
           {trackError && (
             <div className="mx-auto max-w-3xl space-y-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm font-bold text-amber-950">
-                  Mã <span className="font-mono text-[#0d1b2a]">{lastSearchedQuery}</span> chưa có trong hồ sơ nội bộ VietArgo.
+                <div className="break-words text-sm font-bold text-amber-950">
+                  Mã <span className="break-all font-mono text-[#0d1b2a]">{lastSearchedQuery}</span> chưa có trong hồ sơ nội bộ VietArgo.
                 </div>
                 {lastSearchedQuery && (
                   <button
