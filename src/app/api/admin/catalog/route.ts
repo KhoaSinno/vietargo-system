@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { ensureStandardProductCatalog } from "@/lib/catalog-bootstrap";
 import { noStoreJson } from "@/lib/http-cache";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
@@ -52,6 +53,8 @@ export async function GET() {
     return NextResponse.json({ error: "DATABASE_URL chưa được cấu hình" }, { status: 503 });
   }
 
+  await ensureStandardProductCatalog();
+
   const [categories, suppliers, shippingLines, locations, staffUsers] = await Promise.all([
     prisma.productCategory.findMany({
       include: {
@@ -89,6 +92,8 @@ export async function POST(request: Request) {
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "DATABASE_URL chưa được cấu hình" }, { status: 503 });
   }
+
+  await ensureStandardProductCatalog();
 
   try {
     const body = await request.json();
@@ -227,6 +232,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "DATABASE_URL chưa được cấu hình" }, { status: 503 });
   }
 
+  await ensureStandardProductCatalog();
+
   try {
     const body = await request.json();
     const parsed = updateCatalogSchema.safeParse(body);
@@ -302,6 +309,8 @@ export async function DELETE(request: Request) {
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "DATABASE_URL chưa được cấu hình" }, { status: 503 });
   }
+
+  await ensureStandardProductCatalog();
 
   try {
     const body = await request.json();

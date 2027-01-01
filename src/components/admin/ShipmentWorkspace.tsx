@@ -68,6 +68,13 @@ interface CatalogLists {
   suppliers: { id: string; name: string }[];
   shippingLines: { id: string; name: string }[];
   locations: { id: string; name: string }[];
+  categories?: {
+    name: string;
+    products: {
+      name: string;
+      variants: { name: string; netWeightKg: string | number }[];
+    }[];
+  }[];
 }
 
 const BEFORE_PHOTO_SLOT_LABELS: Record<number, string> = {
@@ -179,6 +186,7 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
             suppliers: catRes.data.suppliers || [],
             shippingLines: catRes.data.shippingLines || [],
             locations: catRes.data.locations || [],
+            categories: catRes.data.categories || [],
           });
         }
 
@@ -2668,6 +2676,14 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                   skuLabel: li.skuLabel,
                   unitNetWeightKg: li.unitNetWeightKg,
                 }))}
+                catalogVariants={(catalog.categories || []).flatMap((cat) =>
+                  cat.products.flatMap((prod) =>
+                    prod.variants.map((v) => ({
+                      skuLabel: v.name,
+                      unitNetWeightKg: Number(v.netWeightKg) || 10,
+                    })),
+                  ),
+                )}
                 initialRows={c.loadingRows}
                 canDeleteSavedRow={canViewCosts}
                 onSaved={() => loadShipment(false)}

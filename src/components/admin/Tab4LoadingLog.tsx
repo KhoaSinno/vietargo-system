@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Plus, Save, Trash2, Truck } from "lucide-react";
+import { CopyPlus, Plus, Save, Trash2, Truck } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { CleanNumberInput } from "@/components/ui/NumericInputs";
 import {
   pickSkuColor,
   type ActualLoadingRowInput,
@@ -19,6 +20,24 @@ export interface ContainerLoadingRowDto {
   savedAt?: string;
 }
 
+export interface SkuPresetOption {
+  skuLabel: string;
+  unitNetWeightKg: number;
+  group?: "CONT" | "BAO" | "THUNG" | "CATALOG";
+}
+
+const BUILTIN_BAO_THUNG: SkuPresetOption[] = [
+  { skuLabel: "Bao 5kg", unitNetWeightKg: 5, group: "BAO" },
+  { skuLabel: "Bao 10kg", unitNetWeightKg: 10, group: "BAO" },
+  { skuLabel: "Bao 15kg", unitNetWeightKg: 15, group: "BAO" },
+  { skuLabel: "Bao 20kg", unitNetWeightKg: 20, group: "BAO" },
+  { skuLabel: "Bao 25kg", unitNetWeightKg: 25, group: "BAO" },
+  { skuLabel: "Thùng 5kg", unitNetWeightKg: 5, group: "THUNG" },
+  { skuLabel: "Thùng 10kg", unitNetWeightKg: 10, group: "THUNG" },
+  { skuLabel: "Thùng 15kg", unitNetWeightKg: 15, group: "THUNG" },
+  { skuLabel: "Thùng 20kg", unitNetWeightKg: 20, group: "THUNG" },
+];
+
 interface Tab4LoadingLogProps {
   shipmentId: string;
   containerId: string;
@@ -32,7 +51,8 @@ interface Tab4LoadingLogProps {
   initialDriverName: string;
   initialDriverPhone: string;
   initialSupervisorName: string;
-  skuOptions: { skuLabel: string; unitNetWeightKg: number }[];
+  skuOptions: SkuPresetOption[];
+  catalogVariants?: SkuPresetOption[];
   initialRows: ContainerLoadingRowDto[];
   canDeleteSavedRow: boolean;
   onSaved: () => Promise<void>;
@@ -44,6 +64,8 @@ const PLACEMENT_LABELS: Record<RowPlacementMode, string> = {
   LEFT: "Bên trái",
   RIGHT: "Bên phải",
 };
+
+const CUSTOM_SENTINEL = "__CUSTOM__";
 
 export function Tab4LoadingLog({
   shipmentId,
@@ -59,6 +81,7 @@ export function Tab4LoadingLog({
   initialDriverPhone,
   initialSupervisorName,
   skuOptions,
+  catalogVariants = [],
   initialRows,
   canDeleteSavedRow,
   onSaved,
@@ -78,22 +101,49 @@ export function Tab4LoadingLog({
       : []
   );
 
+  // Track which entry is in custom free-text mode ("rowPos-eIdx")
+  const [customEntryKeys, setCustomEntryKeys] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
+  // Deduplicated, standardized dropdown catalog (CONT SKUs -> Bao -> Thùng -> Catalog Variants)
+  const mergedOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: SkuPresetOption[] = [];
+
+    const pushUnique = (item: SkuPresetOption) => {
+      const key = item.skuLabel.trim();
+      if (!key || seen.has(key.toLowerCase())) return;
+      seen.add(key.toLowerCase());
+      list.push({ ...item, skuLabel: key });
+    };
+
+    for (const s of skuOptions) pushUnique({ ...s, group: "CONT" });
+    for (const b of BUILTIN_BAO_THUNG) pushUnique(b);
+    for (const cv of catalogVariants) pushUnique({ ...cv, group: "CATALOG" });
+
+    return list;
+  }, [skuOptions, catalogVariants]);
+
+  const optionByLabel = useMemo(() => {
+    const m = new Map<string, SkuPresetOption>();
+    mergedOptions.forEach((o) => m.set(o.skuLabel, o));
+    return m;
+  }, [mergedOptions]);
+
   const skuColorMap = useMemo(() => {
     const m = new Map<string, string>();
-    skuOptions.forEach((s, idx) => m.set(s.skuLabel, pickSkuColor(idx)));
+    mergedOptions.forEach((s, idx) => m.set(s.skuLabel, pickSkuColor(idx)));
     rows.forEach((r) =>
       r.entries.forEach((e) => {
         if (!m.has(e.skuLabel)) m.set(e.skuLabel, e.colorHex || pickSkuColor(m.size));
       })
     );
     return m;
-  }, [skuOptions, rows]);
+  }, [mergedOptions, rows]);
 
-  const defaultSku = skuOptions[0] || { skuLabel: "Than bao 10kg", unitNetWeightKg: 10 };
+  const defaultSku = mergedOptions[0] || BUILTIN_BAO_THUNG[1]; // Defaults to CONT SKU or Bao 10kg
 
   const addRow = () => {
     const nextIdx = rows.length > 0 ? Math.max(...rows.map((r) => r.rowIndex)) + 1 : 1;
@@ -115,22 +165,44 @@ export function Tab4LoadingLog({
     ]);
   };
 
+  /** 1-click duplicate previous row (ideal when Rows 1..18 share the same bag count & SKU) */
+  const duplicateLastRow = () => {
+    if (rows.length === 0) {
+      addRow();
+      return;
+    }
+    const last = rows[rows.length - 1];
+    const nextIdx = Math.max(...rows.map((r) => r.rowIndex)) + 1;
+    setRows((prev) => [
+      ...prev,
+      {
+        rowIndex: nextIdx,
+        positionNote: "",
+        entries: last.entries.map((e) => ({ ...e })),
+      },
+    ]);
+  };
+
   const addSkuToRow = (rowPos: number, placement: RowPlacementMode = "TOP_FILL") => {
     setRows((prev) =>
       prev.map((r, idx) => {
         if (idx !== rowPos) return r;
-        const secondSku = skuOptions[1] || defaultSku;
+        // Prefer a smaller bag (e.g. Bao 5kg / Bao 10kg) for TOP_FILL
+        const smallBag =
+          mergedOptions.find((o) => o.skuLabel === "Bao 5kg") ||
+          mergedOptions[1] ||
+          defaultSku;
         const color =
-          skuColorMap.get(secondSku.skuLabel) || pickSkuColor(r.entries.length + 1);
+          skuColorMap.get(smallBag.skuLabel) || pickSkuColor(r.entries.length + 1);
         return {
           ...r,
           entries: [
             ...r.entries,
             {
-              skuLabel: secondSku.skuLabel,
+              skuLabel: smallBag.skuLabel,
               colorHex: color,
               qty: 0,
-              unitNetWeightKg: secondSku.unitNetWeightKg,
+              unitNetWeightKg: smallBag.unitNetWeightKg,
               placement,
             },
           ],
@@ -182,6 +254,11 @@ export function Tab4LoadingLog({
       setSaving(false);
     }
   };
+
+  const contGroup = mergedOptions.filter((o) => o.group === "CONT");
+  const baoGroup = mergedOptions.filter((o) => o.group === "BAO");
+  const thungGroup = mergedOptions.filter((o) => o.group === "THUNG");
+  const catalogGroup = mergedOptions.filter((o) => o.group === "CATALOG");
 
   return (
     <div className="space-y-4 rounded-xl border border-[#cbe3d4] bg-[#f7fbf8] p-4">
@@ -273,20 +350,31 @@ export function Tab4LoadingLog({
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs font-bold text-slate-700">
-            Danh sách từng Hàng (tính từ Đầu cont ra Cửa cont — mỗi hàng xếp Trái → Phải)
+            Danh sách từng Hàng (chọn sẵn Bao / Thùng theo kg — không cần gõ tay tên hàng)
           </div>
-          <button
-            type="button"
-            onClick={addRow}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#217d3d] bg-white px-3 py-1.5 text-xs font-bold text-[#217d3d] hover:bg-[#eef7f1]"
-          >
-            <Plus className="h-3.5 w-3.5" /> Thêm Hàng #{rows.length + 1}
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {rows.length > 0 && (
+              <button
+                type="button"
+                onClick={duplicateLastRow}
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-100"
+              >
+                <CopyPlus className="h-3.5 w-3.5" /> Nhân bản Hàng #{rows[rows.length - 1].rowIndex}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={addRow}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#217d3d] bg-white px-3 py-1.5 text-xs font-bold text-[#217d3d] hover:bg-[#eef7f1]"
+            >
+              <Plus className="h-3.5 w-3.5" /> Thêm Hàng #{rows.length + 1}
+            </button>
+          </div>
         </div>
 
         {rows.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-300 bg-white py-6 text-center text-xs text-slate-500">
-            Chưa ghi nhận hàng nào. Bấm <strong>&ldquo;Thêm Hàng #1&rdquo;</strong> để bắt đầu ghi sản lượng từ Đầu cont.
+            Chưa ghi nhận hàng nào. Bấm <strong>&ldquo;Thêm Hàng #1&rdquo;</strong> để chọn Bao / Thùng và nhập số lượng từ Đầu cont.
           </div>
         ) : (
           rows.map((row, rowPos) => (
@@ -309,7 +397,7 @@ export function Tab4LoadingLog({
                       )
                     }
                     placeholder="Ghi chú vị trí (Đầu cont / Giữa / Cửa cont)"
-                    className="w-48 rounded border border-slate-200 px-2 py-1 text-xs"
+                    className="w-44 rounded border border-slate-200 px-2 py-1 text-xs"
                   />
                   <button
                     type="button"
@@ -360,125 +448,151 @@ export function Tab4LoadingLog({
                 </div>
               </div>
 
-              {/* SKU entries inside this row */}
+              {/* Standardized Bao/Thùng Entries inside this row */}
               <div className="space-y-1.5">
-                {row.entries.map((entry, eIdx) => (
-                  <div
-                    key={eIdx}
-                    className="grid grid-cols-12 items-center gap-2 rounded-md border border-slate-100 bg-slate-50/70 p-2 text-xs"
-                  >
-                    <div className="col-span-12 flex items-center gap-1.5 sm:col-span-4">
-                      <input
-                        type="color"
-                        value={entry.colorHex}
-                        onChange={(e) =>
-                          setRows((prev) =>
-                            prev.map((r, i) =>
-                              i === rowPos
-                                ? {
-                                    ...r,
-                                    entries: r.entries.map((en, j) =>
-                                      j === eIdx ? { ...en, colorHex: e.target.value } : en
-                                    ),
-                                  }
-                                : r
-                            )
-                          )
-                        }
-                        className="h-6 w-6 shrink-0 cursor-pointer rounded border border-slate-300"
-                        title="Màu hiển thị trên 3D & Báo cáo"
-                      />
-                      <input
-                        list={`sku-list-${containerId}`}
-                        value={entry.skuLabel}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const matched = skuOptions.find((o) => o.skuLabel === val);
-                          setRows((prev) =>
-                            prev.map((r, i) =>
-                              i === rowPos
-                                ? {
-                                    ...r,
-                                    entries: r.entries.map((en, j) =>
-                                      j === eIdx
-                                        ? {
-                                            ...en,
-                                            skuLabel: val,
-                                            colorHex:
-                                              skuColorMap.get(val) || en.colorHex,
-                                            ...(matched
-                                              ? { unitNetWeightKg: matched.unitNetWeightKg }
-                                              : {}),
-                                          }
-                                        : en
-                                    ),
-                                  }
-                                : r
-                            )
-                          );
-                        }}
-                        placeholder="Loại hàng / Bao..."
-                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold"
-                      />
-                    </div>
+                {row.entries.map((entry, eIdx) => {
+                  const key = `${rowPos}-${eIdx}`;
+                  const isKnownOption = optionByLabel.has(entry.skuLabel);
+                  const isCustom = Boolean(customEntryKeys[key]) || !isKnownOption;
 
-                    <select
-                      value={entry.placement}
-                      onChange={(e) =>
-                        setRows((prev) =>
-                          prev.map((r, i) =>
-                            i === rowPos
-                              ? {
-                                  ...r,
-                                  entries: r.entries.map((en, j) =>
-                                    j === eIdx
-                                      ? { ...en, placement: e.target.value as RowPlacementMode }
-                                      : en
-                                  ),
-                                }
-                              : r
-                          )
-                        )
-                      }
-                      className="col-span-6 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold sm:col-span-3"
+                  return (
+                    <div
+                      key={eIdx}
+                      className="grid grid-cols-12 items-center gap-2 rounded-md border border-slate-100 bg-slate-50/70 p-2 text-xs"
                     >
-                      {(Object.keys(PLACEMENT_LABELS) as RowPlacementMode[]).map((mode) => (
-                        <option key={mode} value={mode}>
-                          {PLACEMENT_LABELS[mode]}
-                        </option>
-                      ))}
-                    </select>
+                      {/* Standardized Dropdown (zero spelling mistakes) + optional custom fallback */}
+                      <div className="col-span-12 flex items-center gap-1.5 sm:col-span-4">
+                        <span
+                          className="h-5 w-3 shrink-0 rounded-xs border border-slate-300"
+                          style={{ backgroundColor: entry.colorHex }}
+                          title="Màu đồng bộ với 3D & Báo cáo"
+                        />
+                        {isCustom ? (
+                          <div className="flex w-full items-center gap-1">
+                            <input
+                              value={entry.skuLabel}
+                              onChange={(e) =>
+                                setRows((prev) =>
+                                  prev.map((r, i) =>
+                                    i === rowPos
+                                      ? {
+                                          ...r,
+                                          entries: r.entries.map((en, j) =>
+                                            j === eIdx ? { ...en, skuLabel: e.target.value } : en
+                                          ),
+                                        }
+                                      : r
+                                  )
+                                )
+                              }
+                              placeholder="Nhập tên loại hàng..."
+                              className="w-full rounded border border-amber-400 bg-white px-2 py-1 text-xs font-semibold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCustomEntryKeys((p) => ({ ...p, [key]: false }));
+                                setRows((prev) =>
+                                  prev.map((r, i) =>
+                                    i === rowPos
+                                      ? {
+                                          ...r,
+                                          entries: r.entries.map((en, j) =>
+                                            j === eIdx
+                                              ? {
+                                                  ...en,
+                                                  skuLabel: defaultSku.skuLabel,
+                                                  unitNetWeightKg: defaultSku.unitNetWeightKg,
+                                                  colorHex:
+                                                    skuColorMap.get(defaultSku.skuLabel) ||
+                                                    en.colorHex,
+                                                }
+                                              : en
+                                          ),
+                                        }
+                                      : r
+                                  )
+                                );
+                              }}
+                              className="shrink-0 rounded border border-slate-300 bg-white px-1.5 py-1 text-[10px] font-semibold text-slate-600"
+                            >
+                              Chọn sẵn
+                            </button>
+                          </div>
+                        ) : (
+                          <select
+                            value={entry.skuLabel}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === CUSTOM_SENTINEL) {
+                                setCustomEntryKeys((p) => ({ ...p, [key]: true }));
+                                return;
+                              }
+                              const matched = optionByLabel.get(val);
+                              setRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === rowPos
+                                    ? {
+                                        ...r,
+                                        entries: r.entries.map((en, j) =>
+                                          j === eIdx
+                                            ? {
+                                                ...en,
+                                                skuLabel: val,
+                                                colorHex: skuColorMap.get(val) || en.colorHex,
+                                                ...(matched
+                                                  ? { unitNetWeightKg: matched.unitNetWeightKg }
+                                                  : {}),
+                                              }
+                                            : en
+                                        ),
+                                      }
+                                    : r
+                                )
+                              );
+                            }}
+                            className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-[#0d1b2a]"
+                          >
+                            {contGroup.length > 0 && (
+                              <optgroup label="Hàng trong CONT này">
+                                {contGroup.map((o) => (
+                                  <option key={o.skuLabel} value={o.skuLabel}>
+                                    {o.skuLabel} ({o.unitNetWeightKg} kg)
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            <optgroup label="Bao chuẩn (theo kg)">
+                              {baoGroup.map((o) => (
+                                <option key={o.skuLabel} value={o.skuLabel}>
+                                  {o.skuLabel}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="Thùng chuẩn (theo kg)">
+                              {thungGroup.map((o) => (
+                                <option key={o.skuLabel} value={o.skuLabel}>
+                                  {o.skuLabel}
+                                </option>
+                              ))}
+                            </optgroup>
+                            {catalogGroup.length > 0 && (
+                              <optgroup label="Danh mục sản phẩm VietArgo">
+                                {catalogGroup.map((o) => (
+                                  <option key={o.skuLabel} value={o.skuLabel}>
+                                    {o.skuLabel} ({o.unitNetWeightKg} kg)
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            <option value={CUSTOM_SENTINEL}>+ Nhập tên loại khác...</option>
+                          </select>
+                        )}
+                      </div>
 
-                    <div className="col-span-3 sm:col-span-2">
-                      <input
-                        type="number"
-                        min={0}
-                        value={entry.qty}
-                        onChange={(e) =>
-                          setRows((prev) =>
-                            prev.map((r, i) =>
-                              i === rowPos
-                                ? {
-                                    ...r,
-                                    entries: r.entries.map((en, j) =>
-                                      j === eIdx ? { ...en, qty: Number(e.target.value) || 0 } : en
-                                    ),
-                                  }
-                                : r
-                            )
-                          )
-                        }
-                        placeholder="SL"
-                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-right font-mono text-xs font-bold"
-                      />
-                    </div>
-
-                    <div className="col-span-3 flex items-center gap-1 sm:col-span-3">
-                      <input
-                        type="number"
-                        step="any"
-                        min={0}
-                        value={entry.unitNetWeightKg}
+                      {/* Placement Mode */}
+                      <select
+                        value={entry.placement}
                         onChange={(e) =>
                           setRows((prev) =>
                             prev.map((r, i) =>
@@ -487,7 +601,7 @@ export function Tab4LoadingLog({
                                     ...r,
                                     entries: r.entries.map((en, j) =>
                                       j === eIdx
-                                        ? { ...en, unitNetWeightKg: Number(e.target.value) || 0 }
+                                        ? { ...en, placement: e.target.value as RowPlacementMode }
                                         : en
                                     ),
                                   }
@@ -495,40 +609,110 @@ export function Tab4LoadingLog({
                             )
                           )
                         }
-                        placeholder="kg/bao"
-                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-right font-mono text-xs"
-                      />
-                      <span className="shrink-0 text-[10px] text-slate-500">kg</span>
-                      {row.entries.length > 1 && (
+                        className="col-span-6 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold sm:col-span-3"
+                      >
+                        {(Object.keys(PLACEMENT_LABELS) as RowPlacementMode[]).map((mode) => (
+                          <option key={mode} value={mode}>
+                            {PLACEMENT_LABELS[mode]}
+                          </option>
+                        ))}
+                      </select>
+
+                      {/* Quantity + Quick +10 / +50 buttons */}
+                      <div className="col-span-6 flex items-center gap-1 sm:col-span-3">
+                        <CleanNumberInput
+                          value={entry.qty}
+                          onChange={(val) =>
+                            setRows((prev) =>
+                              prev.map((r, i) =>
+                                i === rowPos
+                                  ? {
+                                      ...r,
+                                      entries: r.entries.map((en, j) =>
+                                        j === eIdx ? { ...en, qty: val } : en
+                                      ),
+                                    }
+                                  : r
+                              )
+                            )
+                          }
+                          className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-right font-mono text-xs font-bold"
+                        />
                         <button
                           type="button"
                           onClick={() =>
                             setRows((prev) =>
                               prev.map((r, i) =>
                                 i === rowPos
-                                  ? { ...r, entries: r.entries.filter((_, j) => j !== eIdx) }
+                                  ? {
+                                      ...r,
+                                      entries: r.entries.map((en, j) =>
+                                        j === eIdx ? { ...en, qty: en.qty + 10 } : en
+                                      ),
+                                    }
                                   : r
                               )
                             )
                           }
-                          className="text-red-500 hover:text-red-700"
+                          className="shrink-0 rounded bg-stone-200 px-1.5 py-1 text-[10px] font-bold text-slate-700 hover:bg-stone-300"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          +10
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRows((prev) =>
+                              prev.map((r, i) =>
+                                i === rowPos
+                                  ? {
+                                      ...r,
+                                      entries: r.entries.map((en, j) =>
+                                        j === eIdx ? { ...en, qty: en.qty + 50 } : en
+                                      ),
+                                    }
+                                  : r
+                              )
+                            )
+                          }
+                          className="shrink-0 rounded bg-stone-200 px-1.5 py-1 text-[10px] font-bold text-slate-700 hover:bg-stone-300"
+                        >
+                          +50
+                        </button>
+                      </div>
+
+                      {/* Weight Summary (Auto-filled from Bao/Thùng kg) */}
+                      <div className="col-span-12 flex items-center justify-end gap-1.5 sm:col-span-2">
+                        <span className="font-mono text-[11px] font-semibold text-[#217d3d]">
+                          {Math.round(entry.qty * entry.unitNetWeightKg).toLocaleString("vi-VN")} kg
+                        </span>
+                        {row.entries.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === rowPos
+                                    ? {
+                                        ...r,
+                                        entries: r.entries.filter((_, j) => j !== eIdx),
+                                      }
+                                    : r
+                                )
+                              )
+                            }
+                            className="text-red-500 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))
         )}
-
-        <datalist id={`sku-list-${containerId}`}>
-          {skuOptions.map((o) => (
-            <option key={o.skuLabel} value={o.skuLabel} />
-          ))}
-        </datalist>
       </div>
     </div>
   );
