@@ -20,17 +20,23 @@ interface ActualRowLoading3DProps {
   heightClass?: string;
 }
 
+/**
+ * Reuses the realistic industrial 3D container styling (wooden floor deck,
+ * corrugated steel front/side walls, open rear doors with locking bars, studio
+ * lighting) from Container3DViewer — without redundant text overlays since the
+ * open rear doors make Front vs. Door orientation immediately obvious.
+ */
 export function ActualRowLoading3D({
   containerType,
   charcoalNylonWrap = false,
   rows,
   autoPrintSnapshot = false,
-  heightClass = "h-[260px]",
+  heightClass = "h-[280px]",
 }: ActualRowLoading3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [snapshotUrl, setSnapshotUrl] = useState<string | null>(null);
-  const [yawDeg, setYawDeg] = useState(-34);
-  const [pitchDeg, setPitchDeg] = useState(22);
+  const [yawDeg, setYawDeg] = useState(-38);
+  const [pitchDeg, setPitchDeg] = useState(21);
 
   const built = useMemo(
     () =>
@@ -42,7 +48,6 @@ export function ActualRowLoading3D({
     [containerType, charcoalNylonWrap, rows]
   );
 
-  // Build unique SKU legend matching 100% of block colors
   const skuLegend = useMemo(() => {
     const map = new Map<string, { colorHex: string; qty: number; netKg: number }>();
     for (const b of built.blocks) {
@@ -60,25 +65,24 @@ export function ActualRowLoading3D({
     const host = hostRef.current;
     if (!host) return;
 
-    const width = autoPrintSnapshot ? 1100 : Math.max(320, host.clientWidth || 640);
-    const height = autoPrintSnapshot ? 380 : Math.max(220, host.clientHeight || 260);
+    const width = autoPrintSnapshot ? 1200 : Math.max(320, host.clientWidth || 680);
+    const height = autoPrintSnapshot ? 420 : Math.max(240, host.clientHeight || 280);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#f8fafc");
+    scene.background = new THREE.Color("#f6f4ef");
 
     const { lengthMm, widthMm, heightMm } = built.containerDims;
-    const scale = 1 / 1000; // meters
+    const scale = 1 / 1000;
     const L = lengthMm * scale;
     const W = widthMm * scale;
     const H = heightMm * scale;
-    const usableH = built.usableHeightMm * scale;
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
-    const radius = Math.max(L, W, H) * 1.18;
+    const radius = Math.max(L, W, H) * 1.15;
     const yaw = (yawDeg * Math.PI) / 180;
     const pitch = (pitchDeg * Math.PI) / 180;
     camera.position.set(
-      L * 0.5 + radius * Math.cos(pitch) * Math.sin(yaw),
+      L * 0.52 + radius * Math.cos(pitch) * Math.sin(yaw),
       H * 0.55 + radius * Math.sin(pitch),
       W * 0.5 + radius * Math.cos(pitch) * Math.cos(yaw)
     );
@@ -91,85 +95,148 @@ export function ActualRowLoading3D({
     renderer.setPixelRatio(autoPrintSnapshot ? 2 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.78);
-    scene.add(ambient);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
-    dirLight.position.set(L * 0.8, H * 2.5, W * 2.2);
-    scene.add(dirLight);
-    const fillLight = new THREE.DirectionalLight(0xffffff, 0.3);
-    fillLight.position.set(-L * 0.5, H * 1.2, -W * 1.5);
-    scene.add(fillLight);
+    const disposables: { dispose: () => void }[] = [];
+    const track = <T extends { dispose: () => void }>(obj: T): T => {
+      disposables.push(obj);
+      return obj;
+    };
 
-    // Container floor
-    const floorGeo = new THREE.BoxGeometry(L, 0.04, W);
-    const floorMat = new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.9 });
+    // Studio lighting matching Container3DViewer
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.95));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    keyLight.position.set(L * 0.9, H * 2.8, W * 2.4);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.35);
+    rimLight.position.set(-L * 0.6, H * 1.5, -W * 1.6);
+    scene.add(rimLight);
+
+    // 1. Industrial Wooden Container Floor Deck
+    const floorGeo = track(new THREE.BoxGeometry(L + 0.08, 0.08, W + 0.08));
+    const floorMat = track(
+      new THREE.MeshStandardMaterial({ color: "#b68b5d", roughness: 0.88 })
+    );
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-    floorMesh.position.set(L / 2, -0.02, W / 2);
+    floorMesh.position.set(L / 2, -0.04, W / 2);
     scene.add(floorMesh);
 
-    // Container outer wireframe
-    const boxGeo = new THREE.BoxGeometry(L, H, W);
-    const edges = new THREE.EdgesGeometry(boxGeo);
-    const lineMat = new THREE.LineBasicMaterial({ color: "#0d1b2a" });
-    const frame = new THREE.LineSegments(edges, lineMat);
-    frame.position.set(L / 2, H / 2, W / 2);
-    scene.add(frame);
-
-    // Front wall indicator panel (Đầu cont — green tint)
-    const frontGeo = new THREE.PlaneGeometry(W, H);
-    const frontMat = new THREE.MeshBasicMaterial({
-      color: "#217d3d",
-      transparent: true,
-      opacity: 0.12,
-      side: THREE.DoubleSide,
-    });
-    const frontWall = new THREE.Mesh(frontGeo, frontMat);
-    frontWall.rotation.y = Math.PI / 2;
-    frontWall.position.set(0.005, H / 2, W / 2);
-    scene.add(frontWall);
-
-    // Charcoal -20cm nylon ceiling guide
-    if (charcoalNylonWrap && usableH < H - 0.05) {
-      const ceilGeo = new THREE.PlaneGeometry(L, W);
-      const ceilMat = new THREE.MeshBasicMaterial({
-        color: "#f26b1d",
+    // 2. Corrugated Steel Shell (Front closed wall + Back side wall translucent green-slate)
+    const wallMat = track(
+      new THREE.MeshStandardMaterial({
+        color: "#1f5e28",
+        roughness: 0.65,
+        metalness: 0.25,
         transparent: true,
-        opacity: 0.1,
+        opacity: 0.22,
         side: THREE.DoubleSide,
-      });
-      const ceilPlane = new THREE.Mesh(ceilGeo, ceilMat);
-      ceilPlane.rotation.x = Math.PI / 2;
-      ceilPlane.position.set(L / 2, usableH, W / 2);
-      scene.add(ceilPlane);
+      })
+    );
+
+    // Closed Front Wall (x = 0)
+    const frontGeo = track(new THREE.BoxGeometry(0.05, H, W + 0.06));
+    const frontSolidMat = track(
+      new THREE.MeshStandardMaterial({
+        color: "#1f5e28",
+        roughness: 0.6,
+        metalness: 0.3,
+        transparent: true,
+        opacity: 0.72,
+      })
+    );
+    const frontMesh = new THREE.Mesh(frontGeo, frontSolidMat);
+    frontMesh.position.set(-0.025, H / 2, W / 2);
+    scene.add(frontMesh);
+
+    // Back Side Wall (z = 0) with vertical ribs for corrugated steel realism
+    const backWallGeo = track(new THREE.PlaneGeometry(L, H));
+    const backWall = new THREE.Mesh(backWallGeo, wallMat);
+    backWall.position.set(L / 2, H / 2, -0.01);
+    scene.add(backWall);
+
+    const ribGeo = track(new THREE.BoxGeometry(0.04, H, 0.03));
+    const ribMat = track(
+      new THREE.MeshStandardMaterial({
+        color: "#184c20",
+        transparent: true,
+        opacity: 0.35,
+      })
+    );
+    const ribCount = Math.max(8, Math.floor(L * 2));
+    for (let i = 1; i < ribCount; i++) {
+      const rib = new THREE.Mesh(ribGeo, ribMat);
+      rib.position.set((L / ribCount) * i, H / 2, -0.02);
+      scene.add(rib);
     }
 
-    // Actual Row-by-Row Blocks
-    const blockGeos: THREE.BufferGeometry[] = [];
-    const blockMats: THREE.Material[] = [];
+    // Steel structural corner posts & top rails (frame)
+    const frameGeo = track(new THREE.BoxGeometry(L + 0.06, H + 0.04, W + 0.06));
+    const frameEdges = track(new THREE.EdgesGeometry(frameGeo));
+    const frameMat = track(new THREE.LineBasicMaterial({ color: "#143d1a" }));
+    const frameLines = new THREE.LineSegments(frameEdges, frameMat);
+    frameLines.position.set(L / 2, H / 2, W / 2);
+    scene.add(frameLines);
 
-    for (const b of built.blocks) {
-      const geo = new THREE.BoxGeometry(
-        b.lengthMm * scale,
-        b.heightMm * scale,
-        b.widthMm * scale
-      );
-      const mat = new THREE.MeshStandardMaterial({
-        color: b.colorHex,
+    // 3. Open Rear Container Doors at x = L (makes Door End unmistakably obvious!)
+    const doorW = W / 2 - 0.02;
+    const doorGeo = track(new THREE.BoxGeometry(0.04, H, doorW));
+    const doorMat = track(
+      new THREE.MeshStandardMaterial({
+        color: "#1f5e28",
         roughness: 0.55,
-        metalness: 0.05,
-      });
+        metalness: 0.3,
+        transparent: true,
+        opacity: 0.78,
+      })
+    );
+    const lockBarGeo = track(new THREE.CylinderGeometry(0.018, 0.018, H * 0.92, 8));
+    const lockBarMat = track(
+      new THREE.MeshStandardMaterial({ color: "#cbd5e1", metalness: 0.8, roughness: 0.25 })
+    );
+
+    // Left rear door swung open outward
+    const leftDoorGroup = new THREE.Group();
+    leftDoorGroup.position.set(L, H / 2, 0);
+    leftDoorGroup.rotation.y = -Math.PI * 0.62;
+    const leftDoor = new THREE.Mesh(doorGeo, doorMat);
+    leftDoor.position.set(0, 0, doorW / 2);
+    leftDoorGroup.add(leftDoor);
+    const leftBar = new THREE.Mesh(lockBarGeo, lockBarMat);
+    leftBar.position.set(0.03, 0, doorW * 0.72);
+    leftDoorGroup.add(leftBar);
+    scene.add(leftDoorGroup);
+
+    // Right rear door swung open outward
+    const rightDoorGroup = new THREE.Group();
+    rightDoorGroup.position.set(L, H / 2, W);
+    rightDoorGroup.rotation.y = Math.PI * 0.62;
+    const rightDoor = new THREE.Mesh(doorGeo, doorMat);
+    rightDoor.position.set(0, 0, -doorW / 2);
+    rightDoorGroup.add(rightDoor);
+    const rightBar = new THREE.Mesh(lockBarGeo, lockBarMat);
+    rightBar.position.set(0.03, 0, -doorW * 0.72);
+    rightDoorGroup.add(rightBar);
+    scene.add(rightDoorGroup);
+
+    // 4. Actual Row-by-Row Cargo Blocks (matching 100% of SKU colors)
+    for (const b of built.blocks) {
+      const geo = track(
+        new THREE.BoxGeometry(b.lengthMm * scale, b.heightMm * scale, b.widthMm * scale)
+      );
+      const mat = track(
+        new THREE.MeshStandardMaterial({
+          color: b.colorHex,
+          roughness: 0.58,
+          metalness: 0.04,
+        })
+      );
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(b.x * scale, b.y * scale, b.z * scale);
       scene.add(mesh);
 
-      const bEdge = new THREE.EdgesGeometry(geo);
-      const bLineMat = new THREE.LineBasicMaterial({ color: "#ffffff" });
+      const bEdge = track(new THREE.EdgesGeometry(geo));
+      const bLineMat = track(new THREE.LineBasicMaterial({ color: "#ffffff" }));
       const bLines = new THREE.LineSegments(bEdge, bLineMat);
       bLines.position.copy(mesh.position);
       scene.add(bLines);
-
-      blockGeos.push(geo, bEdge);
-      blockMats.push(mat, bLineMat);
     }
 
     renderer.render(scene, camera);
@@ -178,7 +245,7 @@ export function ActualRowLoading3D({
       try {
         setSnapshotUrl(renderer.domElement.toDataURL("image/png"));
       } catch {
-        // ignore canvas export error
+        // ignore
       }
     } else {
       host.innerHTML = "";
@@ -189,34 +256,25 @@ export function ActualRowLoading3D({
     }
 
     return () => {
-      floorGeo.dispose();
-      floorMat.dispose();
-      boxGeo.dispose();
-      edges.dispose();
-      lineMat.dispose();
-      frontGeo.dispose();
-      frontMat.dispose();
-      blockGeos.forEach((g) => g.dispose());
-      blockMats.forEach((m) => m.dispose());
+      disposables.forEach((d) => d.dispose());
       renderer.dispose();
     };
-  }, [built, charcoalNylonWrap, autoPrintSnapshot, yawDeg, pitchDeg]);
+  }, [built, autoPrintSnapshot, yawDeg, pitchDeg]);
 
   return (
     <div className="space-y-2 rounded-xl border border-[#e9e2d5] bg-white p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="font-bold text-[#0d1b2a]">
-          Mô hình 3D Thực đóng theo từng Hàng ({containerType} · {built.totalRows} hàng ·{" "}
+          Mô hình 3D Thực đóng ({containerType} · {built.totalRows} hàng ·{" "}
           {built.totalQty.toLocaleString("vi-VN")} kiện)
         </div>
         {!autoPrintSnapshot && (
-          <div className="flex items-center gap-2 text-[11px] text-slate-600">
-            <span>Góc nhìn:</span>
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
             <button
               type="button"
               onClick={() => {
-                setYawDeg(-34);
-                setPitchDeg(22);
+                setYawDeg(-38);
+                setPitchDeg(21);
               }}
               className="rounded border border-slate-200 px-2 py-0.5 hover:bg-slate-50"
             >
@@ -246,23 +304,17 @@ export function ActualRowLoading3D({
         )}
       </div>
 
-      {/* Canvas / Auto Print Snapshot */}
-      <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+      {/* Clean 3D Canvas / Auto Print Snapshot (NO redundant Đầu/Cửa overlay text) */}
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-[#f6f4ef]">
         {autoPrintSnapshot && snapshotUrl ? (
           <img
             src={snapshotUrl}
-            alt="Mô hình 3D thực đóng theo từng hàng"
+            alt="Mô hình 3D thực đóng container"
             className="h-auto w-full object-contain"
           />
         ) : (
           <div ref={hostRef} className={`w-full ${heightClass}`} />
         )}
-        <div className="pointer-events-none absolute bottom-1.5 left-2 rounded bg-[#217d3d]/90 px-2 py-0.5 text-[10px] font-bold text-white">
-          ← Đầu cont (Hàng 1)
-        </div>
-        <div className="pointer-events-none absolute bottom-1.5 right-2 rounded bg-[#0d1b2a]/85 px-2 py-0.5 text-[10px] font-bold text-white">
-          Cửa cont (Hàng cuối) →
-        </div>
       </div>
 
       {/* Color-coded SKU Legend */}

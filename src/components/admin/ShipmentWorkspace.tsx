@@ -26,6 +26,10 @@ import {
   type ContainerLoadingRowDto,
 } from "./Tab4LoadingLog";
 import {
+  MobilePhotoGallery,
+  type GalleryPhotoItem,
+} from "./MobilePhotoGallery";
+import {
   calculateShipmentCosting,
   type ChargeBasisType,
   type CostGroupType,
@@ -670,6 +674,109 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
         `Đã tối ưu WebP & thêm ${uploadedNew.length} ảnh hàng hóa. Bấm "Lưu đóng hàng thực tế" để ghi vào DB.`,
       );
     }
+  };
+
+  const handleRangePhotosUpload = async (
+    contIdx: number,
+    files: FileList,
+    minSlot: number,
+    maxSlot: number,
+    captionLabel?: string,
+  ) => {
+    const cont = containers[contIdx];
+    if (!cont || files.length === 0) return;
+
+    const usedSlots = new Set(
+      cont.photos
+        .filter((p) => p.slotIndex >= minSlot && p.slotIndex <= maxSlot)
+        .map((p) => p.slotIndex),
+    );
+    const uploadedList: ContainerPhotoRow[] = [];
+
+    setError(null);
+    try {
+      for (const file of Array.from(files)) {
+        let slot = minSlot;
+        while (usedSlots.has(slot) && slot <= maxSlot) slot++;
+        if (slot > maxSlot) break;
+        usedSlots.add(slot);
+
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("shipmentId", shipmentId);
+        formData.append("containerSeqNo", String(cont.seqNo));
+        formData.append("slotIndex", String(slot));
+
+        const upRes = await fetch("/api/media/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const upData = await upRes.json().catch(() => null);
+        if (!upRes.ok || !upData?.storageKey) {
+          throw new Error(upData?.error || "Không thể tải ảnh lên máy chủ");
+        }
+        uploadedList.push({
+          slotIndex: slot,
+          caption: captionLabel || `Ảnh #${slot - minSlot + 1}`,
+          storageKey: upData.storageKey,
+          url: upData.publicUrl,
+        });
+      }
+
+      if (uploadedList.length > 0) {
+        setContainers((prev) =>
+          prev.map((c, idx) =>
+            idx === contIdx
+              ? {
+                  ...c,
+                  photos: [...c.photos, ...uploadedList].sort(
+                    (a, b) => a.slotIndex - b.slotIndex,
+                  ),
+                }
+              : c,
+          ),
+        );
+        showToast(
+          `Đã nén WebP & tải lên ${uploadedList.length} ảnh. Bấm "Lưu đóng hàng thực tế" để ghi vào DB.`,
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Lỗi tải ảnh lên Cloudflare R2");
+    }
+  };
+
+  const handleReorderRangePhotos = (
+    contIdx: number,
+    nextOrdered: GalleryPhotoItem[],
+    minSlot: number,
+    maxSlot: number,
+  ) => {
+    setContainers((prev) =>
+      prev.map((c, idx) => {
+        if (idx !== contIdx) return c;
+        const others = c.photos.filter(
+          (p) => p.slotIndex < minSlot || p.slotIndex > maxSlot,
+        );
+        const reindexed = nextOrdered.map((p, i) => ({
+          ...p,
+          slotIndex: minSlot + i,
+        }));
+        return {
+          ...c,
+          photos: [...others, ...reindexed].sort((a, b) => a.slotIndex - b.slotIndex),
+        };
+      }),
+    );
+  };
+
+  const handleDeletePhotoSlot = (contIdx: number, slotIndex: number) => {
+    setContainers((prev) =>
+      prev.map((c, idx) =>
+        idx === contIdx
+          ? { ...c, photos: c.photos.filter((p) => p.slotIndex !== slotIndex) }
+          : c,
+      ),
+    );
   };
 
   const handleFetchLiveActualFx = async () => {
@@ -2539,31 +2646,83 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                       {c.loadItems.map((li, liIdx) => (
                         <tr key={liIdx}>
                           <td className="px-2 py-1">
-                            <input
-                              type="text"
-                              value={li.skuLabel}
-                              onChange={(e) =>
-                                setContainers((prev) =>
-                                  prev.map((item, idx) =>
-                                    idx === contIdx
-                                      ? {
-                                          ...item,
-                                          loadItems: item.loadItems.map(
-                                            (x, j) =>
-                                              j === liIdx
-                                                ? {
-                                                    ...x,
-                                                    skuLabel: e.target.value,
-                                                  }
-                                                : x,
-                                          ),
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                              className="w-36 rounded border border-[#d6cfc2] px-2 py-1"
-                            />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={li.skuLabel}
+                                onChange={(e) =>
+                                  setContainers((prev) =>
+                                    prev.map((item, idx) =>
+                                      idx === contIdx
+                                        ? {
+                                            ...item,
+                                            loadItems: item.loadItems.map(
+                                              (x, j) =>
+                                                j === liIdx
+                                                  ? {
+                                                      ...x,
+                                                      skuLabel: e.target.value,
+                                                    }
+                                                  : x,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                                className="w-36 rounded border border-[#d6cfc2] px-2 py-1"
+                              />
+                              {/* Optional Inline Cargo Photo Thumbnails + Camera Icon */}
+                              {c.photos
+                                .filter((p) => p.slotIndex >= 101 && p.caption === li.skuLabel)
+                                .map((ph) => (
+                                  <div key={ph.slotIndex} className="group relative h-8 w-8 shrink-0">
+                                    <img
+                                      src={ph.url}
+                                      alt={li.skuLabel}
+                                      onClick={() =>
+                                        setLightboxState({
+                                          images: [{ url: ph.url!, caption: li.skuLabel }],
+                                          index: 0,
+                                        })
+                                      }
+                                      className="h-8 w-8 cursor-zoom-in rounded border border-slate-300 object-cover"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePhotoSlot(contIdx, ph.slotIndex)}
+                                      className="absolute -right-1 -top-1 hidden rounded-full bg-red-600 px-1 text-[9px] font-bold text-white group-hover:block"
+                                      title="Xóa ảnh hàng hóa"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                ))}
+                              <label
+                                className="inline-flex cursor-pointer items-center justify-center rounded border border-[#cbe3d4] bg-[#eef7f1] p-1.5 text-[#217d3d] hover:bg-[#217d3d] hover:text-white"
+                                title="Chụp / thêm ảnh hàng hóa này (tùy chọn)"
+                              >
+                                <Camera className="h-3.5 w-3.5" />
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    if (e.target.files && e.target.files.length > 0) {
+                                      handleRangePhotosUpload(
+                                        contIdx,
+                                        e.target.files,
+                                        101,
+                                        199,
+                                        li.skuLabel,
+                                      );
+                                      e.target.value = "";
+                                    }
+                                  }}
+                                />
+                              </label>
+                            </div>
                           </td>
                           <td className="px-2 py-1 text-right">
                             <CleanNumberInput
@@ -2689,242 +2848,68 @@ export function ShipmentWorkspace({ shipmentId }: { shipmentId: string }) {
                 onSaved={() => loadShipment(false)}
               />
 
-              {/* Phase 11: Stage A — Before-Loading 9:16 Photos (Slots 11..16) */}
-              <div>
-                <div className="mb-2 text-xs font-bold text-slate-700">
-                  Giai đoạn 1 · Ảnh Trước khi đóng CONT (4–6 ảnh dọc 9:16 — cont trống, sàn, số cont, bạt, seal)
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                  {[11, 12, 13, 14, 15, 16].map((slot) => {
-                    const existing = c.photos.find((p) => p.slotIndex === slot);
-                    return (
-                      <div
-                        key={slot}
-                        className="flex flex-col items-center justify-between rounded-lg border-2 border-dashed border-[#d6cfc2] bg-[#fffbf6] p-2 text-center transition hover:border-[#217d3d]"
-                      >
-                        {existing?.url ? (
-                          <img
-                            src={existing.url}
-                            alt={PHOTO_SLOT_LABELS[slot]}
-                            onClick={() =>
-                              setLightboxState({
-                                images: [{ url: existing.url!, caption: PHOTO_SLOT_LABELS[slot] }],
-                                index: 0,
-                              })
-                            }
-                            className="mb-1.5 aspect-[9/16] w-full cursor-zoom-in rounded object-cover"
-                          />
-                        ) : (
-                          <div className="mb-1.5 flex aspect-[9/16] w-full items-center justify-center rounded bg-stone-100 px-1 text-[10px] font-semibold text-slate-500">
-                            {PHOTO_SLOT_LABELS[slot]}
-                          </div>
-                        )}
-                        <label className="w-full cursor-pointer text-[10px] font-bold text-[#217d3d] hover:underline">
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) handlePhotoUpload(contIdx, slot, file);
-                              e.currentTarget.value = "";
-                            }}
-                          />
-                          {existing ? "Đổi ảnh" : "+ Tải lên"}
-                        </label>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Stage B: 6-Slot After-Loading Photo Uploader with Lightbox Preview */}
-              <div>
-                <div className="mb-2 text-xs font-bold text-slate-700">
-                  Giai đoạn 2 · Bộ 6 ảnh Sau khi đóng Container (bấm ảnh để xem phóng to)
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {[1, 2, 3, 4, 5, 6].map((slot) => {
-                    const existing = c.photos.find((p) => p.slotIndex === slot);
-                    const contImages: LightboxImageItem[] = c.photos
-                      .filter((p) => Boolean(p.url))
-                      .map((p) => ({
-                        url: p.url!,
-                        caption: p.caption || PHOTO_SLOT_LABELS[p.slotIndex] || `Ảnh ${p.slotIndex}`,
-                      }));
-                    const currentLbIdx = existing?.url
-                      ? contImages.findIndex((img) => img.url === existing.url)
-                      : -1;
-
-                    return (
-                      <div
-                        key={slot}
-                        className="flex flex-col items-center justify-between rounded-lg border-2 border-dashed border-[#d6cfc2] bg-[#fffbf6] p-2.5 text-center transition hover:border-[#217d3d]"
-                      >
-                        {existing?.url ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (currentLbIdx >= 0) {
-                                setLightboxState({
-                                  images: contImages,
-                                  index: currentLbIdx,
-                                });
-                              }
-                            }}
-                            className="group relative mb-1.5 block w-full cursor-zoom-in overflow-hidden rounded"
-                            title="Bấm để xem phóng to"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={existing.url}
-                              alt={PHOTO_SLOT_LABELS[slot]}
-                              className="h-28 w-full rounded object-cover transition group-hover:brightness-90"
-                            />
-                            <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
-                              <ZoomIn className="h-3 w-3" /> Xem
-                            </span>
-                          </button>
-                        ) : (
-                          <label className="flex h-28 w-full cursor-pointer flex-col items-center justify-center rounded bg-white/60 text-slate-400 hover:text-[#217d3d]">
-                            <Upload className="mb-1 h-5 w-5" />
-                            <span className="text-[10px] font-semibold">
-                              Chọn ảnh
-                            </span>
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              className="sr-only"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) handlePhotoUpload(contIdx, slot, file);
-                              }}
-                            />
-                          </label>
-                        )}
-
-                        <div className="mt-1 flex w-full items-center justify-between gap-1.5">
-                          <span className="truncate text-[11px] font-bold text-[#0d1b2a]">
-                            {PHOTO_SLOT_LABELS[slot]}
-                          </span>
-                          <label className="shrink-0 cursor-pointer rounded border border-[#d6cfc2] bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:border-[#217d3d] hover:text-[#217d3d]">
-                            {existing ? "Đổi ảnh" : "Tải lên"}
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              className="sr-only"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) handlePhotoUpload(contIdx, slot, file);
-                              }}
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Additional Cargo Photos (1 or many photos of goods during loading, slotIndex >= 101) */}
-              <div className="border-t border-[#e9e2d5] pt-4">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-bold text-[#0d1b2a]">
-                      Ảnh hàng hóa chụp lúc đóng hàng (1 hoặc nhiều tấm)
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      Chụp cận cảnh bao bì, tem nhãn, chất lượng hàng hóa khi đóng vào Cont #{c.seqNo}.
-                    </div>
-                  </div>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#217d3d] bg-[#eef7f1] px-3 py-1.5 text-xs font-bold text-[#1f5c3a] transition hover:bg-[#217d3d] hover:text-white">
-                    <Upload className="h-3.5 w-3.5" />
-                    Thêm ảnh hàng hóa
-                    <input
-                      type="file"
-                      multiple
-                      accept="image/jpeg,image/png,image/webp"
-                      className="sr-only"
-                      onChange={(e) => {
-                        if (e.target.files && e.target.files.length > 0) {
-                          handleCargoPhotosUpload(contIdx, e.target.files);
-                          e.target.value = "";
-                        }
-                      }}
+              {/* Phase 11.1: Mobile-First Flexible Photo Galleries (0..10 Before & 0..10 After) */}
+              {(() => {
+                const beforePhotos = c.photos.filter(
+                  (p) => p.slotIndex >= 11 && p.slotIndex <= 20,
+                );
+                const afterPhotos = c.photos.filter(
+                  (p) => p.slotIndex >= 1 && p.slotIndex <= 10,
+                );
+                return (
+                  <div className="space-y-4">
+                    <MobilePhotoGallery
+                      title="Giai đoạn 1 · Ảnh Trước khi đóng CONT"
+                      subtitle="Upload tự do (tối đa 10 ảnh), hỗ trợ chụp trực tiếp bằng điện thoại, kéo thả hoặc bấm ← / → để đổi vị trí."
+                      photos={beforePhotos}
+                      maxPhotos={10}
+                      onAddFiles={(files) =>
+                        handleRangePhotosUpload(contIdx, files, 11, 20)
+                      }
+                      onReorder={(next) =>
+                        handleReorderRangePhotos(contIdx, next, 11, 20)
+                      }
+                      onDelete={(slot) => handleDeletePhotoSlot(contIdx, slot)}
+                      onPreview={(idx) =>
+                        setLightboxState({
+                          images: beforePhotos
+                            .filter((p) => Boolean(p.url))
+                            .map((p, i) => ({
+                              url: p.url!,
+                              caption: p.caption || `Trước đóng #${i + 1}`,
+                            })),
+                          index: idx,
+                        })
+                      }
                     />
-                  </label>
-                </div>
 
-                {(() => {
-                  const cargoPhotos = c.photos.filter((p) => p.slotIndex >= 101);
-                  if (cargoPhotos.length === 0) {
-                    return (
-                      <div className="rounded-lg border border-dashed border-[#d6cfc2] bg-[#fffbf6]/60 p-4 text-center text-xs text-slate-400">
-                        Chưa có ảnh hàng hóa nào — bấm &ldquo;Thêm ảnh hàng hóa&rdquo; để chọn 1 hoặc nhiều tấm.
-                      </div>
-                    );
-                  }
-                  const cargoLbImages: LightboxImageItem[] = cargoPhotos
-                    .filter((p) => Boolean(p.url))
-                    .map((p, i) => ({
-                      url: p.url!,
-                      caption: p.caption || `Ảnh hàng hóa #${i + 1}`,
-                    }));
-                  return (
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                      {cargoPhotos.map((ph, i) => (
-                        <div
-                          key={ph.slotIndex}
-                          className="group relative overflow-hidden rounded-lg border border-[#e9e2d5] bg-white"
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setLightboxState({
-                                images: cargoLbImages,
-                                index: i,
-                              })
-                            }
-                            className="block w-full cursor-zoom-in"
-                            title="Bấm để xem phóng to"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={ph.url}
-                              alt={ph.caption || `Ảnh hàng hóa #${i + 1}`}
-                              className="h-28 w-full object-cover transition group-hover:brightness-90"
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setContainers((prev) =>
-                                prev.map((item, idx) =>
-                                  idx === contIdx
-                                    ? {
-                                        ...item,
-                                        photos: item.photos.filter(
-                                          (x) => x.slotIndex !== ph.slotIndex,
-                                        ),
-                                      }
-                                    : item,
-                                ),
-                              )
-                            }
-                            title="Xóa ảnh này"
-                            className="absolute right-1.5 top-1.5 rounded-full bg-black/65 p-1 text-white hover:bg-red-600"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                          <div className="truncate bg-stone-50 px-2 py-1 text-center text-[10px] font-semibold text-slate-700">
-                            {ph.caption || `Ảnh hàng hóa #${i + 1}`}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
+                    <MobilePhotoGallery
+                      title="Giai đoạn 2 · Ảnh Sau khi đóng CONT & Niêm phong"
+                      subtitle="Upload tự do (tối đa 10 ảnh), hỗ trợ chụp trực tiếp bằng điện thoại, kéo thả hoặc bấm ← / → để đổi vị trí."
+                      photos={afterPhotos}
+                      maxPhotos={10}
+                      onAddFiles={(files) =>
+                        handleRangePhotosUpload(contIdx, files, 1, 10)
+                      }
+                      onReorder={(next) =>
+                        handleReorderRangePhotos(contIdx, next, 1, 10)
+                      }
+                      onDelete={(slot) => handleDeletePhotoSlot(contIdx, slot)}
+                      onPreview={(idx) =>
+                        setLightboxState({
+                          images: afterPhotos
+                            .filter((p) => Boolean(p.url))
+                            .map((p, i) => ({
+                              url: p.url!,
+                              caption: p.caption || `Sau đóng #${i + 1}`,
+                            })),
+                          index: idx,
+                        })
+                      }
+                    />
+                  </div>
+                );
+              })()}
             </div>
           ))}
 

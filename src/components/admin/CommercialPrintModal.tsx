@@ -324,11 +324,11 @@ export function CommercialPrintModal({
                   </div>
                   <div className="p-2">
                     <div className="font-bold">DOCUMENTS REQUIRED</div>
-                    <div className="mt-0.5 space-y-0.5 text-[10px]">
+                    <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px]">
                       {checkedDocs.map((item, idx) => (
-                        <div key={item.key}>
+                        <span key={item.key} className="whitespace-nowrap">
                           {idx + 1}. {item.label}
-                        </div>
+                        </span>
                       ))}
                     </div>
                   </div>

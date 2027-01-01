@@ -17,7 +17,8 @@ import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
 import {
   DEFAULT_POL,
-  EXPORT_INCOTERM_OPTIONS,
+  EXPORT_INCOTERM_GROUPS,
+  getIncotermGroupId,
   resolveIncotermsLogistics,
 } from "@/lib/commercial/incoterms";
 import { calculateCommercialTotals } from "@/lib/commercial/deposit-calculator";
@@ -1250,18 +1251,46 @@ export function CommercialWorkspace() {
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="sm:col-span-2">
+                <div className="space-y-2 sm:col-span-2">
                   <select
-                    value={incoterm}
-                    onChange={(e) => setIncoterm(e.target.value)}
+                    value={getIncotermGroupId(incoterm)}
+                    onChange={(e) => {
+                      const grp = EXPORT_INCOTERM_GROUPS.find((g) => g.id === e.target.value);
+                      if (grp) setIncoterm(grp.defaultCode);
+                    }}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
                   >
-                    {EXPORT_INCOTERM_OPTIONS.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.labelVi}
+                    {EXPORT_INCOTERM_GROUPS.map((grp) => (
+                      <option key={grp.id} value={grp.id}>
+                        {grp.labelVi}
                       </option>
                     ))}
                   </select>
+                  {(() => {
+                    const activeGrp = EXPORT_INCOTERM_GROUPS.find(
+                      (g) => g.id === getIncotermGroupId(incoterm)
+                    );
+                    if (!activeGrp?.variants) return null;
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="text-slate-500">Nhãn in trên chứng từ:</span>
+                        {activeGrp.variants.map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            onClick={() => setIncoterm(v)}
+                            className={`rounded-md border px-2 py-0.5 font-bold ${
+                              incoterm === v
+                                ? "border-[#217d3d] bg-[#eef7f1] text-[#217d3d]"
+                                : "border-slate-200 bg-white text-slate-600"
+                            }`}
+                          >
+                            {v}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div>
                   <label className="mb-0.5 block text-[11px] font-semibold text-slate-700">

@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { CopyPlus, Plus, Save, Trash2, Truck } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { CopyPlus, History, Plus, Save, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { CleanNumberInput } from "@/components/ui/NumericInputs";
 import {
@@ -89,7 +89,31 @@ export function Tab4LoadingLog({
   const [truckPlate, setTruckPlate] = useState(initialTruckPlate);
   const [driverName, setDriverName] = useState(initialDriverName);
   const [driverPhone, setDriverPhone] = useState(initialDriverPhone);
-  const [supervisorName, setSupervisorName] = useState(initialSupervisorName);
+  const [activityLogs, setActivityLogs] = useState<
+    { id: string; action: string; actorName: string; actorRole: string | null; createdAt: string; metadata?: Record<string, unknown> }[]
+  >([]);
+  const [showActivity, setShowActivity] = useState(false);
+
+  const loadActivity = async () => {
+    const res = await apiFetch<{
+      logs: {
+        id: string;
+        action: string;
+        actorName: string;
+        actorRole: string | null;
+        createdAt: string;
+        metadata?: Record<string, unknown>;
+      }[];
+    }>(`/api/admin/shipments/${shipmentId}/activity`);
+    if (res.ok && res.data?.logs) {
+      setActivityLogs(res.data.logs);
+    }
+  };
+
+  useEffect(() => {
+    loadActivity();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shipmentId]);
 
   const [rows, setRows] = useState<ActualLoadingRowInput[]>(() =>
     initialRows.length > 0
@@ -227,7 +251,6 @@ export function Tab4LoadingLog({
             truckPlate: truckPlate.trim() || null,
             driverName: driverName.trim() || null,
             driverPhone: driverPhone.trim() || null,
-            supervisorName: supervisorName.trim() || null,
             rows: rows.map((r) => ({
               rowIndex: r.rowIndex,
               positionNote: r.positionNote || null,
@@ -247,9 +270,9 @@ export function Tab4LoadingLog({
         return;
       }
       setMsg(
-        `Đã lưu Nhật ký đóng hàng Container #${containerSeqNo} (${rows.length} hàng) và tự động đồng bộ tổng sản lượng thực đóng.`
+        `Đã lưu Nhật ký đóng hàng Container #${containerSeqNo} (${rows.length} hàng) và ghi nhận lịch sử thao tác theo tài khoản đăng nhập.`
       );
-      await onSaved();
+      await Promise.all([onSaved(), loadActivity()]);
     } finally {
       setSaving(false);
     }
@@ -280,7 +303,7 @@ export function Tab4LoadingLog({
         </button>
       </div>
 
-      {/* Trip Header (Truck Plate, Driver, Staff Supervisor) */}
+      {/* Trip Header (Truck Plate, Driver + Auto-attributed Staff Badge — NO manual staff input) */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="mb-0.5 block text-[11px] font-semibold text-slate-600">
@@ -315,18 +338,58 @@ export function Tab4LoadingLog({
             className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
           />
         </div>
-        <div>
-          <label className="mb-0.5 block text-[11px] font-semibold text-slate-600">
-            Nhân viên giám sát phụ trách
-          </label>
-          <input
-            value={supervisorName}
-            onChange={(e) => setSupervisorName(e.target.value)}
-            placeholder="Tên nhân viên kho"
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-          />
+        <div className="flex flex-col justify-between rounded-lg border border-[#cbe3d4] bg-white px-2.5 py-1.5">
+          <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-[#217d3d]">
+            <ShieldCheck className="h-3 w-3" /> Giám sát (Tự ghi theo tài khoản)
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-xs font-bold text-[#0d1b2a]">
+              {initialSupervisorName || "Tự ghi khi lưu"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowActivity((v) => !v)}
+              className="inline-flex shrink-0 items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-200"
+            >
+              <History className="h-3 w-3" /> Log ({activityLogs.length})
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Collapsible Activity Audit Log */}
+      {showActivity && (
+        <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+          <div className="mb-2 font-bold text-[#0d1b2a]">
+            Lịch sử thao tác đóng CONT (Tự động ghi nhận theo tài khoản đăng nhập)
+          </div>
+          {activityLogs.length === 0 ? (
+            <div className="text-[11px] text-slate-500">Chưa có lịch sử thao tác nào.</div>
+          ) : (
+            <div className="max-h-44 space-y-1.5 overflow-y-auto">
+              {activityLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1 text-[11px]"
+                >
+                  <div>
+                    <strong className="text-[#217d3d]">{log.actorName}</strong>{" "}
+                    {log.actorRole && (
+                      <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {log.actorRole}
+                      </span>
+                    )}{" "}
+                    <span className="font-medium text-slate-700">· {log.action}</span>
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-500">
+                    {new Date(log.createdAt).toLocaleString("vi-VN")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Live Interactive 3D Model built strictly from Staff's actual rows */}
       <ActualRowLoading3D

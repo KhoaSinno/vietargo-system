@@ -29,7 +29,11 @@ export type SecurityAuditAction =
   | "VAULT_UPLOADED"
   | "VAULT_DOWNLOADED"
   | "VAULT_DELETED"
-  | "PACKAGING_LEDGER_UPDATED";
+  | "PACKAGING_LEDGER_UPDATED"
+  | "LOADING_LOG_SAVED"
+  | "ACTUALS_UPDATED"
+  | "PHOTO_DELETED"
+  | "PHOTO_REORDERED";
 
 const SENSITIVE_KEY_PATTERN = /(password|secret|token|cookie|authorization|key)/i;
 

@@ -266,6 +266,7 @@ model ContainerPhoto {
   containerId String
   container   ShipmentContainer @relation(fields: [containerId], references: [id], onDelete: Cascade)
   slotIndex   Int
+  loadItemId  String?
   caption     String?
   storageKey  String
   uploadedAt  DateTime          @default(now())

@@ -115,6 +115,66 @@ export const EXPORT_INCOTERM_OPTIONS: readonly IncotermOption[] = [
   },
 ] as const;
 
+export interface IncotermGroupChoice {
+  id: "FOB" | "CIF" | "CNF_GROUP" | "DDP" | "DP";
+  labelVi: string;
+  anchorHint: string;
+  defaultCode: ExportIncotermCode;
+  variants?: ExportIncotermCode[];
+}
+
+/**
+ * Exact 5-group Incoterms selector matching client's handwritten spec:
+ * 1. FOB -> Port of Loading
+ * 2. CIF -> Port of Discharge
+ * 3. CNF / C&F / CF -> Port of Discharge (grouped)
+ * 4. DDP -> Place of Delivery (free input, e.g. Dookki)
+ * 5. DP (or DAP) -> Place of Delivery (free input)
+ */
+export const EXPORT_INCOTERM_GROUPS: readonly IncotermGroupChoice[] = [
+  {
+    id: "FOB",
+    labelVi: "FOB (Port of Loading)",
+    anchorHint: "Cảng đi (Port of Loading)",
+    defaultCode: "FOB",
+  },
+  {
+    id: "CIF",
+    labelVi: "CIF (Port of Discharge — có bảo hiểm)",
+    anchorHint: "Cảng đến (Port of Discharge)",
+    defaultCode: "CIF",
+  },
+  {
+    id: "CNF_GROUP",
+    labelVi: "CNF / C&F / CF (Port of Discharge — không bảo hiểm)",
+    anchorHint: "Cảng đến (Port of Discharge)",
+    defaultCode: "CNF",
+    variants: ["CNF", "C&F", "CF"],
+  },
+  {
+    id: "DDP",
+    labelVi: "DDP (Place of Delivery — VietArgo đóng thuế NK)",
+    anchorHint: "Nơi giao hàng (Place of Delivery)",
+    defaultCode: "DDP",
+  },
+  {
+    id: "DP",
+    labelVi: "DP / DAP (Place of Delivery — khách đóng thuế NK)",
+    anchorHint: "Nơi giao hàng (Place of Delivery)",
+    defaultCode: "DP",
+    variants: ["DP", "DAP"],
+  },
+] as const;
+
+export function getIncotermGroupId(code: string): IncotermGroupChoice["id"] {
+  const upper = (code || "FOB").trim().toUpperCase();
+  if (upper === "CIF") return "CIF";
+  if (upper === "CNF" || upper === "C&F" || upper === "CF") return "CNF_GROUP";
+  if (upper === "DDP") return "DDP";
+  if (upper === "DP" || upper === "DAP") return "DP";
+  return "FOB";
+}
+
 export const DEFAULT_TBA_VALUE = "TBA";
 export const DEFAULT_POL = "HO CHI MINH PORT, VIETNAM";
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { logSecurityEvent } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
@@ -28,7 +29,6 @@ const saveLoadingLogSchema = z.object({
   truckPlate: z.string().trim().max(40).optional().nullable(),
   driverName: z.string().trim().max(120).optional().nullable(),
   driverPhone: z.string().trim().max(40).optional().nullable(),
-  supervisorName: z.string().trim().max(120).optional().nullable(),
   rows: z.array(loadingRowSchema),
 });
 
@@ -104,7 +104,8 @@ export async function PUT(
         truckPlate: d.truckPlate || null,
         driverName: d.driverName || null,
         driverPhone: d.driverPhone || null,
-        supervisorName: d.supervisorName || auth.session.fullName,
+        // Always auto-attribute to authenticated user (never manual free-text input)
+        supervisorName: auth.session.fullName,
         ...(container.loadingStartedAt ? {} : { loadingStartedAt: new Date() }),
       },
     });
@@ -161,6 +162,22 @@ export async function PUT(
         loadItems: true,
       },
     });
+  });
+
+  await logSecurityEvent({
+    action: "LOADING_LOG_SAVED",
+    actorId: auth.session.userId,
+    actorEmail: auth.session.email,
+    actorRole: auth.session.role,
+    targetType: "Shipment",
+    targetId: shipmentId,
+    request,
+    metadata: {
+      containerSeqNo: container.seqNo,
+      rowCount: d.rows.length,
+      totalActualQty: Array.from(skuAgg.values()).reduce((s, v) => s + v.qty, 0),
+      truckPlate: d.truckPlate || null,
+    },
   });
 
   revalidatePath(`/admin/shipments/${shipmentId}`);

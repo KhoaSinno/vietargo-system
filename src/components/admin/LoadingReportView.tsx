@@ -113,8 +113,8 @@ export function LoadingReportView({
         const grandQty = skuCols.reduce((s, [, v]) => s + v.totalQty, 0);
         const grandKg = skuCols.reduce((s, [, v]) => s + v.totalKg, 0);
 
-        const beforePhotos = cont.photos.filter((p) => p.slotIndex >= 11 && p.slotIndex <= 16);
-        const afterPhotos = cont.photos.filter((p) => p.slotIndex >= 1 && p.slotIndex <= 6);
+        const beforePhotos = cont.photos.filter((p) => p.slotIndex >= 11 && p.slotIndex <= 20);
+        const afterPhotos = cont.photos.filter((p) => p.slotIndex >= 1 && p.slotIndex <= 10);
         const cargoPhotos = cont.photos.filter((p) => p.slotIndex >= 101);
 
         return (
@@ -350,9 +350,9 @@ export function LoadingReportView({
               {beforePhotos.length > 0 && (
                 <div>
                   <div className="mb-1 text-[11px] font-bold text-slate-700">
-                    {isEn ? "A. Before Loading (Empty Container & Preparation)" : "A. Trước khi đóng CONT (4–6 ảnh)"}
+                    {isEn ? "A. Before Loading" : "A. Trước khi đóng CONT"} ({beforePhotos.length})
                   </div>
-                  <div className="grid grid-cols-3 gap-2 print:grid-cols-6">
+                  <div className="grid grid-cols-3 gap-2 print:grid-cols-5">
                     {beforePhotos.map((p) => (
                       <div
                         key={p.slotIndex}
@@ -377,9 +377,9 @@ export function LoadingReportView({
               {afterPhotos.length > 0 && (
                 <div>
                   <div className="mb-1 text-[11px] font-bold text-slate-700">
-                    {isEn ? "B. During & After Loading (6 Photos)" : "B. Sau khi đóng CONT & Niêm phong (6 ảnh)"}
+                    {isEn ? "B. After Loading & Seal" : "B. Sau khi đóng CONT & Niêm phong"} ({afterPhotos.length})
                   </div>
-                  <div className="grid grid-cols-3 gap-2 print:grid-cols-6">
+                  <div className="grid grid-cols-3 gap-2 print:grid-cols-5">
                     {afterPhotos.map((p) => (
                       <div
                         key={p.slotIndex}

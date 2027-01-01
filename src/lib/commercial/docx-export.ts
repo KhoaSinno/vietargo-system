@@ -286,11 +286,33 @@ export async function generateExportDocxBuffer(
     );
   }
 
-  // Checked-only Documents Required (compact layout inside Row 3 right cell)
+  // Checked-only Documents Required — inline horizontal flow left-to-right,
+  // keeping each "N. Label" atomic via non-breaking spaces so whole items wrap cleanly
   const rawDocs = Array.isArray(doc.requiredDocsJson)
     ? (doc.requiredDocsJson as unknown as RequiredDocItem[])
     : [];
   const checkedDocs = rawDocs.filter((item) => item && item.checked && item.label);
+
+  const inlineDocRuns: TextRun[] = [];
+  checkedDocs.forEach((item, idx) => {
+    const atomicText = `${idx + 1}.\u00A0${item.label.replace(/ /g, "\u00A0")}`;
+    inlineDocRuns.push(
+      new TextRun({
+        text: atomicText,
+        size: 15,
+        font: "Calibri",
+      })
+    );
+    if (idx < checkedDocs.length - 1) {
+      inlineDocRuns.push(
+        new TextRun({
+          text: "   ", // Normal breakable spaces between items so Word wraps cleanly between items
+          size: 15,
+          font: "Calibri",
+        })
+      );
+    }
+  });
 
   const docsReqParas: Paragraph[] = [
     new Paragraph({
@@ -298,18 +320,14 @@ export async function generateExportDocxBuffer(
         new TextRun({ text: "DOCUMENTS REQUIRED", bold: true, size: 17, font: "Calibri" }),
       ],
     }),
-    ...checkedDocs.map(
-      (item, idx) =>
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: `${idx + 1}. ${item.label}`,
-              size: 16,
-              font: "Calibri",
-            }),
-          ],
-        })
-    ),
+    ...(inlineDocRuns.length > 0
+      ? [
+          new Paragraph({
+            spacing: { before: 30, after: 0 },
+            children: inlineDocRuns,
+          }),
+        ]
+      : []),
   ];
 
   const mintCellOpts = {
