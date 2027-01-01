@@ -191,7 +191,7 @@ function solveBoundedWidthKnapsack(
 
   for (const i of selectedIdxs) {
     const opt = options[i];
-    let want = rawCounts[i];
+    const want = rawCounts[i];
     const availBoxes = remSku.get(opt.sku.id) || 0;
     const maxBySku = Math.floor(availBoxes / opt.boxesPerStrip);
     const maxByKg =

@@ -20,6 +20,7 @@ import {
   type PalletPlanResult,
 } from "@/engine/pallet-solver";
 import { computePalletUpsellAdvice } from "@/engine/pallet-upsell";
+import { fmt, fmtInt } from "@/lib/format";
 import { usePublicLang } from "@/components/PublicLangProvider";
 import type { ContainerTypeId, Unit } from "@/engine/types";
 import type { WorkerRequest, WorkerResponse } from "@/engine/worker";
@@ -40,17 +41,6 @@ const Pallet3DViewer = dynamic(
     loading: () => <ViewerSkeleton heightClass="h-[350px] sm:h-[400px]" />,
   },
 );
-
-function fmt(n: number, digits = 1): string {
-  return n.toLocaleString("vi-VN", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-}
-
-function fmtInt(n: number): string {
-  return Math.round(n).toLocaleString("vi-VN");
-}
 
 const DEFAULT_PALLET_INPUT: PalletPlanInput = {
   unit: "cm",

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { SessionPayload } from "@/lib/auth";
 import { ROLE_LABELS_VI } from "@/lib/rbac";
+import { apiFetch } from "@/lib/api-client";
 import { getAdminNavItems, type AdminNavIconKey } from "@/lib/admin-nav";
 
 const ICON_MAP: Record<AdminNavIconKey, React.ComponentType<{ className?: string }>> = {
@@ -38,7 +39,7 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
   const router = useRouter();
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await apiFetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
   };

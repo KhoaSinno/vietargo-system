@@ -2306,7 +2306,6 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
   const t0 = nowMs();
 
   let states: PackSingleContainerState[];
-  let remainingMap: Map<string, number>;
   let strategiesTried = 1;
   let winningStrategy = MULTI_START_STRATEGIES[0].id;
 
@@ -2330,13 +2329,11 @@ export function solveContainerPlan(input: ContainerPlanInput): ContainerPlanResu
     }
     const res = packSequence(manualSpecs, input, true);
     states = res.states;
-    remainingMap = res.remainingMap;
     strategiesTried = res.strategiesTried;
     winningStrategy = res.winningStrategy;
   } else {
     const res = selectAutoContainers(input, singleTypeCache);
     states = res.states;
-    remainingMap = res.remainingMap;
     strategiesTried = res.strategiesTried;
     winningStrategy = res.winningStrategy;
   }

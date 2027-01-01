@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Box, Layers, Package, ShieldCheck, Users } from "lucide-react";
+import { Box, Layers, Package, Users } from "lucide-react";
 import { getServerSession } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Copy, MapPin, Package, Pencil, Plus, RefreshCw, Ship, Trash2, Truck, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { CustomersTab } from "./CustomersTab";
 
 interface SupplierRow {
@@ -187,24 +188,42 @@ export function CatalogManager({
     }
   };
 
-  const deleteItem = async (
+  const [pendingDelete, setPendingDelete] = useState<{
+    entity: "supplier" | "shippingLine" | "location" | "productVariant";
+    id: string;
+    label: string;
+  } | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
+
+  const deleteItem = (
     entity: "supplier" | "shippingLine" | "location" | "productVariant",
     id: string,
     label: string,
   ) => {
-    if (!window.confirm(`Xác nhận xóa "${label}"?`)) return;
+    setPendingDelete({ entity, id, label });
+  };
+
+  const confirmDeleteItem = async () => {
+    if (!pendingDelete) return;
+    const { entity, id, label } = pendingDelete;
+    setDeletingItem(true);
     setMsg(null);
     setErrorMsg(null);
-    const res = await apiFetch("/api/admin/catalog", {
-      method: "DELETE",
-      body: JSON.stringify({ entity, id }),
-    });
-    if (res.ok) {
-      await loadData(false);
-      router.refresh();
-      setMsg(`Đã xóa "${label}".`);
-    } else {
-      setErrorMsg(res.error || "Không thể xóa mục này");
+    try {
+      const res = await apiFetch("/api/admin/catalog", {
+        method: "DELETE",
+        body: JSON.stringify({ entity, id }),
+      });
+      if (res.ok) {
+        await loadData(false);
+        router.refresh();
+        setMsg(`Đã xóa "${label}".`);
+      } else {
+        setErrorMsg(res.error || "Không thể xóa mục này");
+      }
+    } finally {
+      setDeletingItem(false);
+      setPendingDelete(null);
     }
   };
 
@@ -1211,6 +1230,16 @@ export function CatalogManager({
           )}
         </>
       )}
+
+      <ConfirmModal
+        open={Boolean(pendingDelete)}
+        title="Xác nhận xóa"
+        message={`Xác nhận xóa "${pendingDelete?.label ?? ""}"?`}
+        confirmLabel="Xóa"
+        loading={deletingItem}
+        onConfirm={confirmDeleteItem}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

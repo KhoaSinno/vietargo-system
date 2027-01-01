@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, ArrowDownCircle, History, Package, Plus, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 interface LedgerEntryRow {
   id: string;
@@ -134,24 +135,38 @@ export function PackagingInventoryManager() {
     }
   };
 
-  const handleDeleteSku = async (sku: PackagingSkuRow) => {
-    if (!confirm(`Xóa mã bao bì "${sku.skuCode} - ${sku.name}"?`)) return;
+  const [deletingSku, setDeletingSku] = useState<PackagingSkuRow | null>(null);
+  const [deletingSkuBusy, setDeletingSkuBusy] = useState(false);
+
+  const handleDeleteSku = (sku: PackagingSkuRow) => {
+    setDeletingSku(sku);
+  };
+
+  const confirmDeleteSku = async () => {
+    if (!deletingSku) return;
+    const sku = deletingSku;
+    setDeletingSkuBusy(true);
     setMsg(null);
     setErr(null);
-    const res = await apiFetch<{ pendingApproval?: boolean; message?: string }>(
-      `/api/admin/packaging/${sku.id}`,
-      { method: "DELETE" }
-    );
-    if (!res.ok) {
-      setErr(res.error || "Không thể xóa mã bao bì.");
-      return;
+    try {
+      const res = await apiFetch<{ pendingApproval?: boolean; message?: string }>(
+        `/api/admin/packaging/${sku.id}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        setErr(res.error || "Không thể xóa mã bao bì.");
+        return;
+      }
+      if (res.data?.pendingApproval) {
+        setMsg(res.data.message || "Đã gửi yêu cầu duyệt xóa cho Admin.");
+        return;
+      }
+      setMsg(`Đã xóa "${sku.skuCode}".`);
+      await load();
+    } finally {
+      setDeletingSkuBusy(false);
+      setDeletingSku(null);
     }
-    if (res.data?.pendingApproval) {
-      setMsg(res.data.message || "Đã gửi yêu cầu duyệt xóa cho Admin.");
-      return;
-    }
-    setMsg(`Đã xóa "${sku.skuCode}".`);
-    await load();
   };
 
   return (
@@ -493,6 +508,16 @@ export function PackagingInventoryManager() {
           ))}
         </div>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(deletingSku)}
+        title="Xóa mã bao bì"
+        message={`Xóa mã bao bì "${deletingSku ? `${deletingSku.skuCode} - ${deletingSku.name}` : ""}"?`}
+        confirmLabel="Xóa"
+        loading={deletingSkuBusy}
+        onConfirm={confirmDeleteSku}
+        onCancel={() => setDeletingSku(null)}
+      />
     </div>
   );
 }

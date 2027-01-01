@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { apiFetch } from "@/lib/api-client";
+import { fmt, fmtInt } from "@/lib/format";
 import {
   CONTAINER_ORDER,
   CONTAINER_SPECS,
@@ -61,17 +62,6 @@ const Container3DViewer = dynamic(
     ),
   { ssr: false, loading: () => <ViewerSkeleton /> },
 );
-
-function fmt(n: number, digits = 1): string {
-  return n.toLocaleString("vi-VN", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-}
-
-function fmtInt(n: number): string {
-  return Math.round(n).toLocaleString("vi-VN");
-}
 
 function skuCardStyle(color: string): React.CSSProperties {
   return {
@@ -157,10 +147,9 @@ export function ContainerCalculator() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active && data?.user) setIsAuthed(true);
+    apiFetch<{ user?: unknown }>("/api/auth/me")
+      .then((res) => {
+        if (active && res.ok && res.data?.user) setIsAuthed(true);
       })
       .catch(() => {});
     return () => {

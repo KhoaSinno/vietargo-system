@@ -127,11 +127,6 @@ export function CommercialPrintModal({
 
   const cp = doc.counterpartySnapshot || ({} as CounterpartySnapshot);
   const issueDate = new Date(doc.issueDate);
-  const enDate = issueDate.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "2-digit",
-  });
   const vnDate = `ngày ${String(issueDate.getDate()).padStart(2, "0")} tháng ${String(issueDate.getMonth() + 1).padStart(2, "0")} năm ${issueDate.getFullYear()}`;
 
   const totalNum = Number(doc.totalAmount);

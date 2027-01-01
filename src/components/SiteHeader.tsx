@@ -19,13 +19,6 @@ const WORDPRESS_NAV_LINKS = [
   { label: "Contact Us", href: "https://vietargo.com/contact-us/" },
 ];
 
-const APP_TOOL_LINKS = [
-  { label: "Xếp Container", href: "/container-packing", icon: Box },
-  { label: "Xếp Pallet", href: "/pallet-packing", icon: Layers },
-  { label: "Tracking", href: "/tracking", icon: Ship },
-  { label: "Quản trị", href: "/admin", icon: ShieldCheck, accent: true },
-];
-
 export function SiteHeader() {
   const pathname = usePathname() || "";
   const [wpMenuOpen, setWpMenuOpen] = useState(false);

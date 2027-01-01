@@ -21,10 +21,9 @@ import {
   RefreshCw,
   Save,
   Trash2,
-  Upload,
-  ZoomIn,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { formatUsd as fmtUsd, formatVnd as fmtVnd } from "@/lib/format";
 import { DateInputVN } from "@/components/ui/DateInputVN";
 import {
   ImageLightbox,
@@ -109,27 +108,6 @@ const BEFORE_PHOTO_SLOT_LABELS: Record<number, string> = {
   15: "Trước 5 · Seal & Phiếu nhận",
   16: "Trước 6 · Góc kiểm tra khác",
 };
-
-const PHOTO_SLOT_LABELS: Record<number, string> = {
-  ...BEFORE_PHOTO_SLOT_LABELS,
-  1: "Ảnh 1 · Lót bạt / nilon",
-  2: "Ảnh 2 · Xếp lớp đầu",
-  3: "Ảnh 3 · Xếp giữa cont",
-  4: "Ảnh 4 · Đầy cửa cont",
-  5: "Ảnh 5 · Đóng cửa & Seal",
-  6: "Ảnh 6 · Biển số xe & Số cont",
-};
-
-function fmtVnd(n: number): string {
-  return Math.round(n).toLocaleString("vi-VN");
-}
-
-function fmtUsd(n: number): string {
-  return n.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
 
 type WorkspaceTab = "overview" | "factory" | "local" | "actuals";
 
@@ -630,118 +608,6 @@ export function ShipmentWorkspace({
     }
   };
 
-  const handlePhotoUpload = async (
-    contIdx: number,
-    slotIndex: number,
-    file: File,
-  ) => {
-    setError(null);
-    const cont = containers[contIdx];
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("shipmentId", shipmentId);
-      formData.append("containerSeqNo", String(cont.seqNo));
-      formData.append("slotIndex", String(slotIndex));
-
-      const uploadRes = await fetch("/api/media/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const uploadData = await uploadRes.json();
-      if (!uploadRes.ok) {
-        setError(uploadData.error || "Không thể tải ảnh lên hệ thống.");
-        return;
-      }
-
-      setContainers((prev) =>
-        prev.map((c, idx) => {
-          if (idx !== contIdx) return c;
-          const filtered = c.photos.filter((p) => p.slotIndex !== slotIndex);
-          return {
-            ...c,
-            photos: [
-              ...filtered,
-              {
-                slotIndex,
-                caption: PHOTO_SLOT_LABELS[slotIndex],
-                storageKey: uploadData.storageKey,
-                url: uploadData.publicUrl,
-              },
-            ].sort((a, b) => a.slotIndex - b.slotIndex),
-          };
-        }),
-      );
-      showToast(
-        `Đã tối ưu WebP & tải lên ${PHOTO_SLOT_LABELS[slotIndex] || `Ảnh hàng hóa`}. Bấm "Lưu đóng hàng thực tế" để ghi vào DB.`,
-      );
-    } catch {
-      setError("Lỗi khi tải ảnh lên hệ thống.");
-    }
-  };
-
-  const handleCargoPhotosUpload = async (contIdx: number, files: FileList) => {
-    setError(null);
-    const cont = containers[contIdx];
-    const usedSlots = new Set(cont.photos.map((p) => p.slotIndex));
-    let nextSlot = 101;
-    const uploadedNew: ContainerPhotoRow[] = [];
-
-    for (const file of Array.from(files)) {
-      while (usedSlots.has(nextSlot) && nextSlot <= 120) nextSlot++;
-      if (nextSlot > 120) {
-        setError("Mỗi container chỉ hỗ trợ tối đa 20 ảnh hàng hóa bổ sung.");
-        break;
-      }
-      const slot = nextSlot;
-      usedSlots.add(slot);
-
-      try {
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("shipmentId", shipmentId);
-        formData.append("containerSeqNo", String(cont.seqNo));
-        formData.append("slotIndex", String(slot));
-
-        const uploadRes = await fetch("/api/media/upload", {
-          method: "POST",
-          body: formData,
-        });
-        const uploadData = await uploadRes.json();
-        if (!uploadRes.ok) {
-          setError(uploadData.error || "Không thể tải ảnh hàng hóa.");
-          continue;
-        }
-        uploadedNew.push({
-          slotIndex: slot,
-          caption: `Ảnh hàng hóa #${slot - 100}`,
-          storageKey: uploadData.storageKey,
-          url: uploadData.publicUrl,
-        });
-      } catch {
-        setError("Lỗi mạng khi upload ảnh hàng hóa");
-      }
-    }
-
-    if (uploadedNew.length > 0) {
-      setContainers((prev) =>
-        prev.map((c, idx) =>
-          idx === contIdx
-            ? {
-                ...c,
-                photos: [...c.photos, ...uploadedNew].sort(
-                  (a, b) => a.slotIndex - b.slotIndex,
-                ),
-              }
-            : c,
-        ),
-      );
-      showToast(
-        `Đã tối ưu WebP & thêm ${uploadedNew.length} ảnh hàng hóa. Bấm "Lưu đóng hàng thực tế" để ghi vào DB.`,
-      );
-    }
-  };
-
   const handleRangePhotosUpload = async (
     contIdx: number,
     files: FileList,
@@ -773,19 +639,22 @@ export function ShipmentWorkspace({
         formData.append("containerSeqNo", String(cont.seqNo));
         formData.append("slotIndex", String(slot));
 
-        const upRes = await fetch("/api/media/upload", {
+        const upRes = await apiFetch<{
+          storageKey?: string;
+          publicUrl?: string;
+        }>("/api/media/upload", {
           method: "POST",
           body: formData,
+          timeoutMs: 45_000,
         });
-        const upData = await upRes.json().catch(() => null);
-        if (!upRes.ok || !upData?.storageKey) {
-          throw new Error(upData?.error || "Không thể tải ảnh lên máy chủ");
+        if (!upRes.ok || !upRes.data?.storageKey) {
+          throw new Error(upRes.error || "Không thể tải ảnh lên máy chủ");
         }
         uploadedList.push({
           slotIndex: slot,
           caption: captionLabel || `Ảnh #${slot - minSlot + 1}`,
-          storageKey: upData.storageKey,
-          url: upData.publicUrl,
+          storageKey: upRes.data.storageKey,
+          url: upRes.data.publicUrl,
         });
       }
 
@@ -850,12 +719,13 @@ export function ShipmentWorkspace({
   };
 
   const handleFetchLiveActualFx = async () => {
-    const res = await fetch("/api/admin/fx/latest?refresh=1");
-    if (res.ok) {
-      const data = await res.json();
-      setActualFxRate(String(data.rateVndPerUsd));
+    const res = await apiFetch<{ rateVndPerUsd: number; source: string }>(
+      "/api/admin/fx/latest?refresh=1",
+    );
+    if (res.ok && res.data) {
+      setActualFxRate(String(res.data.rateVndPerUsd));
       showToast(
-        `Đã lấy tỷ giá USD/VND mới nhất: ${fmtVnd(data.rateVndPerUsd)} (${data.source})`,
+        `Đã lấy tỷ giá USD/VND mới nhất: ${fmtVnd(res.data.rateVndPerUsd)} (${res.data.source})`,
       );
     }
   };

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 export interface BankAccountRow {
   id: string;
@@ -141,19 +142,33 @@ export function BankAccountsManager({
     }
   };
 
-  const handleDelete = async (b: BankAccountRow) => {
-    if (!confirm(`Xóa tài khoản "${b.label}"?`)) return;
+  const [deletingBank, setDeletingBank] = useState<BankAccountRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = (b: BankAccountRow) => {
+    setDeletingBank(b);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingBank) return;
+    const b = deletingBank;
+    setDeleting(true);
     setMsg(null);
     setError(null);
-    const res = await apiFetch(`/api/admin/banks/${b.id}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) {
-      setError(res.error || "Không thể xóa tài khoản.");
-      return;
+    try {
+      const res = await apiFetch(`/api/admin/banks/${b.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setError(res.error || "Không thể xóa tài khoản.");
+        return;
+      }
+      setMsg(`Đã xóa "${b.label}".`);
+      await onRefresh();
+    } finally {
+      setDeleting(false);
+      setDeletingBank(null);
     }
-    setMsg(`Đã xóa "${b.label}".`);
-    await onRefresh();
   };
 
   return (
@@ -430,6 +445,16 @@ export function BankAccountsManager({
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(deletingBank)}
+        title="Xóa tài khoản ngân hàng"
+        message={`Xác nhận xóa tài khoản "${deletingBank?.label ?? ""}"?`}
+        confirmLabel="Xóa"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingBank(null)}
+      />
     </div>
   );
 }

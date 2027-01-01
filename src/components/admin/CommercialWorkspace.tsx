@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import {
   DEFAULT_POL,
   EXPORT_INCOTERM_GROUPS,
@@ -705,17 +706,31 @@ export function CommercialWorkspace() {
     }
   };
 
-  const handleDeleteDoc = async (d: CommercialDocDto) => {
-    if (!confirm(`Xóa chứng từ "${d.docNumber}"?`)) return;
-    const res = await apiFetch(`/api/admin/commercial/${d.id}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) {
-      setErr(res.error || "Không thể xóa chứng từ.");
-      return;
+  const [deletingDoc, setDeletingDoc] = useState<CommercialDocDto | null>(null);
+  const [deletingDocBusy, setDeletingDocBusy] = useState(false);
+
+  const handleDeleteDoc = (d: CommercialDocDto) => {
+    setDeletingDoc(d);
+  };
+
+  const confirmDeleteDoc = async () => {
+    if (!deletingDoc) return;
+    const d = deletingDoc;
+    setDeletingDocBusy(true);
+    try {
+      const res = await apiFetch(`/api/admin/commercial/${d.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setErr(res.error || "Không thể xóa chứng từ.");
+        return;
+      }
+      setMsg(`Đã xóa ${d.docNumber}.`);
+      await loadAll(false);
+    } finally {
+      setDeletingDocBusy(false);
+      setDeletingDoc(null);
     }
-    setMsg(`Đã xóa ${d.docNumber}.`);
-    await loadAll(false);
   };
 
   const handleSaveCompany = async (e: React.FormEvent) => {
@@ -2165,6 +2180,16 @@ export function CommercialWorkspace() {
           onClose={() => setPreviewDoc(null)}
         />
       )}
+
+      <ConfirmModal
+        open={Boolean(deletingDoc)}
+        title="Xóa chứng từ"
+        message={`Xác nhận xóa chứng từ "${deletingDoc?.docNumber ?? ""}"?`}
+        confirmLabel="Xóa"
+        loading={deletingDocBusy}
+        onConfirm={confirmDeleteDoc}
+        onCancel={() => setDeletingDoc(null)}
+      />
     </div>
   );
 }

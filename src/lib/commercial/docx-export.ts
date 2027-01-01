@@ -27,6 +27,7 @@ import type {
   CompanyBankAccount,
   CompanyProfile,
 } from "@prisma/client";
+import { formatDateVN as formatDateDdMmYyyy } from "@/lib/format";
 import { isTbaValue, resolveIncotermsLogistics } from "./incoterms";
 import { formatUsdAmount, usdToEnglishWords } from "./number-to-words";
 import type {
@@ -60,12 +61,6 @@ function docTitleAndNoLabel(docType: string): { title: string; noLabel: string }
     default:
       return { title: "PRICE QUOTATION", noLabel: "QUOTATION No." };
   }
-}
-
-function formatDateDdMmYyyy(d: Date): string {
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
 function readTemplateAsset(filename: string): Buffer | null {

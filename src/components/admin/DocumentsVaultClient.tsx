@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 interface VaultDocRow {
   id: string;
@@ -143,24 +144,38 @@ export function DocumentsVaultClient() {
     }
   };
 
-  const handleDelete = async (d: VaultDocRow) => {
-    if (!confirm(`Xóa chứng từ "${d.title}" khỏi Kho chứng từ?`)) return;
+  const [deletingDoc, setDeletingDoc] = useState<VaultDocRow | null>(null);
+  const [deletingDocBusy, setDeletingDocBusy] = useState(false);
+
+  const handleDelete = (d: VaultDocRow) => {
+    setDeletingDoc(d);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingDoc) return;
+    const d = deletingDoc;
+    setDeletingDocBusy(true);
     setMsg(null);
     setErr(null);
-    const res = await apiFetch<{ pendingApproval?: boolean; message?: string }>(
-      `/api/admin/vault/${d.id}`,
-      { method: "DELETE" },
-    );
-    if (!res.ok) {
-      setErr(res.error || "Không thể xóa chứng từ.");
-      return;
+    try {
+      const res = await apiFetch<{ pendingApproval?: boolean; message?: string }>(
+        `/api/admin/vault/${d.id}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) {
+        setErr(res.error || "Không thể xóa chứng từ.");
+        return;
+      }
+      if (res.data?.pendingApproval) {
+        setMsg(res.data.message || "Đã gửi yêu cầu duyệt xóa cho Admin.");
+        return;
+      }
+      setMsg(`Đã xóa "${d.title}".`);
+      await load();
+    } finally {
+      setDeletingDocBusy(false);
+      setDeletingDoc(null);
     }
-    if (res.data?.pendingApproval) {
-      setMsg(res.data.message || "Đã gửi yêu cầu duyệt xóa cho Admin.");
-      return;
-    }
-    setMsg(`Đã xóa "${d.title}".`);
-    await load();
   };
 
   const catLabel = (code: string) =>
@@ -581,6 +596,16 @@ export function DocumentsVaultClient() {
           </div>
         )}
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(deletingDoc)}
+        title="Xóa chứng từ"
+        message={`Xóa chứng từ "${deletingDoc?.title ?? ""}" khỏi Kho chứng từ?`}
+        confirmLabel="Xóa"
+        loading={deletingDocBusy}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingDoc(null)}
+      />
     </div>
   );
 }

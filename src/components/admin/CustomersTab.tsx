@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Download, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 export interface CustomerRow {
   id: string;
@@ -162,17 +163,31 @@ export function CustomersTab() {
     }
   };
 
-  const handleDelete = async (c: CustomerRow) => {
-    if (!confirm(`Xóa khách hàng "${c.companyName}"?`)) return;
+  const [deletingCustomer, setDeletingCustomer] = useState<CustomerRow | null>(null);
+  const [deletingCustomerBusy, setDeletingCustomerBusy] = useState(false);
+
+  const handleDelete = (c: CustomerRow) => {
+    setDeletingCustomer(c);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingCustomer) return;
+    const c = deletingCustomer;
+    setDeletingCustomerBusy(true);
     setErr(null);
     setMsg(null);
-    const res = await apiFetch(`/api/admin/customers/${c.id}`, { method: "DELETE" });
-    if (!res.ok) {
-      setErr(res.error || "Không thể xóa khách hàng.");
-      return;
+    try {
+      const res = await apiFetch(`/api/admin/customers/${c.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setErr(res.error || "Không thể xóa khách hàng.");
+        return;
+      }
+      setMsg(`Đã xóa "${c.companyName}".`);
+      await loadCustomers();
+    } finally {
+      setDeletingCustomerBusy(false);
+      setDeletingCustomer(null);
     }
-    setMsg(`Đã xóa "${c.companyName}".`);
-    await loadCustomers();
   };
 
   const handleExportCsv = () => {
@@ -640,6 +655,16 @@ export function CustomersTab() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(deletingCustomer)}
+        title="Xóa khách hàng"
+        message={`Xác nhận xóa khách hàng "${deletingCustomer?.companyName ?? ""}"?`}
+        confirmLabel="Xóa"
+        loading={deletingCustomerBusy}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingCustomer(null)}
+      />
     </div>
   );
 }

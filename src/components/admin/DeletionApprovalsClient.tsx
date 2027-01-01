@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, Clock, ShieldAlert, X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { Modal } from "@/components/ui/Modal";
 
 interface DeletionRequestRow {
   id: string;
@@ -54,15 +55,21 @@ export function DeletionApprovalsClient() {
     load();
   }, []);
 
-  const handleDecision = async (req: DeletionRequestRow, action: "APPROVE" | "REJECT") => {
-    const confirmText =
-      action === "APPROVE"
-        ? `Xác nhận DUYỆT XÓA vĩnh viễn "${req.targetLabel}"? Hành động này không thể hoàn tác.`
-        : `Từ chối yêu cầu xóa "${req.targetLabel}"?`;
-    if (!confirm(confirmText)) return;
+  const [pendingDecision, setPendingDecision] = useState<{
+    req: DeletionRequestRow;
+    action: "APPROVE" | "REJECT";
+  } | null>(null);
+  const [rejectNote, setRejectNote] = useState("");
 
-    const reviewNote =
-      action === "REJECT" ? prompt("Lý do từ chối (tùy chọn):") || "" : "";
+  const handleDecision = (req: DeletionRequestRow, action: "APPROVE" | "REJECT") => {
+    setRejectNote("");
+    setPendingDecision({ req, action });
+  };
+
+  const executeDecision = async () => {
+    if (!pendingDecision) return;
+    const { req, action } = pendingDecision;
+    const reviewNote = action === "REJECT" ? rejectNote.trim() : "";
 
     setBusyId(req.id);
     setMsg(null);
@@ -84,6 +91,7 @@ export function DeletionApprovalsClient() {
       await load();
     } finally {
       setBusyId(null);
+      setPendingDecision(null);
     }
   };
 
@@ -191,6 +199,67 @@ export function DeletionApprovalsClient() {
           ))}
         </div>
       )}
+
+      <Modal
+        open={Boolean(pendingDecision)}
+        onClose={() => setPendingDecision(null)}
+        title={
+          pendingDecision?.action === "APPROVE"
+            ? "Xác nhận duyệt xóa"
+            : "Từ chối yêu cầu xóa"
+        }
+        maxWidthClass="max-w-md"
+      >
+        {pendingDecision && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-700">
+              {pendingDecision.action === "APPROVE"
+                ? `Xác nhận duyệt xóa vĩnh viễn "${pendingDecision.req.targetLabel}"? Hành động này không thể hoàn tác.`
+                : `Từ chối yêu cầu xóa "${pendingDecision.req.targetLabel}"?`}
+            </p>
+            {pendingDecision.action === "REJECT" && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Lý do từ chối (tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  value={rejectNote}
+                  onChange={(e) => setRejectNote(e.target.value)}
+                  placeholder="Nhập lý do..."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            )}
+            <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={busyId === pendingDecision.req.id}
+                onClick={() => setPendingDecision(null)}
+                className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={busyId === pendingDecision.req.id}
+                onClick={() => void executeDecision()}
+                className={`min-h-[40px] rounded-lg px-4 py-2 text-xs font-bold text-white disabled:opacity-50 ${
+                  pendingDecision.action === "APPROVE"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-[#0d1b2a] hover:bg-slate-800"
+                }`}
+              >
+                {busyId === pendingDecision.req.id
+                  ? "Đang xử lý..."
+                  : pendingDecision.action === "APPROVE"
+                    ? "Duyệt xóa"
+                    : "Xác nhận từ chối"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

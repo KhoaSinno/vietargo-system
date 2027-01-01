@@ -17,6 +17,7 @@ import type {
   CompanyBankAccount,
   CompanyProfile,
 } from "@prisma/client";
+import { formatVnd } from "@/lib/format";
 import { vndToVietnameseWords } from "./number-to-words";
 import type { CounterpartySnapshot } from "./schemas";
 
@@ -60,10 +61,6 @@ function formatVnDate(d: Date): string {
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   return `ngày ${dd} tháng ${mm} năm ${d.getFullYear()}`;
-}
-
-function formatVnd(n: number): string {
-  return Math.round(n).toLocaleString("vi-VN");
 }
 
 function renderPartyParagraphs(roleTitle: string, p: PartyBlock): Paragraph[] {

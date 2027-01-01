@@ -12,6 +12,7 @@ import {
   Ship,
 } from "lucide-react";
 import { VIETNAM_SHIPPING_LINES } from "@/lib/shipping-lines-data";
+import { apiFetch } from "@/lib/api-client";
 import { formatIsoToVN } from "@/components/ui/DateInputVN";
 import { usePublicLang } from "@/components/PublicLangProvider";
 
@@ -106,15 +107,14 @@ export function TrackingPortal() {
     setTrackError(null);
     setTracking(null);
     try {
-      const res = await fetch(`/api/tracking?q=${encodeURIComponent(cleaned)}`);
-      const data = await res.json();
-      if (!res.ok) {
-        setTrackError(data.error || "Không tìm thấy thông tin vận đơn.");
+      const res = await apiFetch<{ tracking: TrackingData }>(
+        `/api/tracking?q=${encodeURIComponent(cleaned)}`,
+      );
+      if (!res.ok || !res.data) {
+        setTrackError(res.error || "Không tìm thấy thông tin vận đơn.");
       } else {
-        setTracking(data.tracking);
+        setTracking(res.data.tracking);
       }
-    } catch {
-      setTrackError("Không thể kết nối máy chủ tra cứu.");
     } finally {
       setTrackLoading(false);
     }
@@ -135,11 +135,13 @@ export function TrackingPortal() {
       if (pPol.trim()) qs.set("pol", pPol.trim());
       if (pPod.trim()) qs.set("pod", pPod.trim());
       if (pLine) qs.set("lineId", pLine);
-      const res = await fetch(`/api/schedules?${qs.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setSchedules(data.schedules || []);
-        if (data.shippingLines) setShippingLines(data.shippingLines);
+      const res = await apiFetch<{
+        schedules?: ScheduleRow[];
+        shippingLines?: ShippingLineOption[];
+      }>(`/api/schedules?${qs.toString()}`);
+      if (res.ok && res.data) {
+        setSchedules(res.data.schedules || []);
+        if (res.data.shippingLines) setShippingLines(res.data.shippingLines);
       }
     } finally {
       setSchedLoading(false);
