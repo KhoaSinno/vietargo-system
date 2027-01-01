@@ -154,6 +154,7 @@ export function CommercialWorkspace() {
   const [inheritedDepositExpected, setInheritedDepositExpected] = useState<string>("");
   const [overrideDepositActual, setOverrideDepositActual] = useState(false);
   const [depositActualReceived, setDepositActualReceived] = useState("");
+  const [showSampleStamp, setShowSampleStamp] = useState(true);
 
   const [lines, setLines] = useState<LineFormRow[]>([
     {
@@ -305,6 +306,7 @@ export function CommercialWorkspace() {
       setInheritedDepositExpected("");
       setOverrideDepositActual(false);
       setDepositActualReceived("");
+      setShowSampleStamp(true);
       setRequiredDocs(DEFAULT_REQUIRED_DOCS.map((d) => ({ ...d })));
       setClauses(DEFAULT_EXPORT_SC_CLAUSES.map((c) => ({ ...c })));
       const defBank = banks.find((b) => b.isDefaultExport) || banks.find((b) => b.currency === "USD");
@@ -331,6 +333,7 @@ export function CommercialWorkspace() {
       setInheritedDepositExpected("");
       setOverrideDepositActual(false);
       setDepositActualReceived("");
+      setShowSampleStamp(true);
       const defVnd = banks.find((b) => b.isDefaultVnd) || banks.find((b) => b.currency === "VND");
       setBankAccountId(defVnd?.id || "");
       setLines([
@@ -406,6 +409,7 @@ export function CommercialWorkspace() {
     setDepositActualReceived(
       d.depositActualReceived !== null ? String(d.depositActualReceived) : ""
     );
+    setShowSampleStamp(d.showSampleStamp !== false);
     setLines(
       d.lines.map((l) => ({
         itemName: l.itemName,
@@ -442,6 +446,7 @@ export function CommercialWorkspace() {
       setInheritedDepositExpected(String(source.depositExpectedAmount));
       setOverrideDepositActual(false);
       setDepositActualReceived("");
+      setShowSampleStamp(true);
     }
   };
 
@@ -590,7 +595,7 @@ export function CommercialWorkspace() {
           overrideDepositActual && depositActualReceived !== ""
             ? Number(depositActualReceived)
             : null,
-        showSampleStamp: false,
+        showSampleStamp,
         lines: lines.map((l) => ({
           itemName: l.itemName.trim(),
           specification: l.specification.trim() || null,
@@ -1670,21 +1675,35 @@ export function CommercialWorkspace() {
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
-            <button
-              type="button"
-              onClick={() => setEditorOpen(false)}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={savingDoc}
-              className="rounded-lg bg-[#217d3d] px-5 py-2 text-xs font-semibold text-white hover:bg-[#196330] disabled:opacity-50"
-            >
-              {savingDoc ? "Đang lưu..." : editingId ? "Cập nhật chứng từ" : "Lưu chứng từ"}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+            {scope === "EXPORT" ? (
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={showSampleStamp}
+                  onChange={(e) => setShowSampleStamp(e.target.checked)}
+                />
+                Chèn mộc đỏ &amp; chữ ký Giám đốc (theo mẫu Word VietArgo)
+              </label>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setEditorOpen(false)}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={savingDoc}
+                className="rounded-lg bg-[#217d3d] px-5 py-2 text-xs font-semibold text-white hover:bg-[#196330] disabled:opacity-50"
+              >
+                {savingDoc ? "Đang lưu..." : editingId ? "Cập nhật chứng từ" : "Lưu chứng từ"}
+              </button>
+            </div>
           </div>
         </form>
       </Modal>

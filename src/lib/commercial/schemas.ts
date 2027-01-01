@@ -196,7 +196,7 @@ export const commercialDocUpsertSchema = z.object({
   overrideDepositActual: z.boolean().default(false),
   depositActualReceived: z.coerce.number().min(0).optional().nullable(),
 
-  showSampleStamp: z.boolean().default(false),
+  showSampleStamp: z.boolean().default(true),
   notes: z.string().trim().max(2000).optional().nullable(),
 
   lines: z.array(commercialDocLineSchema).min(1, "Cần ít nhất 1 dòng hàng hóa / dịch vụ"),

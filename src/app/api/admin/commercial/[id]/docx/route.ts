@@ -8,13 +8,15 @@ import { generateDomesticBundleDocxBuffer } from "@/lib/commercial/docx-domestic
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireRole(["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
+  const { searchParams } = new URL(request.url);
+  const stampParam = searchParams.get("stamp");
   const [doc, company] = await Promise.all([
     prisma.commercialDocument.findUnique({
       where: { id },
@@ -30,10 +32,16 @@ export async function GET(
     return NextResponse.json({ error: "Không tìm thấy chứng từ." }, { status: 404 });
   }
 
+  // Default to showing official VietArgo stamp & signature on export .docx unless ?stamp=0
+  const effectiveDoc = {
+    ...doc,
+    showSampleStamp: stampParam === "0" ? false : true,
+  };
+
   const buffer =
     doc.scope === "DOMESTIC"
-      ? await generateDomesticBundleDocxBuffer({ doc, company })
-      : await generateExportDocxBuffer({ doc, company });
+      ? await generateDomesticBundleDocxBuffer({ doc: effectiveDoc, company })
+      : await generateExportDocxBuffer({ doc: effectiveDoc, company });
 
   const safeFile = `${doc.docNumber.replace(/[^a-zA-Z0-9_-]/g, "-")}_${doc.docType}.docx`;
 

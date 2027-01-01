@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Download, Printer, X } from "lucide-react";
 import { isTbaValue, resolveIncotermsLogistics } from "@/lib/commercial/incoterms";
 import {
@@ -122,6 +122,7 @@ export function CommercialPrintModal({
   company,
   onClose,
 }: CommercialPrintModalProps) {
+  const [showStamp, setShowStamp] = useState(true);
   if (!doc) return null;
 
   const cp = doc.counterpartySnapshot || ({} as CounterpartySnapshot);
@@ -183,8 +184,18 @@ export function CommercialPrintModal({
           Xem trước A4 · <span className="text-[#217d3d]">{doc.docNumber}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {doc.scope === "EXPORT" && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={showStamp}
+                onChange={(e) => setShowStamp(e.target.checked)}
+              />
+              Mộc đỏ &amp; Chữ ký
+            </label>
+          )}
           <a
-            href={`/api/admin/commercial/${doc.id}/docx`}
+            href={`/api/admin/commercial/${doc.id}/docx?stamp=${showStamp ? "1" : "0"}`}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#217d3d] bg-[#eef7f1] px-3 py-1.5 text-xs font-semibold text-[#217d3d] hover:bg-[#dcf0e3]"
           >
             <Download className="h-3.5 w-3.5" />
@@ -211,292 +222,347 @@ export function CommercialPrintModal({
       {/* Scrollable A4 sheet */}
       <div className="mx-auto w-full max-w-[210mm] flex-1 overflow-y-auto rounded-xl bg-white shadow-xl print:max-w-none print:overflow-visible print:rounded-none print:shadow-none">
         {doc.scope === "EXPORT" ? (
-          <div className="relative min-h-[275mm] p-6 text-[11px] leading-snug text-[#0d1b2a] print:p-0">
-            {/* Green Corporate Header */}
-            <div className="flex items-center justify-between rounded-md bg-[#217d3d] px-4 py-3 text-white">
-              <div>
-                <img
-                  src="/images/logo-long.webp"
-                  alt="VietArgo"
-                  className="h-10 w-auto object-contain"
-                />
-              </div>
-              <div className="text-right text-[10px] leading-relaxed">
-                <div className="text-xs font-bold uppercase">{company.nameEn}</div>
-                <div>Address: {company.addressEn}</div>
-                <div>
-                  VNBN / Tax ID: {company.taxId} | Tel: {company.phone} | ATTN: {company.attnName}
-                </div>
-                <div>
-                  Email: {company.email} | Web: {company.website}
-                </div>
-              </div>
-            </div>
+          <div className="relative min-h-[275mm] overflow-hidden p-5 text-[11px] leading-snug text-[#0d1b2a] print:p-0">
+            {/* Centered Faded Lotus Watermark (exact match to client Word template) */}
+            <img
+              src="/images/templates/vietargo-watermark.png"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-0 w-[340px] -translate-x-1/2 -translate-y-1/2 opacity-[0.12]"
+            />
 
-            <h1 className="my-3 text-center text-xl font-extrabold tracking-wide text-[#217d3d]">
-              {docTitleAndNo(doc.docType).title}
-            </h1>
-
-            {/* Consignee & Metadata */}
-            <div className="grid grid-cols-12 border border-slate-300">
-              <div className="col-span-7 border-r border-slate-300 p-2.5">
-                <div className="text-[10px] font-bold text-[#217d3d]">CONSIGNEE / IMPORTER</div>
-                <div className="text-xs font-bold uppercase">{cp.companyName}</div>
-                {cp.address && <div>Address: {cp.address}</div>}
-                {cp.representativeName && (
-                  <div>
-                    Attn: {cp.representativeName}
-                    {cp.repTitle ? ` (${cp.repTitle})` : ""}
+            <div className="relative z-10 flex min-h-[268mm] flex-col">
+              {/* Official Forest Green Header Banner (#1C6A34) */}
+              <div className="flex items-center justify-between bg-[#1c6a34] px-5 py-3 text-white">
+                <div className="flex items-center gap-4">
+                  <img
+                    src="/images/templates/vietargo-logo-white.png"
+                    alt="VietArgo"
+                    className="h-14 w-auto object-contain"
+                  />
+                  <div className="text-xs font-bold uppercase tracking-wide text-white">
+                    {company.nameEn}
                   </div>
-                )}
-                {cp.phone && <div>Tel: {cp.phone}</div>}
-                {cp.email && <div>Email: {cp.email}</div>}
-                {cp.website && <div>Website: {cp.website}</div>}
-                {cp.taxOrRegNumber && <div>Business Reg. / Tax ID: {cp.taxOrRegNumber}</div>}
+                </div>
+                <h1 className="text-right text-2xl font-extrabold tracking-wide text-white">
+                  {docTitleAndNo(doc.docType).title}
+                </h1>
               </div>
-              <div className="col-span-5 space-y-1 p-2.5">
-                <div>
-                  <strong>{docTitleAndNo(doc.docType).noLabel}:</strong>{" "}
-                  <span className="font-bold text-[#217d3d]">{doc.docNumber}</span>
-                </div>
-                <div>
-                  <strong>DATE:</strong> {enDate}
-                </div>
-                <div>
-                  <strong>TERMS OF DELIVERY:</strong>{" "}
-                  <span className="font-bold">{logistics.termsOfDeliveryLabel}</span>
-                </div>
-                <div>
-                  <strong>COUNTRY OF ORIGIN:</strong> {doc.countryOfOrigin || "Vietnam"}
-                </div>
-                <div>
-                  <strong>PAYMENT:</strong>{" "}
-                  {doc.paymentMethod === "LC" ? "Irrevocable L/C" : "T/T"}
-                </div>
-              </div>
-            </div>
 
-            {/* Logistics Grid */}
-            <div className="mt-2 grid grid-cols-2 border border-slate-300 text-[10.5px]">
-              <div className="border-b border-r border-slate-300 px-2.5 py-1.5">
-                <strong>PORT OF LOADING:</strong>{" "}
-                <span className={isTbaValue(logistics.portOfLoading) ? "font-normal text-slate-500" : "font-semibold"}>
-                  {logistics.portOfLoading}
-                </span>
-              </div>
-              <div className="border-b border-slate-300 px-2.5 py-1.5">
-                <strong>VESSEL / VOYAGE / FLAG:</strong>{" "}
-                <span className={isTbaValue(logistics.vesselVoyageFlag) ? "font-normal text-slate-500" : "font-semibold"}>
-                  {logistics.vesselVoyageFlag}
-                </span>
-              </div>
-              <div className="border-r border-slate-300 px-2.5 py-1.5">
-                <strong>PORT OF DISCHARGE:</strong>{" "}
-                <span className={isTbaValue(logistics.portOfDischarge) ? "font-normal text-slate-500" : "font-semibold"}>
-                  {logistics.portOfDischarge}
-                </span>
-              </div>
-              <div className="px-2.5 py-1.5">
-                <strong>PLACE OF DELIVERY:</strong>{" "}
-                <span className={isTbaValue(logistics.placeOfDelivery) ? "font-normal text-slate-500" : "font-semibold"}>
-                  {logistics.placeOfDelivery}
-                </span>
-              </div>
-            </div>
+              {/* Official 4-Row Soft Mint (#ECFAF0) Party & Logistics Grid */}
+              <div className="mt-2.5 border border-slate-800 bg-[#ecfaf0]/90 text-[10.5px]">
+                {/* Row 1 */}
+                <div className="grid grid-cols-2 border-b border-slate-800">
+                  <div className="border-r border-slate-800 p-2">
+                    <div className="font-bold">SHIPPER / EXPORTER</div>
+                    <div className="font-bold uppercase">{company.nameEn}</div>
+                    <div>Add: {company.addressEn}</div>
+                    <div>
+                      VNBN: {company.taxId} &nbsp;&nbsp; Tel: {company.phone}
+                    </div>
+                    <div>Email: {company.email}</div>
+                  </div>
+                  <div className="space-y-0.5 p-2">
+                    <div>
+                      <strong>{docTitleAndNo(doc.docType).noLabel}:</strong>{" "}
+                      <span className="font-bold">{doc.docNumber}</span>
+                    </div>
+                    <div>
+                      <strong>DATE:</strong>{" "}
+                      {`${String(issueDate.getDate()).padStart(2, "0")}/${String(issueDate.getMonth() + 1).padStart(2, "0")}/${issueDate.getFullYear()}`}
+                    </div>
+                    <div>
+                      <strong>CONTRACT No.:</strong>{" "}
+                      {doc.docType === "SALES_CONTRACT" ? doc.docNumber : "TBA"}
+                    </div>
+                    <div>
+                      <strong>Terms of Delivery:</strong>{" "}
+                      <span className="font-bold">
+                        {logistics.termsOfDeliveryLabel} (Incoterms® 2020)
+                      </span>
+                    </div>
+                  </div>
+                </div>
 
-            {doc.notifyParty && (
-              <div className="mt-2 text-[10.5px]">
-                <strong>NOTIFY PARTY:</strong> {doc.notifyParty}
-              </div>
-            )}
-            {doc.goodsDescription && (
-              <div className="mt-1 text-[10.5px]">
-                <strong>GOODS:</strong> {doc.goodsDescription}
-              </div>
-            )}
+                {/* Row 2 */}
+                <div className="grid grid-cols-2 border-b border-slate-800">
+                  <div className="border-r border-slate-800 p-2">
+                    <div className="font-bold">CONSIGNEE / IMPORTER</div>
+                    <div className="font-bold uppercase">{cp.companyName}</div>
+                    {cp.address && <div>Add: {cp.address}</div>}
+                    {cp.taxOrRegNumber && <div>Business reg. No: {cp.taxOrRegNumber}</div>}
+                    {cp.representativeName && (
+                      <div>
+                        ATTN: {cp.representativeName}
+                        {cp.repTitle ? ` (${cp.repTitle})` : ""}
+                      </div>
+                    )}
+                    {(cp.phone || cp.email) && (
+                      <div>
+                        {cp.phone ? `Phone: ${cp.phone}` : ""}{" "}
+                        {cp.email ? `  Email: ${cp.email}` : ""}
+                      </div>
+                    )}
+                    {cp.website && <div>Website: {cp.website}</div>}
+                  </div>
+                  <div className="p-2">
+                    <div className="font-bold">
+                      PAYMENT TERM: {doc.paymentMethod === "LC" ? "Irrevocable L/C" : "TT"}
+                    </div>
+                    <div className="whitespace-pre-line text-[10px]">
+                      {doc.paymentTermText ||
+                        "- The Buyer transfers deposit to the Seller; after 15-21 days the Seller will arrange cargo and ship to the Buyer."}
+                    </div>
+                  </div>
+                </div>
 
-            {/* Items table */}
-            <table className="mt-2.5 w-full border-collapse border border-slate-300 text-[10.5px]">
-              <thead>
-                <tr className="bg-[#217d3d] text-white">
-                  <th className="border border-[#217d3d] px-2 py-1.5 text-center">No.</th>
-                  <th className="border border-[#217d3d] px-2 py-1.5 text-left">
-                    DESCRIPTION OF GOODS & SPECIFICATION
-                  </th>
-                  <th className="border border-[#217d3d] px-2 py-1.5 text-center">UNIT</th>
-                  <th className="border border-[#217d3d] px-2 py-1.5 text-right">QTY</th>
-                  <th className="border border-[#217d3d] px-2 py-1.5 text-right">
-                    UNIT PRICE ({doc.currency})
-                  </th>
-                  <th className="border border-[#217d3d] px-2 py-1.5 text-right">
-                    AMOUNT ({doc.currency})
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {doc.lines.map((line, i) => (
-                  <tr key={line.id || i}>
-                    <td className="border border-slate-300 px-2 py-1.5 text-center">{i + 1}</td>
-                    <td className="border border-slate-300 px-2 py-1.5">
-                      <div className="font-semibold">{line.itemName}</div>
-                      {line.specification && (
-                        <div className="text-[10px] text-slate-600">{line.specification}</div>
-                      )}
+                {/* Row 3 */}
+                <div className="grid grid-cols-2 border-b border-slate-800">
+                  <div className="border-r border-slate-800 p-2">
+                    <div className="font-bold">NOTIFY PARTY</div>
+                    <div>{doc.notifyParty || "SAME AS CONSIGNEE"}</div>
+                  </div>
+                  <div className="p-2">
+                    <div className="font-bold">DOCUMENTS REQUIRED</div>
+                    <div className="mt-0.5 space-y-0.5 text-[10px]">
+                      {checkedDocs.map((item, idx) => (
+                        <div key={item.key}>
+                          {idx + 1}. {item.label}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 4 */}
+                <div className="grid grid-cols-2">
+                  <div className="border-r border-slate-800 p-2">
+                    <div>
+                      <strong>PORT OF LOADING:</strong>{" "}
+                      <span className={isTbaValue(logistics.portOfLoading) ? "font-normal" : "font-semibold"}>
+                        {logistics.portOfLoading}
+                      </span>
+                    </div>
+                    <div>
+                      <strong>VESSEL/VOYAGE/FLAG:</strong>{" "}
+                      <span className={isTbaValue(logistics.vesselVoyageFlag) ? "font-normal" : "font-semibold"}>
+                        {logistics.vesselVoyageFlag}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-2">
+                    <div>
+                      <strong>PORT OF DISCHARGE:</strong>{" "}
+                      <span className={isTbaValue(logistics.portOfDischarge) ? "font-normal" : "font-semibold"}>
+                        {logistics.portOfDischarge}
+                      </span>
+                    </div>
+                    <div>
+                      <strong>PLACE OF DELIVERY:</strong>{" "}
+                      <span className={isTbaValue(logistics.placeOfDelivery) ? "font-normal" : "font-semibold"}>
+                        {logistics.placeOfDelivery}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Official Forest Green Items Table (#1C6A34) */}
+              <table className="mt-3 w-full border-collapse border border-slate-800 text-[10.5px]">
+                <thead>
+                  <tr className="bg-[#1c6a34] text-white">
+                    <th className="w-10 border border-slate-800 px-2 py-1.5 text-center">No.</th>
+                    <th className="border border-slate-800 px-2 py-1.5 text-left">
+                      Description of goods / services
+                    </th>
+                    <th className="border border-slate-800 px-2 py-1.5 text-center">Unit</th>
+                    <th className="border border-slate-800 px-2 py-1.5 text-right">Quantity</th>
+                    <th className="border border-slate-800 px-2 py-1.5 text-right">
+                      Unit price ({doc.currency})
+                    </th>
+                    <th className="border border-slate-800 px-2 py-1.5 text-right">
+                      Amount ({doc.currency})
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {doc.lines.map((line, i) => (
+                    <tr key={line.id || i}>
+                      <td className="border border-slate-800 bg-[#1c6a34] px-2 py-1.5 text-center font-bold text-white">
+                        {i + 1}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-1.5">
+                        <div className="font-semibold">{line.itemName}</div>
+                        {line.specification && (
+                          <div className="text-[10px] text-slate-600">{line.specification}</div>
+                        )}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-center">
+                        {line.unitLabel}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right">
+                        {Number(line.quantity).toLocaleString("en-US", { maximumFractionDigits: 3 })}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right">
+                        {formatUsdAmount(Number(line.unitPrice))}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right font-semibold">
+                        {formatUsdAmount(Number(line.lineTotal))}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="bg-[#1c6a34] font-bold text-white">
+                    <td colSpan={5} className="border border-slate-800 px-2 py-1.5 text-right">
+                      {logistics.totalRowLabel}
                     </td>
-                    <td className="border border-slate-300 px-2 py-1.5 text-center">
-                      {line.unitLabel}
-                    </td>
-                    <td className="border border-slate-300 px-2 py-1.5 text-right">
-                      {Number(line.quantity).toLocaleString("en-US", { maximumFractionDigits: 3 })}
-                    </td>
-                    <td className="border border-slate-300 px-2 py-1.5 text-right">
-                      {formatUsdAmount(Number(line.unitPrice))}
-                    </td>
-                    <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold">
-                      {formatUsdAmount(Number(line.lineTotal))}
+                    <td className="border border-slate-800 px-2 py-1.5 text-right">
+                      {formatUsdAmount(totalNum)}
                     </td>
                   </tr>
-                ))}
-                <tr className="bg-[#eef7f1] font-bold text-[#217d3d]">
-                  <td colSpan={5} className="border border-slate-300 px-2 py-1.5 text-right">
-                    {logistics.totalRowLabel} ({doc.currency})
-                  </td>
-                  <td className="border border-slate-300 px-2 py-1.5 text-right">
-                    {formatUsdAmount(totalNum)}
-                  </td>
-                </tr>
-                {(doc.docType === "PROFORMA_INVOICE" ||
-                  doc.docType === "COMMERCIAL_INVOICE" ||
-                  doc.docType === "SALES_CONTRACT") &&
-                  (depositExpNum > 0 || doc.overrideDepositActual) && (
-                    <>
-                      <tr>
-                        <td colSpan={5} className="border border-slate-300 px-2 py-1 text-right font-semibold">
-                          {doc.docType === "COMMERCIAL_INVOICE" && doc.overrideDepositActual
-                            ? `LESS: DEPOSIT ACTUALLY RECEIVED (Expected ${formatUsdAmount(depositExpNum)}, Bank Fee Shortfall ${formatUsdAmount(shortfallNum)})`
-                            : doc.depositMode === "PERCENT"
-                              ? `DEPOSIT (${Number(doc.depositRateOrFixed)}%)`
-                              : "DEPOSIT AMOUNT"}
-                        </td>
-                        <td className="border border-slate-300 px-2 py-1 text-right font-semibold">
-                          {formatUsdAmount(depositActualNum)}
-                        </td>
-                      </tr>
-                      <tr className="bg-[#fffbf6] font-bold">
-                        <td colSpan={5} className="border border-slate-300 px-2 py-1.5 text-right">
-                          BALANCE DUE ({doc.currency})
-                        </td>
-                        <td className="border border-slate-300 px-2 py-1.5 text-right text-[#f26b1d]">
-                          {formatUsdAmount(balanceDueNum)}
-                        </td>
-                      </tr>
-                    </>
-                  )}
-              </tbody>
-            </table>
+                  {(doc.docType === "PROFORMA_INVOICE" ||
+                    doc.docType === "COMMERCIAL_INVOICE" ||
+                    doc.docType === "SALES_CONTRACT") &&
+                    (depositExpNum > 0 || doc.overrideDepositActual) && (
+                      <>
+                        <tr>
+                          <td colSpan={5} className="border border-slate-800 px-2 py-1 text-right font-semibold">
+                            {doc.docType === "COMMERCIAL_INVOICE" && doc.overrideDepositActual
+                              ? `LESS: DEPOSIT ACTUALLY RECEIVED (Expected ${formatUsdAmount(depositExpNum)}, Bank Fee Shortfall ${formatUsdAmount(shortfallNum)})`
+                              : doc.depositMode === "PERCENT"
+                                ? `DEPOSIT (${Number(doc.depositRateOrFixed)}%)`
+                                : "DEPOSIT AMOUNT"}
+                          </td>
+                          <td className="border border-slate-800 px-2 py-1 text-right font-semibold">
+                            {formatUsdAmount(depositActualNum)}
+                          </td>
+                        </tr>
+                        <tr className="bg-[#ecfaf0] font-bold">
+                          <td colSpan={5} className="border border-slate-800 px-2 py-1.5 text-right">
+                            BALANCE DUE ({doc.currency})
+                          </td>
+                          <td className="border border-slate-800 px-2 py-1.5 text-right text-[#1c6a34]">
+                            {formatUsdAmount(balanceDueNum)}
+                          </td>
+                        </tr>
+                      </>
+                    )}
+                </tbody>
+              </table>
 
-            <div className="mt-2 text-[10.5px]">
-              <strong>
-                {doc.docType === "COMMERCIAL_INVOICE" && depositExpNum > 0
-                  ? "SAY BALANCE DUE IN WORDS:"
-                  : "SAY IN WORDS:"}
-              </strong>{" "}
-              <span className="font-semibold italic">
+              <div className="mt-2.5 text-[10.5px]">
+                <strong>Say in words:</strong>{" "}
                 {usdToEnglishWords(
                   doc.docType === "COMMERCIAL_INVOICE" && depositExpNum > 0
                     ? balanceDueNum
                     : totalNum,
                   true
                 )}
-              </span>
-            </div>
-
-            {doc.paymentTermText && (
-              <div className="mt-1 text-[10.5px]">
-                <strong>PAYMENT TERM:</strong> {doc.paymentTermText}
+                .
               </div>
-            )}
 
-            {/* Bank Account Block */}
-            {doc.bankAccount &&
-              (doc.docType === "PROFORMA_INVOICE" ||
-                doc.docType === "COMMERCIAL_INVOICE" ||
-                doc.docType === "SALES_CONTRACT") && (
-                <div className="mt-2.5 rounded border border-[#217d3d] bg-[#eef7f1] p-2.5 text-[10.5px]">
-                  <div className="font-bold text-[#217d3d]">SELLER&apos;S BANK ACCOUNT DETAILS</div>
-                  <div>
-                    <strong>Beneficiary:</strong> {doc.bankAccount.beneficiaryEn}
-                  </div>
-                  <div>
-                    <strong>Bank Name:</strong> {doc.bankAccount.bankNameEn}
-                  </div>
-                  <div>
-                    <strong>Account No ({doc.bankAccount.currency}):</strong>{" "}
-                    <span className="font-mono font-bold">{doc.bankAccount.accountNumber}</span>
-                    {doc.bankAccount.swiftCode && (
-                      <>
-                        {" "}
-                        | <strong>SWIFT Code:</strong>{" "}
-                        <span className="font-mono font-bold">{doc.bankAccount.swiftCode}</span>
-                      </>
-                    )}
-                  </div>
-                  {doc.bankAccount.bankAddressEn && (
-                    <div>
-                      <strong>Bank Address:</strong> {doc.bankAccount.bankAddressEn}
-                    </div>
-                  )}
-                </div>
-              )}
+              <div className="mt-1 text-[10.5px]">
+                Country of origin: {doc.countryOfOrigin || "Vietnam"}. Goods:{" "}
+                {doc.goodsDescription ||
+                  "wood charcoal in 100% new cartons; packaging design provided and approved by the Consignee."}
+              </div>
 
-            {/* Checked-Only Required Docs (3 columns x 2 rows) */}
-            {checkedDocs.length > 0 && (
-              <div className="mt-2.5">
-                <div className="font-bold text-[#217d3d]">DOCUMENTS REQUIRED:</div>
-                <div className="mt-1 grid grid-cols-3 gap-x-3 gap-y-0.5 text-[10px]">
-                  {checkedDocs.map((item, idx) => (
-                    <div key={item.key}>
-                      {idx + 1}. {item.label}
+              <div className="mt-1 text-[10px] italic text-slate-700">
+                Key notes: All expenses and charges relating to payment inside Vietnam are at the
+                Seller&apos;s account. All expenses and banking charges outside Vietnam are at the
+                Buyer&apos;s account.
+              </div>
+
+              {/* Official 2-Column BANK ACCOUNT Table */}
+              {doc.bankAccount &&
+                (doc.docType === "PROFORMA_INVOICE" ||
+                  doc.docType === "COMMERCIAL_INVOICE" ||
+                  doc.docType === "SALES_CONTRACT") && (
+                  <table className="mt-3 w-full border-collapse border border-slate-800 text-[10.5px]">
+                    <thead>
+                      <tr className="bg-[#1c6a34] text-white">
+                        <th colSpan={2} className="border border-slate-800 px-2 py-1 text-center font-bold">
+                          BANK ACCOUNT
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="w-[28%] border border-slate-800 px-2 py-1 font-bold">BENEFICIARY</td>
+                        <td className="border border-slate-800 px-2 py-1">{doc.bankAccount.beneficiaryEn}</td>
+                      </tr>
+                      <tr>
+                        <td className="border border-slate-800 px-2 py-1 font-bold">BANK NAME</td>
+                        <td className="border border-slate-800 px-2 py-1">{doc.bankAccount.bankNameEn}</td>
+                      </tr>
+                      {doc.bankAccount.swiftCode && (
+                        <tr>
+                          <td className="border border-slate-800 px-2 py-1 font-bold">SWIFT CODE</td>
+                          <td className="border border-slate-800 px-2 py-1 font-mono">{doc.bankAccount.swiftCode}</td>
+                        </tr>
+                      )}
+                      <tr>
+                        <td className="border border-slate-800 px-2 py-1 font-bold">ACCOUNT No.</td>
+                        <td className="border border-slate-800 px-2 py-1 font-mono font-bold">
+                          {doc.bankAccount.accountNumber}
+                        </td>
+                      </tr>
+                      {doc.bankAccount.bankAddressEn && (
+                        <tr>
+                          <td className="border border-slate-800 px-2 py-1 font-bold">BANK ADDRESS</td>
+                          <td className="border border-slate-800 px-2 py-1">{doc.bankAccount.bankAddressEn}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
+
+              {/* Sales Contract Clauses */}
+              {doc.docType === "SALES_CONTRACT" && doc.clausesJson && doc.clausesJson.length > 0 && (
+                <div className="mt-3 space-y-1.5 text-[10px]">
+                  {doc.clausesJson.map((cl, idx) => (
+                    <div key={idx}>
+                      <div className="font-bold">{cl.title}</div>
+                      <div className="text-slate-700">{cl.body}</div>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Sales Contract Clauses */}
-            {doc.docType === "SALES_CONTRACT" && doc.clausesJson && doc.clausesJson.length > 0 && (
-              <div className="mt-3 space-y-1.5 text-[10px]">
-                {doc.clausesJson.map((cl, idx) => (
-                  <div key={idx}>
-                    <div className="font-bold">{cl.title}</div>
-                    <div className="text-slate-700">{cl.body}</div>
+              {/* Signature Block with Exact Red Stamp & Director Signature */}
+              <div className="mt-5 grid grid-cols-2 text-center text-[11px]">
+                <div>
+                  {doc.docType === "SALES_CONTRACT" && (
+                    <>
+                      <div className="font-bold">FOR AND ON BEHALF OF THE BUYER</div>
+                      <div className="mt-16 font-bold">
+                        {cp.representativeName || "Authorized Signature"}
+                      </div>
+                    </>
+                  )}
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className="font-bold">FOR AND ON BEHALF OF THE SELLER</div>
+                  {showStamp ? (
+                    <img
+                      src="/images/templates/vietargo-stamp-signature.png"
+                      alt="VietArgo Company Stamp & Director Signature"
+                      className="my-1 h-24 w-auto object-contain"
+                    />
+                  ) : (
+                    <div className="h-20" />
+                  )}
+                  <div className="font-bold">
+                    {company.representativeNameEn} – {company.representativeTitleEn}
                   </div>
-                ))}
-              </div>
-            )}
-
-            {/* Signature Block */}
-            <div className="mt-6 grid grid-cols-2 text-center text-[11px]">
-              <div>
-                {doc.docType === "SALES_CONTRACT" && (
-                  <>
-                    <div className="font-bold">FOR AND ON BEHALF OF THE BUYER</div>
-                    <div className="mt-14 font-bold">{cp.representativeName || "Authorized Signature"}</div>
-                  </>
-                )}
-              </div>
-              <div>
-                <div className="font-bold text-[#217d3d]">FOR AND ON BEHALF OF THE SELLER</div>
-                <div className="text-[10px] font-semibold uppercase">{company.nameEn}</div>
-                <div className="mt-14 font-bold">
-                  {company.representativeNameEn} – {company.representativeTitleEn}
                 </div>
               </div>
-            </div>
 
-            {/* Corporate Footer */}
-            <div className="mt-6 rounded bg-[#217d3d] py-1.5 text-center text-[10px] font-semibold text-white">
-              Thank you for your partnership with Viet Argo – www.vietargo.com
+              {/* Official Forest Green Footer */}
+              <div className="mt-auto pt-4">
+                <div className="bg-[#1c6a34] py-2 text-center text-xs font-bold text-white">
+                  Thank you for partnership with Viet Argo – www.vietargo.com
+                </div>
+              </div>
             </div>
           </div>
         ) : (

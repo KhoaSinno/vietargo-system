@@ -6,6 +6,8 @@ import {
   Document,
   Footer,
   Header,
+  HorizontalPositionAlign,
+  HorizontalPositionRelativeFrom,
   ImageRun,
   Packer,
   Paragraph,
@@ -14,6 +16,9 @@ import {
   TableCell,
   TableRow,
   TextRun,
+  VerticalAlign,
+  VerticalPositionAlign,
+  VerticalPositionRelativeFrom,
   WidthType,
 } from "docx";
 import type {
@@ -30,9 +35,10 @@ import type {
   RequiredDocItem,
 } from "./schemas";
 
-const BRAND_GREEN = "217D3D";
-const BRAND_LIGHT = "EEF7F1";
-const BORDER_GRAY = "CBD5E1";
+// Exact colors extracted from client's official .docx template XML
+const FOREST_GREEN = "1C6A34";
+const SOFT_MINT = "ECFAF0";
+const BORDER_DARK = "1E293B";
 const DARK_INK = "0D1B2A";
 
 export interface ExportDocxPayload {
@@ -46,46 +52,38 @@ export interface ExportDocxPayload {
 function docTitleAndNoLabel(docType: string): { title: string; noLabel: string } {
   switch (docType) {
     case "PROFORMA_INVOICE":
-      return { title: "PROFORMA INVOICE", noLabel: "PI No" };
+      return { title: "PROFORMA INVOICE", noLabel: "INVOICE No." };
     case "COMMERCIAL_INVOICE":
-      return { title: "COMMERCIAL INVOICE", noLabel: "INVOICE No" };
+      return { title: "COMMERCIAL INVOICE", noLabel: "INVOICE No." };
     case "SALES_CONTRACT":
-      return { title: "SALES CONTRACT", noLabel: "CONTRACT No" };
+      return { title: "SALES CONTRACT", noLabel: "CONTRACT No." };
     default:
-      return { title: "PRICE QUOTATION", noLabel: "QUOTATION No" };
+      return { title: "PRICE QUOTATION", noLabel: "QUOTATION No." };
   }
 }
 
-function formatEnDate(d: Date): string {
-  return d.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "2-digit",
-  });
+function formatDateDdMmYyyy(d: Date): string {
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
-function tryReadLogo(): Buffer | null {
-  const candidates = [
-    path.join(process.cwd(), "public", "images", "logo_long.png"),
-    path.join(process.cwd(), "public", "logo_long.png"),
-    path.join(process.cwd(), "public", "images", "logo_vietargo.png"),
-  ];
-  for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return fs.readFileSync(p);
-    } catch {
-      // ignore
-    }
+function readTemplateAsset(filename: string): Buffer | null {
+  const fullPath = path.join(process.cwd(), "public", "images", "templates", filename);
+  try {
+    if (fs.existsSync(fullPath)) return fs.readFileSync(fullPath);
+  } catch {
+    // ignore
   }
   return null;
 }
 
-function makeBorder(color = BORDER_GRAY) {
+function thinBorder(color = BORDER_DARK) {
   return { style: BorderStyle.SINGLE, size: 4, color };
 }
 
-function cellBorders(color = BORDER_GRAY) {
-  const b = makeBorder(color);
+function boxBorders(color = BORDER_DARK) {
+  const b = thinBorder(color);
   return { top: b, bottom: b, left: b, right: b };
 }
 
@@ -108,26 +106,30 @@ export async function generateExportDocxBuffer(
     vesselVoyageFlag: doc.vesselVoyageFlag,
   });
 
-  const logoBuf = tryReadLogo();
+  const whiteLogoBuf = readTemplateAsset("vietargo-logo-white.png");
+  const watermarkBuf = readTemplateAsset("vietargo-watermark-faded.png");
+  const stampSigBuf = readTemplateAsset("vietargo-stamp-signature.png");
 
-  // Corporate green header band matching VietArgo template (typos fixed: IMPORT, PROFORMA, BANK ACCOUNT, partnership)
-  const headerTable = new Table({
+  // 1. Official Forest Green Header Banner (#1C6A34) + Floating Centered Lotus Watermark
+  const headerBanner = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
         children: [
           new TableCell({
-            width: { size: 28, type: WidthType.PERCENTAGE },
-            shading: { fill: BRAND_GREEN, type: ShadingType.CLEAR },
+            width: { size: 15, type: WidthType.PERCENTAGE },
+            shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
             borders: noBorders(),
-            margins: { top: 100, bottom: 100, left: 140, right: 80 },
+            verticalAlign: VerticalAlign.CENTER,
+            margins: { top: 80, bottom: 80, left: 120, right: 40 },
             children: [
-              logoBuf
+              whiteLogoBuf
                 ? new Paragraph({
+                    alignment: AlignmentType.CENTER,
                     children: [
                       new ImageRun({
-                        data: logoBuf,
-                        transformation: { width: 135, height: 42 },
+                        data: whiteLogoBuf,
+                        transformation: { width: 62, height: 74 },
                         type: "png",
                       }),
                     ],
@@ -138,7 +140,7 @@ export async function generateExportDocxBuffer(
                         text: "VIET ARGO",
                         bold: true,
                         color: "FFFFFF",
-                        size: 28,
+                        size: 22,
                         font: "Calibri",
                       }),
                     ],
@@ -146,52 +148,40 @@ export async function generateExportDocxBuffer(
             ],
           }),
           new TableCell({
-            width: { size: 72, type: WidthType.PERCENTAGE },
-            shading: { fill: BRAND_GREEN, type: ShadingType.CLEAR },
+            width: { size: 42, type: WidthType.PERCENTAGE },
+            shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
             borders: noBorders(),
-            margins: { top: 80, bottom: 80, left: 80, right: 140 },
+            verticalAlign: VerticalAlign.CENTER,
+            margins: { top: 80, bottom: 80, left: 60, right: 60 },
             children: [
               new Paragraph({
-                alignment: AlignmentType.RIGHT,
                 children: [
                   new TextRun({
                     text: company.nameEn.toUpperCase(),
                     bold: true,
                     color: "FFFFFF",
-                    size: 20,
+                    size: 19,
                     font: "Calibri",
                   }),
                 ],
               }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 43, type: WidthType.PERCENTAGE },
+            shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
+            borders: noBorders(),
+            verticalAlign: VerticalAlign.CENTER,
+            margins: { top: 80, bottom: 80, left: 40, right: 140 },
+            children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
                 children: [
                   new TextRun({
-                    text: `Address: ${company.addressEn}`,
-                    color: "F1F5F9",
-                    size: 16,
-                    font: "Calibri",
-                  }),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                children: [
-                  new TextRun({
-                    text: `VNBN / Tax ID: ${company.taxId}  |  Tel: ${company.phone}  |  ATTN: ${company.attnName}`,
-                    color: "F1F5F9",
-                    size: 16,
-                    font: "Calibri",
-                  }),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                children: [
-                  new TextRun({
-                    text: `Email: ${company.email}  |  Web: ${company.website}`,
-                    color: "F1F5F9",
-                    size: 16,
+                    text: title,
+                    bold: true,
+                    color: "FFFFFF",
+                    size: 36,
                     font: "Calibri",
                   }),
                 ],
@@ -203,24 +193,63 @@ export async function generateExportDocxBuffer(
     ],
   });
 
-  // Consignee / Importer lines (omit empty optional fields per ss.md)
+  const headerChildren: (Paragraph | Table)[] = [headerBanner];
+  if (watermarkBuf) {
+    headerChildren.push(
+      new Paragraph({
+        spacing: { before: 0, after: 0 },
+        children: [
+          new ImageRun({
+            data: watermarkBuf,
+            transformation: { width: 420, height: 375 },
+            type: "png",
+            floating: {
+              horizontalPosition: {
+                relative: HorizontalPositionRelativeFrom.PAGE,
+                align: HorizontalPositionAlign.CENTER,
+              },
+              verticalPosition: {
+                relative: VerticalPositionRelativeFrom.PAGE,
+                align: VerticalPositionAlign.CENTER,
+              },
+              behindDocument: true,
+            },
+          }),
+        ],
+      })
+    );
+  }
+
+  // 2. Official 4-Row, 2-Column Soft Mint (#ECFAF0) Party & Logistics Grid
   const consigneeParas: Paragraph[] = [
     new Paragraph({
       children: [
-        new TextRun({ text: "CONSIGNEE / IMPORTER", bold: true, color: BRAND_GREEN, size: 18, font: "Calibri" }),
+        new TextRun({ text: "CONSIGNEE / IMPORTER", bold: true, size: 17, font: "Calibri" }),
       ],
     }),
     new Paragraph({
       children: [
-        new TextRun({ text: (cp.companyName || "ABCD COMPANY LIMITED").toUpperCase(), bold: true, size: 19, font: "Calibri" }),
+        new TextRun({
+          text: (cp.companyName || "ABCD COMPANY LIMITED").toUpperCase(),
+          bold: true,
+          size: 17,
+          font: "Calibri",
+        }),
       ],
     }),
   ];
   if (cp.address) {
     consigneeParas.push(
       new Paragraph({
+        children: [new TextRun({ text: `Add: ${cp.address}`, size: 16, font: "Calibri" })],
+      })
+    );
+  }
+  if (cp.taxOrRegNumber) {
+    consigneeParas.push(
+      new Paragraph({
         children: [
-          new TextRun({ text: `Address: ${cp.address}`, size: 17, font: "Calibri" }),
+          new TextRun({ text: `Business reg. No: ${cp.taxOrRegNumber}`, size: 16, font: "Calibri" }),
         ],
       })
     );
@@ -230,150 +259,275 @@ export async function generateExportDocxBuffer(
       new Paragraph({
         children: [
           new TextRun({
-            text: `Attn: ${cp.representativeName}${cp.repTitle ? ` (${cp.repTitle})` : ""}`,
-            size: 17,
+            text: `ATTN: ${cp.representativeName}${cp.repTitle ? ` (${cp.repTitle})` : ""}`,
+            size: 16,
             font: "Calibri",
           }),
         ],
       })
     );
   }
-  if (cp.phone) {
+  if (cp.phone || cp.email) {
+    const contactParts = [
+      cp.phone ? `Phone: ${cp.phone}` : "",
+      cp.email ? `Email: ${cp.email}` : "",
+    ].filter(Boolean);
     consigneeParas.push(
       new Paragraph({
-        children: [new TextRun({ text: `Tel: ${cp.phone}`, size: 17, font: "Calibri" })],
-      })
-    );
-  }
-  if (cp.email) {
-    consigneeParas.push(
-      new Paragraph({
-        children: [new TextRun({ text: `Email: ${cp.email}`, size: 17, font: "Calibri" })],
+        children: [new TextRun({ text: contactParts.join("    "), size: 16, font: "Calibri" })],
       })
     );
   }
   if (cp.website) {
     consigneeParas.push(
       new Paragraph({
-        children: [new TextRun({ text: `Website: ${cp.website}`, size: 17, font: "Calibri" })],
-      })
-    );
-  }
-  if (cp.taxOrRegNumber) {
-    consigneeParas.push(
-      new Paragraph({
-        children: [new TextRun({ text: `Business Reg. / Tax ID: ${cp.taxOrRegNumber}`, size: 17, font: "Calibri" })],
+        children: [new TextRun({ text: `Website: ${cp.website}`, size: 16, font: "Calibri" })],
       })
     );
   }
 
-  // Right metadata box
-  const metaParas: Paragraph[] = [
-    new Paragraph({
-      children: [
-        new TextRun({ text: `${noLabel}: `, bold: true, size: 18, font: "Calibri" }),
-        new TextRun({ text: doc.docNumber, bold: true, color: BRAND_GREEN, size: 18, font: "Calibri" }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({ text: "DATE: ", bold: true, size: 17, font: "Calibri" }),
-        new TextRun({ text: formatEnDate(new Date(doc.issueDate)), size: 17, font: "Calibri" }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({ text: "TERMS OF DELIVERY: ", bold: true, size: 17, font: "Calibri" }),
-        new TextRun({ text: logistics.termsOfDeliveryLabel, bold: true, size: 17, font: "Calibri" }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({ text: "COUNTRY OF ORIGIN: ", bold: true, size: 17, font: "Calibri" }),
-        new TextRun({ text: doc.countryOfOrigin || "Vietnam", size: 17, font: "Calibri" }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({ text: "PAYMENT METHOD: ", bold: true, size: 17, font: "Calibri" }),
-        new TextRun({ text: doc.paymentMethod === "LC" ? "Irrevocable L/C" : "T/T (Telegraphic Transfer)", size: 17, font: "Calibri" }),
-      ],
-    }),
-  ];
-  if (doc.validUntilDate && doc.docType === "PRICE_QUOTATION") {
-    metaParas.push(
-      new Paragraph({
-        children: [
-          new TextRun({ text: "VALID UNTIL: ", bold: true, size: 17, font: "Calibri" }),
-          new TextRun({ text: formatEnDate(new Date(doc.validUntilDate)), size: 17, font: "Calibri" }),
-        ],
-      })
-    );
-  }
+  // Checked-only Documents Required (compact layout inside Row 3 right cell)
+  const rawDocs = Array.isArray(doc.requiredDocsJson)
+    ? (doc.requiredDocsJson as unknown as RequiredDocItem[])
+    : [];
+  const checkedDocs = rawDocs.filter((item) => item && item.checked && item.label);
 
-  const partyMetaTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    rows: [
-      new TableRow({
-        children: [
-          new TableCell({
-            width: { size: 58, type: WidthType.PERCENTAGE },
-            borders: cellBorders(),
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            children: consigneeParas,
-          }),
-          new TableCell({
-            width: { size: 42, type: WidthType.PERCENTAGE },
-            borders: cellBorders(),
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            children: metaParas,
-          }),
-        ],
-      }),
-    ],
-  });
-
-  // Logistics grid (TBA rendered non-bold per ss.md)
-  const makeLogCell = (label: string, val: string) =>
-    new TableCell({
-      width: { size: 50, type: WidthType.PERCENTAGE },
-      borders: cellBorders(),
-      margins: { top: 55, bottom: 55, left: 100, right: 100 },
+  const docsReqParas: Paragraph[] = [
+    new Paragraph({
       children: [
+        new TextRun({ text: "DOCUMENTS REQUIRED", bold: true, size: 17, font: "Calibri" }),
+      ],
+    }),
+    ...checkedDocs.map(
+      (item, idx) =>
         new Paragraph({
           children: [
-            new TextRun({ text: `${label}: `, bold: true, size: 16, font: "Calibri" }),
             new TextRun({
-              text: val,
-              bold: !isTbaValue(val),
-              color: isTbaValue(val) ? "64748B" : DARK_INK,
+              text: `${idx + 1}. ${item.label}`,
               size: 16,
               font: "Calibri",
             }),
           ],
-        }),
-      ],
-    });
+        })
+    ),
+  ];
 
-  const logisticsTable = new Table({
+  const mintCellOpts = {
+    shading: { fill: SOFT_MINT, type: ShadingType.CLEAR },
+    borders: boxBorders(BORDER_DARK),
+    margins: { top: 55, bottom: 55, left: 95, right: 95 },
+  };
+
+  const topInfoGrid = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
+      // Row 1: SHIPPER/EXPORTER | INVOICE No, DATE, CONTRACT No, Terms of Delivery
       new TableRow({
         children: [
-          makeLogCell("PORT OF LOADING", logistics.portOfLoading),
-          makeLogCell("VESSEL / VOYAGE / FLAG", logistics.vesselVoyageFlag),
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            ...mintCellOpts,
+            children: [
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "SHIPPER / EXPORTER", bold: true, size: 17, font: "Calibri" }),
+                ],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: company.nameEn.toUpperCase(), bold: true, size: 17, font: "Calibri" }),
+                ],
+              }),
+              new Paragraph({
+                children: [new TextRun({ text: `Add: ${company.addressEn}`, size: 16, font: "Calibri" })],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({
+                    text: `VNBN: ${company.taxId}   Tel: ${company.phone}`,
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+              new Paragraph({
+                children: [new TextRun({ text: `Email: ${company.email}`, size: 16, font: "Calibri" })],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            ...mintCellOpts,
+            children: [
+              new Paragraph({
+                children: [
+                  new TextRun({ text: `${noLabel}: `, bold: true, size: 17, font: "Calibri" }),
+                  new TextRun({ text: doc.docNumber, bold: true, size: 17, font: "Calibri" }),
+                ],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "DATE: ", bold: true, size: 16, font: "Calibri" }),
+                  new TextRun({ text: formatDateDdMmYyyy(new Date(doc.issueDate)), size: 16, font: "Calibri" }),
+                ],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "CONTRACT No.: ", bold: true, size: 16, font: "Calibri" }),
+                  new TextRun({
+                    text: doc.docType === "SALES_CONTRACT" ? doc.docNumber : "TBA",
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "Terms of Delivery: ", bold: true, size: 16, font: "Calibri" }),
+                  new TextRun({
+                    text: `${logistics.termsOfDeliveryLabel} (Incoterms® 2020)`,
+                    bold: true,
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+            ],
+          }),
         ],
       }),
+      // Row 2: CONSIGNEE/IMPORTER | PAYMENT TERM
       new TableRow({
         children: [
-          makeLogCell("PORT OF DISCHARGE", logistics.portOfDischarge),
-          makeLogCell("PLACE OF DELIVERY", logistics.placeOfDelivery),
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            ...mintCellOpts,
+            children: consigneeParas,
+          }),
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            ...mintCellOpts,
+            children: [
+              new Paragraph({
+                children: [
+                  new TextRun({
+                    text: `PAYMENT TERM: ${doc.paymentMethod === "LC" ? "Irrevocable L/C" : "TT"}`,
+                    bold: true,
+                    size: 17,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({
+                    text:
+                      doc.paymentTermText ||
+                      "- The Buyer transfers deposit to the Seller; after 15-21 days the Seller will arrange cargo and ship to the Buyer. After shipping, the Buyer transfers the balance upon copy of shipping documents.",
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+      // Row 3: NOTIFY PARTY | DOCUMENTS REQUIRED
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            ...mintCellOpts,
+            children: [
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "NOTIFY PARTY", bold: true, size: 17, font: "Calibri" }),
+                ],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({
+                    text: doc.notifyParty || "SAME AS CONSIGNEE",
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            ...mintCellOpts,
+            children: docsReqParas,
+          }),
+        ],
+      }),
+      // Row 4: PORT OF LOADING & VESSEL | PORT OF DISCHARGE & PLACE OF DELIVERY
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            ...mintCellOpts,
+            children: [
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "PORT OF LOADING: ", bold: true, size: 16, font: "Calibri" }),
+                  new TextRun({
+                    text: logistics.portOfLoading,
+                    bold: !isTbaValue(logistics.portOfLoading),
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "VESSEL/VOYAGE/FLAG: ", bold: true, size: 16, font: "Calibri" }),
+                  new TextRun({
+                    text: logistics.vesselVoyageFlag,
+                    bold: !isTbaValue(logistics.vesselVoyageFlag),
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            ...mintCellOpts,
+            children: [
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "PORT OF DISCHARGE: ", bold: true, size: 16, font: "Calibri" }),
+                  new TextRun({
+                    text: logistics.portOfDischarge,
+                    bold: !isTbaValue(logistics.portOfDischarge),
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "PLACE OF DELIVERY: ", bold: true, size: 16, font: "Calibri" }),
+                  new TextRun({
+                    text: logistics.placeOfDelivery,
+                    bold: !isTbaValue(logistics.placeOfDelivery),
+                    size: 16,
+                    font: "Calibri",
+                  }),
+                ],
+              }),
+            ],
+          }),
         ],
       }),
     ],
   });
 
-  // Line items table
+  // 3. Main Goods Table (#1C6A34 Header, Green `No.` column, Green `TOTAL` row)
   const totalAmountNum = Number(doc.totalAmount);
   const depositExpNum = Number(doc.depositExpectedAmount);
   const depositActualNum =
@@ -387,18 +541,18 @@ export async function generateExportDocxBuffer(
     tableHeader: true,
     children: [
       { text: "No.", w: 6, align: AlignmentType.CENTER },
-      { text: "DESCRIPTION OF GOODS & SPECIFICATION", w: 46, align: AlignmentType.LEFT },
-      { text: "UNIT", w: 10, align: AlignmentType.CENTER },
-      { text: "QUANTITY", w: 12, align: AlignmentType.RIGHT },
-      { text: `UNIT PRICE (${doc.currency})`, w: 13, align: AlignmentType.RIGHT },
-      { text: `AMOUNT (${doc.currency})`, w: 13, align: AlignmentType.RIGHT },
+      { text: "Description of goods / services", w: 46, align: AlignmentType.LEFT },
+      { text: "Unit", w: 10, align: AlignmentType.CENTER },
+      { text: "Quantity", w: 12, align: AlignmentType.RIGHT },
+      { text: `Unit price (${doc.currency})`, w: 13, align: AlignmentType.RIGHT },
+      { text: `Amount (${doc.currency})`, w: 13, align: AlignmentType.RIGHT },
     ].map(
       (col) =>
         new TableCell({
           width: { size: col.w, type: WidthType.PERCENTAGE },
-          shading: { fill: BRAND_GREEN, type: ShadingType.CLEAR },
-          borders: cellBorders(BRAND_GREEN),
-          margins: { top: 70, bottom: 70, left: 70, right: 70 },
+          shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
+          borders: boxBorders(BORDER_DARK),
+          margins: { top: 65, bottom: 65, left: 65, right: 65 },
           children: [
             new Paragraph({
               alignment: col.align,
@@ -412,71 +566,118 @@ export async function generateExportDocxBuffer(
   });
 
   const itemRows = doc.lines.map((line, idx) => {
-    const descChildren: Paragraph[] = [
+    const descParas: Paragraph[] = [
       new Paragraph({
-        children: [new TextRun({ text: line.itemName, bold: true, size: 17, font: "Calibri" })],
+        children: [new TextRun({ text: line.itemName, bold: true, size: 16, font: "Calibri" })],
       }),
     ];
     if (line.specification) {
-      descChildren.push(
+      descParas.push(
         new Paragraph({
-          children: [new TextRun({ text: line.specification, color: "475569", size: 15, font: "Calibri" })],
+          children: [new TextRun({ text: line.specification, color: "334155", size: 15, font: "Calibri" })],
         })
       );
     }
     return new TableRow({
       children: [
+        // Exact template parity: `No.` column shaded forest green with bold white number
         new TableCell({
-          borders: cellBorders(),
-          margins: { top: 60, bottom: 60, left: 60, right: 60 },
-          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(idx + 1), size: 16, font: "Calibri" })] })],
+          shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
+          borders: boxBorders(BORDER_DARK),
+          verticalAlign: VerticalAlign.CENTER,
+          margins: { top: 60, bottom: 60, left: 50, right: 50 },
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [
+                new TextRun({ text: String(idx + 1), bold: true, color: "FFFFFF", size: 16, font: "Calibri" }),
+              ],
+            }),
+          ],
         }),
         new TableCell({
-          borders: cellBorders(),
-          margins: { top: 60, bottom: 60, left: 80, right: 80 },
-          children: descChildren,
+          borders: boxBorders(BORDER_DARK),
+          margins: { top: 55, bottom: 55, left: 75, right: 75 },
+          children: descParas,
         }),
         new TableCell({
-          borders: cellBorders(),
-          margins: { top: 60, bottom: 60, left: 60, right: 60 },
-          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: line.unitLabel, size: 16, font: "Calibri" })] })],
+          borders: boxBorders(BORDER_DARK),
+          verticalAlign: VerticalAlign.CENTER,
+          margins: { top: 55, bottom: 55, left: 55, right: 55 },
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [new TextRun({ text: line.unitLabel, size: 16, font: "Calibri" })],
+            }),
+          ],
         }),
         new TableCell({
-          borders: cellBorders(),
-          margins: { top: 60, bottom: 60, left: 60, right: 60 },
-          children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: Number(line.quantity).toLocaleString("en-US", { maximumFractionDigits: 3 }), size: 16, font: "Calibri" })] })],
+          borders: boxBorders(BORDER_DARK),
+          verticalAlign: VerticalAlign.CENTER,
+          margins: { top: 55, bottom: 55, left: 55, right: 55 },
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              children: [
+                new TextRun({
+                  text: Number(line.quantity).toLocaleString("en-US", { maximumFractionDigits: 3 }),
+                  size: 16,
+                  font: "Calibri",
+                }),
+              ],
+            }),
+          ],
         }),
         new TableCell({
-          borders: cellBorders(),
-          margins: { top: 60, bottom: 60, left: 60, right: 60 },
-          children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: formatUsdAmount(Number(line.unitPrice)), size: 16, font: "Calibri" })] })],
+          borders: boxBorders(BORDER_DARK),
+          verticalAlign: VerticalAlign.CENTER,
+          margins: { top: 55, bottom: 55, left: 55, right: 55 },
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              children: [new TextRun({ text: formatUsdAmount(Number(line.unitPrice)), size: 16, font: "Calibri" })],
+            }),
+          ],
         }),
         new TableCell({
-          borders: cellBorders(),
-          margins: { top: 60, bottom: 60, left: 60, right: 60 },
-          children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: formatUsdAmount(Number(line.lineTotal)), bold: true, size: 16, font: "Calibri" })] })],
+          borders: boxBorders(BORDER_DARK),
+          verticalAlign: VerticalAlign.CENTER,
+          margins: { top: 55, bottom: 55, left: 55, right: 55 },
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              children: [
+                new TextRun({
+                  text: formatUsdAmount(Number(line.lineTotal)),
+                  bold: true,
+                  size: 16,
+                  font: "Calibri",
+                }),
+              ],
+            }),
+          ],
         }),
       ],
     });
   });
 
-  // Dynamic TOTAL <INCOTERM> <PORT/PLACE> row
+  // Forest Green TOTAL row matching template screenshot
   const totalRow = new TableRow({
     children: [
       new TableCell({
         columnSpan: 5,
-        shading: { fill: BRAND_LIGHT, type: ShadingType.CLEAR },
-        borders: cellBorders(),
-        margins: { top: 70, bottom: 70, left: 80, right: 80 },
+        shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
+        borders: boxBorders(BORDER_DARK),
+        margins: { top: 65, bottom: 65, left: 80, right: 80 },
         children: [
           new Paragraph({
             alignment: AlignmentType.RIGHT,
             children: [
               new TextRun({
-                text: `${logistics.totalRowLabel} (${doc.currency})`,
+                text: `${logistics.totalRowLabel}`,
                 bold: true,
-                color: BRAND_GREEN,
-                size: 18,
+                color: "FFFFFF",
+                size: 17,
                 font: "Calibri",
               }),
             ],
@@ -484,9 +685,9 @@ export async function generateExportDocxBuffer(
         ],
       }),
       new TableCell({
-        shading: { fill: BRAND_LIGHT, type: ShadingType.CLEAR },
-        borders: cellBorders(),
-        margins: { top: 70, bottom: 70, left: 70, right: 70 },
+        shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
+        borders: boxBorders(BORDER_DARK),
+        margins: { top: 65, bottom: 65, left: 65, right: 65 },
         children: [
           new Paragraph({
             alignment: AlignmentType.RIGHT,
@@ -494,8 +695,8 @@ export async function generateExportDocxBuffer(
               new TextRun({
                 text: formatUsdAmount(totalAmountNum),
                 bold: true,
-                color: BRAND_GREEN,
-                size: 18,
+                color: "FFFFFF",
+                size: 17,
                 font: "Calibri",
               }),
             ],
@@ -524,8 +725,8 @@ export async function generateExportDocxBuffer(
         children: [
           new TableCell({
             columnSpan: 5,
-            borders: cellBorders(),
-            margins: { top: 55, bottom: 55, left: 80, right: 80 },
+            borders: boxBorders(BORDER_DARK),
+            margins: { top: 50, bottom: 50, left: 80, right: 80 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
@@ -534,8 +735,8 @@ export async function generateExportDocxBuffer(
             ],
           }),
           new TableCell({
-            borders: cellBorders(),
-            margins: { top: 55, bottom: 55, left: 70, right: 70 },
+            borders: boxBorders(BORDER_DARK),
+            margins: { top: 50, bottom: 50, left: 65, right: 65 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
@@ -549,9 +750,9 @@ export async function generateExportDocxBuffer(
         children: [
           new TableCell({
             columnSpan: 5,
-            shading: { fill: "FFFBF6", type: ShadingType.CLEAR },
-            borders: cellBorders(),
-            margins: { top: 60, bottom: 60, left: 80, right: 80 },
+            shading: { fill: SOFT_MINT, type: ShadingType.CLEAR },
+            borders: boxBorders(BORDER_DARK),
+            margins: { top: 55, bottom: 55, left: 80, right: 80 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
@@ -568,9 +769,9 @@ export async function generateExportDocxBuffer(
             ],
           }),
           new TableCell({
-            shading: { fill: "FFFBF6", type: ShadingType.CLEAR },
-            borders: cellBorders(),
-            margins: { top: 60, bottom: 60, left: 70, right: 70 },
+            shading: { fill: SOFT_MINT, type: ShadingType.CLEAR },
+            borders: boxBorders(BORDER_DARK),
+            margins: { top: 55, bottom: 55, left: 65, right: 65 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
@@ -578,7 +779,7 @@ export async function generateExportDocxBuffer(
                   new TextRun({
                     text: formatUsdAmount(balanceDueNum),
                     bold: true,
-                    color: "F26B1D",
+                    color: FOREST_GREEN,
                     size: 17,
                     font: "Calibri",
                   }),
@@ -596,69 +797,186 @@ export async function generateExportDocxBuffer(
     rows: [itemHeaderRow, ...itemRows, totalRow, ...extraFinancialRows],
   });
 
-  const bodyChildren: (Paragraph | Table)[] = [
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 120, after: 100 },
-      children: [
-        new TextRun({
-          text: title,
-          bold: true,
-          color: BRAND_GREEN,
-          size: 30,
-          font: "Calibri",
-        }),
-      ],
-    }),
-    partyMetaTable,
-    new Paragraph({ spacing: { before: 60, after: 40 }, children: [] }),
-    logisticsTable,
-  ];
-
-  if (doc.notifyParty) {
-    bodyChildren.push(
-      new Paragraph({
-        spacing: { before: 70, after: 40 },
-        children: [
-          new TextRun({ text: "NOTIFY PARTY: ", bold: true, size: 16, font: "Calibri" }),
-          new TextRun({ text: doc.notifyParty, size: 16, font: "Calibri" }),
-        ],
-      })
-    );
-  }
-
-  if (doc.goodsDescription) {
-    bodyChildren.push(
-      new Paragraph({
-        spacing: { before: 40, after: 60 },
-        children: [
-          new TextRun({ text: "GOODS: ", bold: true, size: 16, font: "Calibri" }),
-          new TextRun({ text: doc.goodsDescription, size: 16, font: "Calibri" }),
-        ],
-      })
-    );
-  }
-
-  bodyChildren.push(itemsTable);
-
-  // Say in words
   const wordsAmount =
     doc.docType === "COMMERCIAL_INVOICE" && depositExpNum > 0
       ? balanceDueNum
       : totalAmountNum;
-  const wordsLabel =
-    doc.docType === "COMMERCIAL_INVOICE" && depositExpNum > 0
-      ? "SAY BALANCE DUE IN WORDS: "
-      : "SAY IN WORDS: ";
 
-  bodyChildren.push(
+  const bodyChildren: (Paragraph | Table)[] = [
+    new Paragraph({ spacing: { before: 40, after: 40 }, children: [] }),
+    topInfoGrid,
+    new Paragraph({ spacing: { before: 80, after: 40 }, children: [] }),
+    itemsTable,
     new Paragraph({
-      spacing: { before: 80, after: 60 },
+      spacing: { before: 80, after: 40 },
       children: [
-        new TextRun({ text: wordsLabel, bold: true, size: 16, font: "Calibri" }),
+        new TextRun({ text: "Say in words: ", bold: true, size: 16, font: "Calibri" }),
         new TextRun({
-          text: usdToEnglishWords(wordsAmount, true),
+          text: `${usdToEnglishWords(wordsAmount, true)}.`,
+          size: 16,
+          font: "Calibri",
+        }),
+      ],
+    }),
+    new Paragraph({
+      spacing: { before: 30, after: 40 },
+      children: [
+        new TextRun({
+          text: `Country of origin: ${doc.countryOfOrigin || "Vietnam"}. Goods: ${
+            doc.goodsDescription ||
+            "wood charcoal in 100% new cartons; packaging design provided and approved by the Consignee."
+          }`,
+          size: 16,
+          font: "Calibri",
+        }),
+      ],
+    }),
+    new Paragraph({
+      spacing: { before: 30, after: 80 },
+      children: [
+        new TextRun({
+          text: "Key notes: All expenses and charges relating to payment inside Vietnam are at the Seller's account. All expenses and banking charges outside Vietnam are at the Buyer's account.",
           italics: true,
+          size: 15,
+          font: "Calibri",
+        }),
+      ],
+    }),
+  ];
+
+  // 4. Official 2-Column BANK ACCOUNT Table (#1C6A34 Header — typo "ACCOUT" fixed)
+  if (
+    doc.bankAccount &&
+    (doc.docType === "PROFORMA_INVOICE" ||
+      doc.docType === "COMMERCIAL_INVOICE" ||
+      doc.docType === "SALES_CONTRACT")
+  ) {
+    const bank = doc.bankAccount;
+    const bankPairs: [string, string][] = [
+      ["BENEFICIARY", bank.beneficiaryEn],
+      ["BANK NAME", bank.bankNameEn],
+      ["SWIFT CODE", bank.swiftCode || ""],
+      ["ACCOUNT No.", bank.accountNumber],
+      ["BANK ADDRESS", bank.bankAddressEn || ""],
+    ].filter(([, val]) => Boolean(val)) as [string, string][];
+
+    const bankTable = new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              columnSpan: 2,
+              shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
+              borders: boxBorders(BORDER_DARK),
+              margins: { top: 45, bottom: 45, left: 80, right: 80 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [
+                    new TextRun({
+                      text: "BANK ACCOUNT",
+                      bold: true,
+                      color: "FFFFFF",
+                      size: 16,
+                      font: "Calibri",
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+        ...bankPairs.map(
+          ([k, v]) =>
+            new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: 28, type: WidthType.PERCENTAGE },
+                  borders: boxBorders(BORDER_DARK),
+                  margins: { top: 40, bottom: 40, left: 80, right: 80 },
+                  children: [
+                    new Paragraph({
+                      children: [new TextRun({ text: k, bold: true, size: 16, font: "Calibri" })],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 72, type: WidthType.PERCENTAGE },
+                  borders: boxBorders(BORDER_DARK),
+                  margins: { top: 40, bottom: 40, left: 80, right: 80 },
+                  children: [
+                    new Paragraph({
+                      children: [new TextRun({ text: v, size: 16, font: "Calibri" })],
+                    }),
+                  ],
+                }),
+              ],
+            })
+        ),
+      ],
+    });
+    bodyChildren.push(bankTable);
+  }
+
+  // Optional editable Sales Contract clauses
+  if (doc.docType === "SALES_CONTRACT" && Array.isArray(doc.clausesJson)) {
+    const clauses = doc.clausesJson as unknown as ContractClauseItem[];
+    for (const c of clauses) {
+      bodyChildren.push(
+        new Paragraph({
+          spacing: { before: 70, after: 20 },
+          children: [new TextRun({ text: c.title, bold: true, size: 16, font: "Calibri" })],
+        }),
+        new Paragraph({
+          spacing: { after: 35 },
+          children: [new TextRun({ text: c.body, size: 15, font: "Calibri" })],
+        })
+      );
+    }
+  }
+
+  // 5. FOR AND ON BEHALF OF THE SELLER + Official Red Stamp & Director Signature
+  const showStamp = doc.showSampleStamp !== false;
+  const sellerSigChildren: Paragraph[] = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 120, after: 40 },
+      children: [
+        new TextRun({
+          text: "FOR AND ON BEHALF OF THE SELLER",
+          bold: true,
+          size: 16,
+          font: "Calibri",
+        }),
+      ],
+    }),
+  ];
+
+  if (showStamp && stampSigBuf) {
+    sellerSigChildren.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 20, after: 20 },
+        children: [
+          new ImageRun({
+            data: stampSigBuf,
+            transformation: { width: 195, height: 92 },
+            type: "png",
+          }),
+        ],
+      })
+    );
+  } else {
+    sellerSigChildren.push(new Paragraph({ spacing: { before: 650 }, children: [] }));
+  }
+
+  sellerSigChildren.push(
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [
+        new TextRun({
+          text: `${company.representativeNameEn} – ${company.representativeTitleEn}`,
           bold: true,
           size: 16,
           font: "Calibri",
@@ -667,182 +985,25 @@ export async function generateExportDocxBuffer(
     })
   );
 
-  if (doc.paymentTermText) {
-    bodyChildren.push(
-      new Paragraph({
-        spacing: { before: 30, after: 60 },
-        children: [
-          new TextRun({ text: "PAYMENT TERM: ", bold: true, size: 16, font: "Calibri" }),
-          new TextRun({ text: doc.paymentTermText, size: 16, font: "Calibri" }),
-        ],
-      })
-    );
-  }
-
-  // Corporate Bank Account Block (PI, CI, Sales Contract)
-  if (
-    doc.bankAccount &&
-    (doc.docType === "PROFORMA_INVOICE" ||
-      doc.docType === "COMMERCIAL_INVOICE" ||
-      doc.docType === "SALES_CONTRACT")
-  ) {
-    const bank = doc.bankAccount;
-    const bankTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              shading: { fill: BRAND_LIGHT, type: ShadingType.CLEAR },
-              borders: cellBorders(BRAND_GREEN),
-              margins: { top: 70, bottom: 70, left: 100, right: 100 },
-              children: [
-                new Paragraph({
-                  children: [
-                    new TextRun({
-                      text: "SELLER'S BANK ACCOUNT DETAILS",
-                      bold: true,
-                      color: BRAND_GREEN,
-                      size: 17,
-                      font: "Calibri",
-                    }),
-                  ],
-                }),
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: "Beneficiary: ", bold: true, size: 16, font: "Calibri" }),
-                    new TextRun({ text: bank.beneficiaryEn, size: 16, font: "Calibri" }),
-                  ],
-                }),
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: "Bank Name: ", bold: true, size: 16, font: "Calibri" }),
-                    new TextRun({ text: bank.bankNameEn, size: 16, font: "Calibri" }),
-                  ],
-                }),
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: `Account No (${bank.currency}): `, bold: true, size: 16, font: "Calibri" }),
-                    new TextRun({ text: bank.accountNumber, bold: true, size: 16, font: "Calibri" }),
-                    ...(bank.swiftCode
-                      ? [
-                          new TextRun({ text: "   |   SWIFT Code: ", bold: true, size: 16, font: "Calibri" }),
-                          new TextRun({ text: bank.swiftCode, bold: true, size: 16, font: "Calibri" }),
-                        ]
-                      : []),
-                  ],
-                }),
-                ...(bank.bankAddressEn
-                  ? [
-                      new Paragraph({
-                        children: [
-                          new TextRun({ text: "Bank Address: ", bold: true, size: 16, font: "Calibri" }),
-                          new TextRun({ text: bank.bankAddressEn, size: 16, font: "Calibri" }),
-                        ],
-                      }),
-                    ]
-                  : []),
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
-    bodyChildren.push(bankTable);
-  }
-
-  // Required Documents — ONLY checked items, compact 3 columns x 2 rows grid
-  const rawDocs = Array.isArray(doc.requiredDocsJson)
-    ? (doc.requiredDocsJson as unknown as RequiredDocItem[])
-    : [];
-  const checkedDocs = rawDocs.filter((item) => item && item.checked && item.label);
-  if (checkedDocs.length > 0) {
-    bodyChildren.push(
-      new Paragraph({
-        spacing: { before: 90, after: 40 },
-        children: [
-          new TextRun({
-            text: "DOCUMENTS REQUIRED:",
-            bold: true,
-            color: BRAND_GREEN,
-            size: 16,
-            font: "Calibri",
-          }),
-        ],
-      })
-    );
-
-    const gridRows: TableRow[] = [];
-    for (let i = 0; i < checkedDocs.length; i += 3) {
-      const slice = checkedDocs.slice(i, i + 3);
-      const cells = [0, 1, 2].map((colIdx) => {
-        const item = slice[colIdx];
-        return new TableCell({
-          width: { size: 33, type: WidthType.PERCENTAGE },
-          borders: noBorders(),
-          margins: { top: 20, bottom: 20, left: 40, right: 40 },
-          children: [
-            new Paragraph({
-              children: item
-                ? [
-                    new TextRun({
-                      text: `${i + colIdx + 1}. ${item.label}`,
-                      size: 15,
-                      font: "Calibri",
-                    }),
-                  ]
-                : [],
-            }),
-          ],
-        });
-      });
-      gridRows.push(new TableRow({ children: cells }));
-    }
-    bodyChildren.push(
-      new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        rows: gridRows,
-      })
-    );
-  }
-
-  // Editable Sales Contract Clauses
-  if (doc.docType === "SALES_CONTRACT" && Array.isArray(doc.clausesJson)) {
-    const clauses = doc.clausesJson as unknown as ContractClauseItem[];
-    for (const c of clauses) {
-      bodyChildren.push(
-        new Paragraph({
-          spacing: { before: 80, after: 20 },
-          children: [new TextRun({ text: c.title, bold: true, size: 16, font: "Calibri" })],
-        }),
-        new Paragraph({
-          spacing: { after: 40 },
-          children: [new TextRun({ text: c.body, size: 15, font: "Calibri" })],
-        })
-      );
-    }
-  }
-
-  // Signature block (FOR AND ON BEHALF OF THE SELLER kept consistent across all export docs)
   const sigTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
         children: [
           new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
+            width: { size: 52, type: WidthType.PERCENTAGE },
             borders: noBorders(),
             children:
               doc.docType === "SALES_CONTRACT"
                 ? [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
-                      spacing: { before: 140 },
+                      spacing: { before: 120 },
                       children: [
-                        new TextRun({ text: "FOR AND ON BEHALF OF THE BUYER", bold: true, size: 17, font: "Calibri" }),
+                        new TextRun({ text: "FOR AND ON BEHALF OF THE BUYER", bold: true, size: 16, font: "Calibri" }),
                       ],
                     }),
-                    new Paragraph({ spacing: { before: 500 }, children: [] }),
+                    new Paragraph({ spacing: { before: 650 }, children: [] }),
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
                       children: [
@@ -858,46 +1019,9 @@ export async function generateExportDocxBuffer(
                 : [],
           }),
           new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
+            width: { size: 48, type: WidthType.PERCENTAGE },
             borders: noBorders(),
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                spacing: { before: 140 },
-                children: [
-                  new TextRun({
-                    text: "FOR AND ON BEHALF OF THE SELLER",
-                    bold: true,
-                    color: BRAND_GREEN,
-                    size: 17,
-                    font: "Calibri",
-                  }),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: company.nameEn.toUpperCase(),
-                    bold: true,
-                    size: 15,
-                    font: "Calibri",
-                  }),
-                ],
-              }),
-              new Paragraph({ spacing: { before: 460 }, children: [] }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: `${company.representativeNameEn} – ${company.representativeTitleEn}`,
-                    bold: true,
-                    size: 17,
-                    font: "Calibri",
-                  }),
-                ],
-              }),
-            ],
+            children: sellerSigChildren,
           }),
         ],
       }),
@@ -910,28 +1034,42 @@ export async function generateExportDocxBuffer(
       {
         properties: {
           page: {
-            margin: { top: 550, right: 650, bottom: 550, left: 650 },
+            margin: { top: 480, right: 560, bottom: 480, left: 560 },
           },
         },
         headers: {
           default: new Header({
-            children: [headerTable],
+            children: headerChildren,
           }),
         },
         footers: {
           default: new Footer({
             children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                shading: { fill: BRAND_GREEN, type: ShadingType.CLEAR },
-                spacing: { before: 60, after: 60 },
-                children: [
-                  new TextRun({
-                    text: "Thank you for your partnership with Viet Argo – www.vietargo.com",
-                    color: "FFFFFF",
-                    bold: true,
-                    size: 16,
-                    font: "Calibri",
+              new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                rows: [
+                  new TableRow({
+                    children: [
+                      new TableCell({
+                        shading: { fill: FOREST_GREEN, type: ShadingType.CLEAR },
+                        borders: noBorders(),
+                        margins: { top: 80, bottom: 80, left: 100, right: 100 },
+                        children: [
+                          new Paragraph({
+                            alignment: AlignmentType.CENTER,
+                            children: [
+                              new TextRun({
+                                text: "Thank you for partnership with Viet Argo – www.vietargo.com",
+                                color: "FFFFFF",
+                                bold: true,
+                                size: 18,
+                                font: "Calibri",
+                              }),
+                            ],
+                          }),
+                        ],
+                      }),
+                    ],
                   }),
                 ],
               }),
