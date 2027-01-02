@@ -1,6 +1,6 @@
 # Phase 13 — Visual Hierarchy, Surface Contrast & Clean Operational UX
 
-> **Module Scope:** Comprehensive visual redesign and UX cleanup of the VietArgo Admin CMS (`/admin/*`) and shared surface system, grounded in the **VietArgo Export Operations** aesthetic (`frontend-design` + `clean-ui-copy` standards). Solves flat low-contrast surfaces, indistinguishable sidebar/content boundaries, redundant row action buttons, overlong labels, and sparse/undersized cards.  
+> **Module Scope:** Project-wide visual redesign, contrast elevation, and operational UX cleanup across the **entire VietArgo application** — Public 3D Tools (`/container-packing`, `/pallet-packing`), White-Label Tracking (`/tracking`), Login (`/login`), Global Header/Footer, AND every Admin CMS module (`/admin/*`) — grounded in the **VietArgo Export Operations** aesthetic (`frontend-design` + `clean-ui-copy` standards). Solves flat low-contrast surfaces, indistinguishable sidebar/content boundaries, redundant row action buttons, overlong labels, and sparse/undersized cards across every single route.  
 > **Prerequisites:** Phase 12 (`commit 2a9ecbf`) deployed and verified.  
 > **Engineering Guardrails:** Preserve 100% of `@media print` A4 PDF templates (print stays pure `#FFFFFF` with dark ink), preserve all 4-Tier RBAC rules, keep `src/engine/` pure TypeScript, and maintain `0px` horizontal overflow on mobile (`360px–430px`) and desktop (`1280px–1440px`).
 
@@ -87,19 +87,29 @@ flowchart LR
 
 | File Path | Single Responsibility & Phase 13 Changes |
 | --- | --- |
+| **A. Global Shell & Public Routes** | |
 | `src/app/globals.css` | Upgrade `--bg-page` to `#ece9e2` (grounded warm stone), add semantic CSS variables (`--va-sidebar-bg`, `--va-surface`, `--va-border`, `--va-surface-muted`), and add `.va-card` / `.va-table-head` utility classes (screen only; print stays `#ffffff`). |
+| `src/app/layout.tsx` & `src/components/SiteHeader.tsx` | Upgrade Row 2 sub-bar and footer borders from faint `#e9e2d5` to crisp `#d5cfc4`, give inactive tool pills distinct contrast (`bg-[#f5f2ec] border-[#d5cfc4]`), and add subtle shadow separation under the header. |
+| `src/app/login/page.tsx` | Elevate login card (`border-[#d5cfc4] shadow-sm`), remove filler `<p>` subtitle, crisp input borders (`border-[#cbc4b8]`), and clean focus ring (`focus:ring-2 focus:ring-[#217d3d]/20`). |
+| `src/components/ContainerCalculator.tsx` | Upgrade all 35 faint `border-[#e9e2d5]` / `bg-[#fffbf6]` panels, SKU cards, KPI summary tiles, and breakdown tables to L3 (`bg-white border-[#d5cfc4] shadow-xs`) + L4 (`bg-[#f5f2ec] text-[#24362d]`); raise small metadata text floor from `10px–11px` to `12px–13px`; keep SKU color badges high-contrast. |
+| `src/components/PalletCalculator.tsx` | Upgrade all 24 faint `border-[#e9e2d5]` / `bg-[#fffbf6]` panels, VietArgo Plastic/Wood preset cards, KPI summary cards, and upsell banners to L3/L4 contrast with crisp active rings (`ring-2 ring-[#217d3d]/25`). |
+| `src/components/TrackingPortal.tsx` | Upgrade all 14 faint `border-[#e9e2d5]` / `bg-[#fffbf6]` search, timeline, and schedule cards to L3/L4 contrast; keep tabs, inputs, and carrier badges high-contrast and scannable. |
+| **B. Admin Navigation & Dashboard** | |
 | `src/lib/admin-nav.ts` | Clean sidebar labels per `clean-ui-copy`: `"Hợp đồng"` (was `"Hợp đồng & Hóa đơn"`), `"Duyệt yêu cầu"` (was `"Duyệt yêu cầu xóa"`), `"Kho bao bì"`, `"Kho chứng từ"`, `"Danh mục"`, `"Tài khoản"`. |
 | `src/components/admin/AdminSidebar.tsx` | Redesign into **Deep Forest Slate (`#14261D`)** navigation rail with high-contrast white/emerald typography, clear user identity card at top, left-accent active state, and subtle red-tinted logout footer. |
-| `src/components/admin/ShipmentsTableClient.tsx` | Remove redundant `"Mở →"` / `"Chi tiết →"` from rows & mobile cards; add crisp left-accent hover feedback on clickable rows; shorten buttons (`+ Tạo CONT`, `+ Dữ liệu mẫu`); shorten filter & status badges (`Dự toán`, `Đang đóng`, `Đã xuất`, `Vận chuyển`, `Đã giao`); raise table header contrast (`bg-[#f5f2ec] border-b border-[#d5cfc4] text-[#1e2e26]`). |
-| `src/components/admin/PackagingInventoryManager.tsx` | Redesign card grid (`md:grid-cols-2 xl:grid-cols-3`), elevate `"Tồn hiện tại"` to `text-2xl font-extrabold tabular-nums`, add visual stock-ratio progress bar, raise text floor to `13px–14px`, shorten CTAs (`Điều chỉnh`, `Thẻ kho (N)`), and use crisp `border-[#d5cfc4] shadow-xs`. |
+| `src/components/admin/MobileBottomNav.tsx` | Match upgraded `#d5cfc4` borders, higher-contrast active emerald indicator (`bg-[#eef7f1] text-[#1c6a34]`), and crisp drawer contrast. |
 | `src/app/admin/page.tsx` | Redesign Dashboard: high-contrast KPI cards with tinted icon badges, `text-3xl font-extrabold tabular-nums`, direct `<Link>` wrap on KPI cards, and clean quick-action tiles without filler `<p>` paragraphs. |
+| **C. Admin Shipments & Warehouse Operations** | |
+| `src/components/admin/ShipmentsTableClient.tsx` & `SeedDemoShipmentsButton.tsx` | Remove redundant `"Mở →"` / `"Chi tiết →"` from rows & mobile cards; add crisp left-accent hover feedback on clickable rows; shorten buttons (`+ Tạo CONT`, `+ Dữ liệu mẫu`); shorten filter & status badges (`Dự toán`, `Đang đóng`, `Đã xuất`, `Vận chuyển`, `Đã giao`); raise table header contrast (`bg-[#f5f2ec] border-b border-[#d5cfc4] text-[#1e2e26]`). |
+| `src/app/admin/shipments/new/page.tsx` | Upgrade initialization card borders to `#d5cfc4`, remove filler subtitles, crisp section headers. |
+| `src/components/admin/ShipmentWorkspace.tsx` & `Tab4LoadingLog.tsx` & `MobilePhotoGallery.tsx` | Apply crisp L3/L4 card & table contrast (`border-[#d5cfc4]`, `bg-[#f5f2ec]` thead), shorten step tab labels (`1. Tổng quan`, `2. Giá vốn`, `3. Chi phí nội địa`, `4. Đóng hàng`) per `clean-ui-copy`, and remove redundant section subtitles. |
+| **D. Admin Commercial, Inventory, Vault & Master Data** | |
+| `src/components/admin/PackagingInventoryManager.tsx` | Redesign card grid (`md:grid-cols-2 xl:grid-cols-3`), elevate `"Tồn hiện tại"` to `text-2xl font-extrabold tabular-nums`, add visual stock-ratio progress bar, raise text floor to `13px–14px`, shorten CTAs (`Điều chỉnh`, `Thẻ kho (N)`), and use crisp `border-[#d5cfc4] shadow-xs`. |
 | `src/components/admin/CatalogManager.tsx` | Shorten tab labels (`Khách hàng`, `Hãng tàu`, `Nhà cung cấp`, `Sản phẩm`, `Kho đóng`), raise card/table contrast (`border-[#d5cfc4]`, `bg-[#f5f2ec]` thead), keep Edit/Delete icon-only, shorten `+ Thêm hãng tàu` -> `+ Thêm`. |
-| `src/components/admin/CommercialWorkspace.tsx` | Apply crisp surface borders (`border-[#d5cfc4]`), high-contrast table headers (`bg-[#f5f2ec]`), shorten create CTAs (`+ Báo giá`, `+ HĐXK`, `+ PI`, `+ CI`, `+ HĐ Nội địa`), keep Print/Download/Edit/Delete icon-only in desktop rows and clear icon+short label on mobile cards. |
+| `src/components/admin/CommercialWorkspace.tsx` & `BankAccountsManager.tsx` | Apply crisp L3/L4 borders (`border-[#d5cfc4]`, `bg-[#f5f2ec]` thead), shorten create CTAs (`+ Báo giá`, `+ HĐXK`, `+ PI`, `+ CI`, `+ HĐ Nội địa`), keep Print/Download/Edit/Delete icon-only in desktop rows, and upgrade Bank Account cards to structured high-contrast grid. |
 | `src/components/admin/CustomersTab.tsx` | Apply L3/L4 card & table contrast (`border-[#d5cfc4]`, `bg-[#f5f2ec]` thead), bump text floor from `11px` to `13px`, keep Edit/Delete icon-only. |
 | `src/components/admin/DocumentsVaultClient.tsx` | Apply L3/L4 card & table contrast, shorten title/buttons (`+ Tải lên`), keep Preview/Download/Delete icon-only in desktop rows. |
-| `src/components/admin/DeletionApprovalsClient.tsx` | Apply L3/L4 contrast, clear status badges, concise `"Duyệt"` / `"Từ chối"` buttons. |
-| `src/components/admin/UsersManager.tsx` | Apply L3/L4 contrast, bump body typography to `14px`, concise action buttons (`Đổi MK`, `Khóa` / `Mở`). |
-| `src/components/admin/ShipmentWorkspace.tsx` | Apply crisp card/tab contrast (`border-[#d5cfc4]`), shorten step tab labels (`1. Tổng quan`, `2. Giá vốn`, `3. Chi phí nội địa`, `4. Đóng hàng`) per `clean-ui-copy`, and remove redundant section subtitles. |
+| `src/components/admin/DeletionApprovalsClient.tsx` & `UsersManager.tsx` | Apply L3/L4 contrast, clear status badges, concise `"Duyệt"` / `"Từ chối"` & `"Đổi MK"` / `"Khóa"` actions, legible `14px` body copy. |
 
 ---
 
@@ -180,6 +190,10 @@ Apply the exact L3 (`bg-white border-[#d5cfc4] shadow-xs`) + L4 (`bg-[#f5f2ec] t
 - `CommercialWorkspace.tsx` (shorten create CTAs to `+ Báo giá`, `+ HĐXK`, `+ PI`, `+ CI`, `+ HĐ Nội địa`; upgrade table headers & mobile cards).
 - `CustomersTab.tsx`, `DocumentsVaultClient.tsx`, `UsersManager.tsx`, `DeletionApprovalsClient.tsx` (unified L3/L4 contrast, legible `13px–14px` body copy, icon-only row actions).
 - `ShipmentWorkspace.tsx` (clean 4-step tab labels: `1. Tổng quan`, `2. Giá vốn`, `3. Chi phí nội địa`, `4. Đóng hàng`; crisp card borders).
+
+### Step 6 — Public Tools, Tracking & Login Full-Project Alignment
+1. **`ContainerCalculator.tsx` & `PalletCalculator.tsx`:** Replace all faint `border-[#e9e2d5]` with `border-[#d5cfc4] shadow-2xs`, upgrade inset strips/table headers from `bg-[#fffbf6]` to `bg-[#f5f2ec]`, and raise small data labels (`10px–11px`) to legible `12px–13px`.
+2. **`TrackingPortal.tsx` & `src/app/login/page.tsx` & `SiteHeader.tsx`:** Upgrade all search boxes, timeline cards, login card, and header/footer borders to `#d5cfc4`; strip filler subtitle from Login; ensure inactive tool pills in `SiteHeader` Row 2 have clear contrast against white.
 
 ---
 
