@@ -46,7 +46,7 @@ describe("Phase 11 — Actual Row-by-Row 3D Container Builder", () => {
     expect(res.totalRows).toBe(2);
     expect(res.totalQty).toBe(210);
     expect(res.totalNetWeightKg).toBe(100 * 20 + 20 * 10 + 90 * 20);
-    expect(res.usableHeightMm).toBe(2698 - 200); // -20cm charcoal nylon wrap
+    expect(res.usableHeightMm).toBe(Math.round(2698 * 0.95)); // -5% charcoal nylon wrap
 
     const r1Base = res.blocks.find((b) => b.rowIndex === 1 && b.placement === "BASE")!;
     const r1Top = res.blocks.find((b) => b.rowIndex === 1 && b.placement === "TOP_FILL")!;

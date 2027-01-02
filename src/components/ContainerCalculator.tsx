@@ -88,7 +88,7 @@ export function ContainerCalculator() {
   const [shipmentMode, setShipmentMode] = useState<ShipmentLoadMode>("fcl");
   const [nylonDeductLMm, setNylonDeductLMm] = useState<number>(0);
   const [nylonDeductWMm, setNylonDeductWMm] = useState<number>(0);
-  const [nylonDeductHMm, setNylonDeductHMm] = useState<number>(200);
+  const [nylonDeductPct, setNylonDeductPct] = useState<number>(5);
   const [items, setItems] = useState<SkuInput[]>(DEFAULT_SKUS);
   const [mode, setMode] = useState<"auto" | "manual">("auto");
   const [allowedTypes, setAllowedTypes] = useState<ContainerTypeId[]>([
@@ -307,7 +307,7 @@ export function ContainerCalculator() {
       cargoMode: "charcoal",
       nylonDeductLMm: 0,
       nylonDeductWMm: 0,
-      nylonDeductHMm: 200,
+      nylonDeductPct: 5,
       gapMm: 4,
       gapVMm: 0,
       doorClearanceMm: 0,
@@ -384,7 +384,7 @@ export function ContainerCalculator() {
       cargoMode,
       nylonDeductLMm: cargoMode === "charcoal" ? nylonDeductLMm : 0,
       nylonDeductWMm: cargoMode === "charcoal" ? nylonDeductWMm : 0,
-      nylonDeductHMm: cargoMode === "charcoal" ? nylonDeductHMm : 0,
+      nylonDeductPct: cargoMode === "charcoal" ? nylonDeductPct : 0,
       gapMm,
       gapVMm,
       doorClearanceMm,
@@ -404,7 +404,7 @@ export function ContainerCalculator() {
     cargoMode,
     nylonDeductLMm,
     nylonDeductWMm,
-    nylonDeductHMm,
+    nylonDeductPct,
     gapMm,
     gapVMm,
     doorClearanceMm,
@@ -1725,14 +1725,18 @@ export function ContainerCalculator() {
             {cargoMode === "charcoal" && (
               <div>
                 <label className="mb-1 block font-semibold text-[#1f5c3a]">
-                  Trừ nilon trần (mm)
+                  Trừ bạt/nilon (%)
                 </label>
                 <input
                   type="number"
                   min={0}
-                  value={nylonDeductHMm}
+                  max={30}
+                  step={0.5}
+                  value={nylonDeductPct}
                   onChange={(e) =>
-                    setNylonDeductHMm(Math.max(0, Number(e.target.value)))
+                    setNylonDeductPct(
+                      Math.min(30, Math.max(0, Number(e.target.value))),
+                    )
                   }
                   className="w-full rounded border border-[#217d3d] bg-white px-2 py-1.5 font-bold"
                 />

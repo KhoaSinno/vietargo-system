@@ -38,11 +38,12 @@ import { ShipmentTab1Overview } from "./shipment/ShipmentTab1Overview";
 import { ShipmentTab2FactoryCosts } from "./shipment/ShipmentTab2FactoryCosts";
 import { ShipmentTab3LocalCharges } from "./shipment/ShipmentTab3LocalCharges";
 import { ShipmentTab4Actuals } from "./shipment/ShipmentTab4Actuals";
-import type {
-  CatalogLists,
-  ContainerPhotoRow,
-  ContainerRow,
-  WorkspaceTab,
+import {
+  SHIPMENT_STAGE_STYLES,
+  type CatalogLists,
+  type ContainerPhotoRow,
+  type ContainerRow,
+  type WorkspaceTab,
 } from "./shipment/types";
 
 export function ShipmentWorkspace({
@@ -680,9 +681,18 @@ export function ShipmentWorkspace({
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Danh sách CONT
           </Link>
-          <h1 className="mt-1 text-2xl font-extrabold text-[#0d1b2a]">
-            {code} · {buyerName}
-          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-extrabold text-[#0d1b2a]">
+              {code} · {buyerName}
+            </h1>
+            {SHIPMENT_STAGE_STYLES[stage] && (
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${SHIPMENT_STAGE_STYLES[stage].badgeCls}`}
+              >
+                {SHIPMENT_STAGE_STYLES[stage].label}
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-600">
             {containerCount} × {containerType} · {polPort} → {podPort || "—"}
           </p>

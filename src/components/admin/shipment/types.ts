@@ -54,3 +54,34 @@ export interface PackagingSkuOption {
 export type WorkspaceTab = "overview" | "factory" | "local" | "actuals";
 
 export type ShipmentCostingResult = ReturnType<typeof calculateShipmentCosting>;
+
+export const SHIPMENT_STAGE_STYLES: Record<
+  string,
+  { label: string; badgeCls: string; selectCls: string }
+> = {
+  PLANNING: {
+    label: "GĐ 1 · Dự toán",
+    badgeCls: "bg-sky-100 text-sky-900",
+    selectCls: "border-sky-300 bg-sky-100 text-sky-900",
+  },
+  LOADING: {
+    label: "Đang đóng hàng",
+    badgeCls: "bg-amber-100 text-amber-900",
+    selectCls: "border-amber-300 bg-amber-100 text-amber-900",
+  },
+  EXPORTED: {
+    label: "GĐ 2 · Đã xuất",
+    badgeCls: "bg-[#eef7f1] text-[#217d3d]",
+    selectCls: "border-[#217d3d]/40 bg-[#eef7f1] text-[#217d3d]",
+  },
+  IN_TRANSIT: {
+    label: "Đang vận chuyển",
+    badgeCls: "bg-indigo-100 text-indigo-900",
+    selectCls: "border-indigo-300 bg-indigo-100 text-indigo-900",
+  },
+  DELIVERED: {
+    label: "Đã giao hàng",
+    badgeCls: "bg-emerald-200 text-emerald-950",
+    selectCls: "border-emerald-400 bg-emerald-200 text-emerald-950",
+  },
+};

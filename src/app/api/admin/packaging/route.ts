@@ -7,13 +7,13 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 
 const createSkuSchema = z.object({
-  skuCode: z.string().trim().min(2, "Mã bao bì tối thiểu 2 ký tự").max(60),
+  skuCode: z.string().trim().max(60).optional().default(""),
   name: z.string().trim().min(2, "Tên bao bì tối thiểu 2 ký tự").max(200),
   packagingType: z.enum(["CARTON", "PP_BAG", "KRAFT_BAG", "LINER", "OTHER"]).default("CARTON"),
   supplierId: z.string().optional().nullable(),
   warehouseNote: z.string().trim().max(240).optional().nullable(),
-  moqQty: z.coerce.number().int().min(0).default(5000),
-  lowStockAlert: z.coerce.number().int().min(0).default(1000),
+  moqQty: z.coerce.number().int().min(0).default(0),
+  lowStockAlert: z.coerce.number().int().min(0).default(500),
   defaultUnitPrice: z.coerce.number().min(0).default(0),
   currency: z.enum(["USD", "VND"]).default("VND"),
   initialStockInQty: z.coerce.number().int().min(0).default(0),
@@ -76,14 +76,28 @@ export async function POST(request: Request) {
   }
 
   const d = parsed.data;
-  const dup = await prisma.packagingSku.findUnique({ where: { skuCode: d.skuCode } });
-  if (dup) {
-    return NextResponse.json({ error: `Mã bao bì "${d.skuCode}" đã tồn tại.` }, { status: 409 });
+  let finalCode = d.skuCode.trim().toUpperCase();
+  if (!finalCode) {
+    const existingCodes = await prisma.packagingSku.findMany({
+      where: { skuCode: { startsWith: "BB-" } },
+      select: { skuCode: true },
+    });
+    let maxNum = 0;
+    for (const row of existingCodes) {
+      const m = /^BB-(\d+)$/.exec(row.skuCode);
+      if (m) maxNum = Math.max(maxNum, Number(m[1]));
+    }
+    finalCode = `BB-${String(maxNum + 1).padStart(3, "0")}`;
+  } else {
+    const dup = await prisma.packagingSku.findUnique({ where: { skuCode: finalCode } });
+    if (dup) {
+      return NextResponse.json({ error: `Mã bao bì "${finalCode}" đã tồn tại.` }, { status: 409 });
+    }
   }
 
   const created = await prisma.packagingSku.create({
     data: {
-      skuCode: d.skuCode.toUpperCase(),
+      skuCode: finalCode,
       name: d.name,
       packagingType: d.packagingType,
       supplierId: d.supplierId || null,
@@ -99,7 +113,7 @@ export async function POST(request: Request) {
                 entryType: "STOCK_IN",
                 quantityDelta: d.initialStockInQty,
                 unitCostVnd: d.currency === "VND" ? d.defaultUnitPrice : null,
-                note: `Nhập lô đầu tiên (MOQ ${d.moqQty.toLocaleString("vi-VN")})`,
+                note: "Nhập tồn kho ban đầu",
                 createdById: auth.session.userId,
               },
             },

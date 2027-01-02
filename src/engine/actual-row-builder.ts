@@ -90,7 +90,7 @@ export function buildActualRowBlocks3D(params: {
   const containerDims =
     CONTAINER_INNER_DIMS_MM[params.containerType] || CONTAINER_INNER_DIMS_MM["40HC"];
   const usableHeightMm = params.charcoalNylonWrap
-    ? Math.max(1200, containerDims.heightMm - 200)
+    ? Math.max(1200, Math.round(containerDims.heightMm * 0.95))
     : containerDims.heightMm;
 
   const activeRows = [...params.rows]

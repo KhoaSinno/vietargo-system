@@ -142,7 +142,7 @@ export default function NewShipmentPage() {
               }}
               className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm"
             >
-              <option value="CHARCOAL">Than xuất khẩu (-20 cm bọc nilon)</option>
+              <option value="CHARCOAL">Than xuất khẩu (-5% bọc nilon)</option>
               <option value="FRUIT">Trái cây xuất khẩu (Cont lạnh)</option>
               <option value="GENERAL">Hàng hóa thông thường</option>
             </select>

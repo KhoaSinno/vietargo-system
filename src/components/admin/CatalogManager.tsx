@@ -701,6 +701,17 @@ export function CatalogManager({
                         <button
                           type="button"
                           onClick={() => {
+                            navigator.clipboard?.writeText(s.name).catch(() => {});
+                            setMsg(`Đã sao chép "${s.name}"`);
+                          }}
+                          className="rounded border border-slate-200 bg-white p-1 text-slate-600"
+                          title="Sao chép tên NCC"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             setEditingId(s.id);
                             setSupName(s.name);
                             setSupPhone(s.phone || "");
@@ -754,6 +765,17 @@ export function CatalogManager({
                         </td>
                         <td className="whitespace-nowrap py-2 pl-3 text-right">
                           <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(s.name).catch(() => {});
+                                setMsg(`Đã sao chép "${s.name}"`);
+                              }}
+                              className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100"
+                              title="Sao chép tên NCC"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
                             {(s.warehouseMapUrl || s.weighbridgeMapUrl) && (
                               <button
                                 type="button"

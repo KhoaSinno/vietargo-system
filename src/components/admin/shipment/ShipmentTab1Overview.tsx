@@ -3,7 +3,7 @@
 import React from "react";
 import { Save } from "lucide-react";
 import { DateInputVN } from "@/components/ui/DateInputVN";
-import type { CatalogLists } from "./types";
+import { SHIPMENT_STAGE_STYLES, type CatalogLists } from "./types";
 
 export interface ShipmentTab1OverviewProps {
   stageMissingHints: string[];
@@ -92,13 +92,26 @@ export function ShipmentTab1Overview({
               <select
                 value={stage}
                 onChange={(e) => setStage(e.target.value)}
-                className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm font-bold"
+                className={`w-full rounded-lg border px-3 py-2 text-sm font-bold ${
+                  SHIPMENT_STAGE_STYLES[stage]?.selectCls ||
+                  "border-[#d6cfc2] bg-white text-[#0d1b2a]"
+                }`}
               >
-                <option value="PLANNING">GĐ 1 · Khởi tạo &amp; Dự toán</option>
-                <option value="LOADING">Đang đóng hàng tại kho</option>
-                <option value="EXPORTED">GĐ 2 · Đã xuất hàng</option>
-                <option value="IN_TRANSIT">Đang vận chuyển biển</option>
-                <option value="DELIVERED">Đã giao hàng</option>
+                <option value="PLANNING" className="bg-white text-slate-900">
+                  GĐ 1 · Dự toán
+                </option>
+                <option value="LOADING" className="bg-white text-slate-900">
+                  Đang đóng hàng
+                </option>
+                <option value="EXPORTED" className="bg-white text-slate-900">
+                  GĐ 2 · Đã xuất
+                </option>
+                <option value="IN_TRANSIT" className="bg-white text-slate-900">
+                  Đang vận chuyển
+                </option>
+                <option value="DELIVERED" className="bg-white text-slate-900">
+                  Đã giao hàng
+                </option>
               </select>
             </div>
             <div>

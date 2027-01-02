@@ -43,6 +43,40 @@ export function ShipmentTab3LocalCharges({
   handleFetchLiveActualFx,
   handleSaveCosts,
 }: ShipmentTab3LocalChargesProps) {
+  const oceanInsRows = costing.charges
+    .map((row, origIdx) => ({ row, origIdx }))
+    .filter(
+      ({ row }) =>
+        row.costGroup === "OCEAN_FREIGHT" || row.costGroup === "INSURANCE_CIF",
+    );
+  const fobRows = costing.charges
+    .map((row, origIdx) => ({ row, origIdx }))
+    .filter(
+      ({ row }) =>
+        row.costGroup !== "OCEAN_FREIGHT" && row.costGroup !== "INSURANCE_CIF",
+    );
+
+  const chargeGroups = [
+    {
+      id: "OCEAN_CIF",
+      title: "NHÓM 1 · CƯỚC BIỂN (O.F) & BẢO HIỂM (CIF)",
+      rows: oceanInsRows,
+      subtotalVnd: oceanInsRows.reduce((s, x) => s + x.row.totalVnd, 0),
+      headerCls: "bg-blue-700 text-white",
+      cardCls: "border-blue-300 border-l-4 border-l-blue-600 bg-blue-50/80",
+      rowCls: "bg-blue-50/80 border-l-4 border-l-blue-600 font-semibold",
+    },
+    {
+      id: "LOCAL_FOB",
+      title: "NHÓM 2 · CHI PHÍ NỘI ĐỊA (FOB)",
+      rows: fobRows,
+      subtotalVnd: fobRows.reduce((s, x) => s + x.row.totalVnd, 0),
+      headerCls: "bg-[#217d3d] text-white",
+      cardCls: "border-emerald-300 border-l-4 border-l-[#217d3d] bg-emerald-50/60",
+      rowCls: "bg-emerald-50/50 border-l-4 border-l-[#217d3d]",
+    },
+  ];
+
   return (
         <div className="space-y-5">
           {/* Dual FX Snapshot & Selling Price Bar */}
@@ -148,19 +182,23 @@ export function ShipmentTab3LocalCharges({
               </button>
             </div>
 
-            {/* Mobile Cards (< md) */}
-            <div className="space-y-2.5 md:hidden">
-              {costing.charges.map((row, idx) => {
-                const isOF = row.costGroup === "OCEAN_FREIGHT";
-                return (
+            {/* Mobile Cards (< md) — Grouped by O.F/CIF vs FOB */}
+            <div className="space-y-4 md:hidden">
+              {chargeGroups.map((grp) => (
+                <div key={grp.id} className="space-y-2">
                   <div
-                    key={idx}
-                    className={`space-y-2 rounded-lg border p-3 text-xs ${
-                      isOF
-                        ? "border-sky-300 bg-sky-50/70"
-                        : "border-[#e9e2d5] bg-[#fffbf6]/60"
-                    }`}
+                    className={`flex items-center justify-between rounded-lg px-3 py-2 text-[11px] font-extrabold ${grp.headerCls}`}
                   >
+                    <span>
+                      {grp.title} ({grp.rows.length})
+                    </span>
+                    <span className="font-mono">{fmtVnd(grp.subtotalVnd)} ₫</span>
+                  </div>
+                  {grp.rows.map(({ row, origIdx: idx }) => (
+                    <div
+                      key={idx}
+                      className={`space-y-2 rounded-lg border p-3 text-xs ${grp.cardCls}`}
+                    >
                     <div className="flex items-center gap-1.5">
                       <input
                         type="text"
@@ -335,8 +373,9 @@ export function ShipmentTab3LocalCharges({
                       </span>
                     </div>
                   </div>
-                );
-              })}
+                  ))}
+                </div>
+              ))}
 
               {/* Mobile Total Card */}
               <div className="rounded-lg border-2 border-[#0d1b2a] bg-sky-50 p-3 text-xs">
@@ -370,21 +409,27 @@ export function ShipmentTab3LocalCharges({
                     <th className="w-6 px-0.5 py-2"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {costing.charges.map((row, idx) => {
-                    const isOceanOrIns =
-                      row.costGroup === "OCEAN_FREIGHT" ||
-                      row.costGroup === "INSURANCE_CIF";
-                    const isGreen = row.chargeBasis === "PER_SHIPMENT";
-                    return (
-                      <tr
-                        key={idx}
-                        className={
-                          isOceanOrIns
-                            ? "bg-sky-100/70 font-semibold"
-                            : "bg-emerald-50/30"
-                        }
-                      >
+                <tbody className="divide-y divide-stone-200/70">
+                  {chargeGroups.map((grp) => (
+                    <React.Fragment key={grp.id}>
+                      <tr className={grp.headerCls}>
+                        <td
+                          colSpan={8}
+                          className="px-2.5 py-2 text-[11px] font-extrabold tracking-wide"
+                        >
+                          {grp.title} ({grp.rows.length} dòng)
+                        </td>
+                        <td
+                          colSpan={2}
+                          className="whitespace-nowrap px-2 py-2 text-right font-mono text-xs font-extrabold"
+                        >
+                          {fmtVnd(grp.subtotalVnd)} ₫
+                        </td>
+                      </tr>
+                      {grp.rows.map(({ row, origIdx: idx }) => {
+                        const isGreen = row.chargeBasis === "PER_SHIPMENT";
+                        return (
+                          <tr key={idx} className={grp.rowCls}>
                         <td className="px-1.5 py-1.5">
                           <input
                             type="text"
@@ -577,8 +622,10 @@ export function ShipmentTab3LocalCharges({
                           </button>
                         </td>
                       </tr>
-                    );
-                  })}
+                        );
+                      })}
+                    </React.Fragment>
+                  ))}
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-[#0d1b2a] bg-sky-50 font-extrabold text-[#0d1b2a]">

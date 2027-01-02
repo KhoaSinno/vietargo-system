@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logSecurityEvent } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
@@ -170,6 +171,21 @@ export async function PUT(
           })),
         });
       }
+    });
+
+    await logSecurityEvent({
+      action: "COST_UPDATED",
+      actorId: auth.session.userId,
+      actorEmail: auth.session.email,
+      actorRole: auth.session.role,
+      targetType: "Shipment",
+      targetId: id,
+      request,
+      metadata: {
+        factoryRows: d.factoryCosts.length,
+        localChargeRows: d.localCharges.length,
+        sellingIncoterm: d.sellingIncoterm,
+      },
     });
 
     revalidatePath(`/admin/shipments/${id}`);

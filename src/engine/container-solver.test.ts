@@ -83,14 +83,14 @@ describe("solveContainerPlan", () => {
     expect(res.unplaced[0].remaining).toBeGreaterThan(0);
   });
 
-  it("deducts 200mm ceiling clearance in charcoal mode compared to standard mode", () => {
-    // 40HC innerH = 2698mm (corner castings start at 2536mm).
-    // With 315mm boxes: Standard fits 8 layers (2520mm <= 2536mm),
-    // Charcoal (-200mm ceiling => usableH = 2498mm) drops to 7 layers (2205mm)!
+  it("deducts 5% ceiling clearance in charcoal mode compared to standard mode", () => {
+    // 40HC innerH = 2698mm. With 5% charcoal deduction => deduct 135mm => usableH = 2563mm.
+    // With 325mm boxes: Standard fits 8 layers (2600mm <= 2698mm),
+    // Charcoal (-5% ceiling => 2563mm) drops to 7 layers (2275mm)!
     const tallBoxSku = [
       {
         ...DEFAULT_SKUS[0],
-        heightMm: 315,
+        heightMm: 325,
         quantity: 1200,
         weightKg: 8,
       },
@@ -101,6 +101,7 @@ describe("solveContainerPlan", () => {
         mode: "manual",
         manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
         cargoMode: "standard",
+        avoidCornerCastings: false,
       })
     );
     const charcoalRes = solveContainerPlan(
@@ -109,11 +110,12 @@ describe("solveContainerPlan", () => {
         mode: "manual",
         manualCounts: { "20DC": 0, "40DC": 0, "40HC": 1, "45HC": 0 },
         cargoMode: "charcoal",
-        nylonDeductHMm: 200,
+        nylonDeductPct: 5,
+        avoidCornerCastings: false,
       })
     );
 
-    expect(charcoalRes.containers[0].maxUsedH).toBeLessThanOrEqual(2698 - 200);
+    expect(charcoalRes.containers[0].maxUsedH).toBeLessThanOrEqual(Math.round(2698 * 0.95));
     expect(charcoalRes.totalPlacedBoxes).toBeLessThan(standardRes.totalPlacedBoxes);
   });
 

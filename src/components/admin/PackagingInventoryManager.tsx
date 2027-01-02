@@ -40,20 +40,18 @@ export function PackagingInventoryManager() {
 
   // Create SKU modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [skuCode, setSkuCode] = useState("");
   const [name, setName] = useState("");
   const [packagingType, setPackagingType] = useState("CARTON");
   const [warehouseNote, setWarehouseNote] = useState("");
-  const [moqQty, setMoqQty] = useState("5000");
-  const [lowStockAlert, setLowStockAlert] = useState("1000");
+  const [lowStockAlert, setLowStockAlert] = useState("500");
   const [defaultUnitPrice, setDefaultUnitPrice] = useState("12000");
-  const [initialStockInQty, setInitialStockInQty] = useState("5000");
+  const [initialStockInQty, setInitialStockInQty] = useState("0");
   const [saving, setSaving] = useState(false);
 
   // Stock-in / Adjustment modal
   const [ledgerSku, setLedgerSku] = useState<PackagingSkuRow | null>(null);
   const [ledgerType, setLedgerType] = useState<"STOCK_IN" | "ADJUSTMENT">("STOCK_IN");
-  const [ledgerQty, setLedgerQty] = useState("5000");
+  const [ledgerQty, setLedgerQty] = useState("0");
   const [ledgerNote, setLedgerNote] = useState("");
 
   // History modal
@@ -82,26 +80,24 @@ export function PackagingInventoryManager() {
       const res = await apiFetch("/api/admin/packaging", {
         method: "POST",
         body: JSON.stringify({
-          skuCode: skuCode.trim().toUpperCase(),
           name: name.trim(),
           packagingType,
           warehouseNote: warehouseNote.trim() || null,
-          moqQty: Number(moqQty) || 5000,
-          lowStockAlert: Number(lowStockAlert) || 1000,
+          lowStockAlert: Number(lowStockAlert) || 0,
           defaultUnitPrice: Number(defaultUnitPrice) || 0,
           currency: "VND",
           initialStockInQty: Number(initialStockInQty) || 0,
         }),
       });
       if (!res.ok) {
-        setErr(res.error || "Không thể tạo mã bao bì.");
+        setErr(res.error || "Không thể tạo bao bì.");
         return;
       }
       setCreateOpen(false);
-      setSkuCode("");
       setName("");
       setWarehouseNote("");
-      setMsg("Đã thêm mã bao bì mới vào Kho Bao bì.");
+      setInitialStockInQty("0");
+      setMsg("Đã thêm bao bì mới vào Kho Bao bì.");
       await load();
     } finally {
       setSaving(false);
@@ -271,13 +267,13 @@ export function PackagingInventoryManager() {
                     onClick={() => {
                       setLedgerSku(s);
                       setLedgerType("STOCK_IN");
-                      setLedgerQty(String(s.moqQty));
-                      setLedgerNote(`Nhập lô in mới (MOQ ${s.moqQty.toLocaleString("vi-VN")})`);
+                      setLedgerQty("");
+                      setLedgerNote("");
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#217d3d] bg-[#eef7f1] px-2.5 py-1 text-[11px] font-semibold text-[#217d3d] hover:bg-[#dcf0e3]"
                   >
                     <ArrowDownCircle className="h-3.5 w-3.5" />
-                    Nhập / Kiểm kê
+                    Điều chỉnh SL
                   </button>
                   <button
                     type="button"
@@ -298,19 +294,19 @@ export function PackagingInventoryManager() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Khai báo Mã Bao bì mới"
+        title="Thêm bao bì mới"
         maxWidthClass="max-w-lg"
       >
         <form onSubmit={handleCreateSku} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Mã bao bì *</label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Tên bao bì *</label>
               <input
-                value={skuCode}
-                onChange={(e) => setSkuCode(e.target.value.toUpperCase())}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 required
-                placeholder="PKG-CTN-10KG"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+                placeholder="VD: Thùng carton 10kg Shisha"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
             <div>
@@ -329,16 +325,6 @@ export function PackagingInventoryManager() {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Tên bao bì *</label>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              placeholder="Thùng carton 10kg Shisha (In logo khách Riyadh)"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-          </div>
-          <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">
               Vị trí gửi kho / Xưởng giữ bao bì
             </label>
@@ -349,22 +335,14 @@ export function PackagingInventoryManager() {
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-700">MOQ lô in</label>
-              <input
-                type="number"
-                value={moqQty}
-                onChange={(e) => setMoqQty(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-              />
-            </div>
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                Nhập ban đầu
+                Số lượng ban đầu
               </label>
               <input
                 type="number"
+                min={0}
                 value={initialStockInQty}
                 onChange={(e) => setInitialStockInQty(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
@@ -372,10 +350,11 @@ export function PackagingInventoryManager() {
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                Cảnh báo tồn
+                Cảnh báo tồn thấp
               </label>
               <input
                 type="number"
+                min={0}
                 value={lowStockAlert}
                 onChange={(e) => setLowStockAlert(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
@@ -387,6 +366,7 @@ export function PackagingInventoryManager() {
               </label>
               <input
                 type="number"
+                min={0}
                 value={defaultUnitPrice}
                 onChange={(e) => setDefaultUnitPrice(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
@@ -406,7 +386,7 @@ export function PackagingInventoryManager() {
               disabled={saving}
               className="rounded-lg bg-[#217d3d] px-4 py-2 text-xs font-semibold text-white"
             >
-              {saving ? "Đang lưu..." : "Lưu mã bao bì"}
+              {saving ? "Đang lưu..." : "Lưu bao bì"}
             </button>
           </div>
         </form>
@@ -416,19 +396,19 @@ export function PackagingInventoryManager() {
       <Modal
         open={Boolean(ledgerSku)}
         onClose={() => setLedgerSku(null)}
-        title={`Cập nhật tồn kho · ${ledgerSku?.skuCode || ""}`}
+        title={`Điều chỉnh số lượng · ${ledgerSku?.skuCode || ""}`}
         maxWidthClass="max-w-md"
       >
         <form onSubmit={handleLedgerSubmit} className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Loại giao dịch</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Thao tác</label>
             <select
               value={ledgerType}
               onChange={(e) => setLedgerType(e.target.value as "STOCK_IN" | "ADJUSTMENT")}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
             >
-              <option value="STOCK_IN">Nhập kho lô in mới (+)</option>
-              <option value="ADJUSTMENT">Kiểm kê điều chỉnh (+/-)</option>
+              <option value="STOCK_IN">Nhập thêm (+)</option>
+              <option value="ADJUSTMENT">Điều chỉnh tăng/giảm (+/-)</option>
             </select>
           </div>
           <div>

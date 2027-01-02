@@ -56,8 +56,9 @@ export interface ContainerPlanInput {
   allowedTypes: ContainerTypeId[];
   manualCounts: Record<ContainerTypeId, number>;
   splitStrategy: SplitStrategy;
-  // Charcoal nylon wrap deduction (default 200mm ceiling when cargoMode === 'charcoal')
+  // Charcoal nylon wrap deduction (default 5% ceiling when cargoMode === 'charcoal')
   cargoMode?: CargoMode;
+  nylonDeductPct?: number;
   nylonDeductLMm?: number;
   nylonDeductWMm?: number;
   nylonDeductHMm?: number;

@@ -172,7 +172,10 @@ function getOrientations(sku: SkuInput): OrientationOption[] {
   });
 }
 
-function getCharcoalDeductions(input: ContainerPlanInput): {
+function getCharcoalDeductions(
+  input: ContainerPlanInput,
+  spec?: ContainerSpec,
+): {
   mode: CargoMode;
   deductL: number;
   deductW: number;
@@ -182,11 +185,18 @@ function getCharcoalDeductions(input: ContainerPlanInput): {
   if (mode !== "charcoal") {
     return { mode: "standard", deductL: 0, deductW: 0, deductH: 0 };
   }
+  const refH = spec?.innerH ?? 2698;
+  const deductH =
+    input.nylonDeductPct !== undefined
+      ? Math.round((refH * Math.min(30, Math.max(0, input.nylonDeductPct))) / 100)
+      : input.nylonDeductHMm !== undefined
+        ? Math.max(0, input.nylonDeductHMm)
+        : Math.round(refH * 0.05);
   return {
     mode: "charcoal",
     deductL: Math.max(0, input.nylonDeductLMm ?? 0),
     deductW: Math.max(0, input.nylonDeductWMm ?? 0),
-    deductH: Math.max(0, input.nylonDeductHMm ?? 200),
+    deductH,
   };
 }
 
@@ -242,7 +252,7 @@ function createEmptyContainerState(
   spec: ContainerSpec,
   input: ContainerPlanInput
 ): PackSingleContainerState {
-  const { mode, deductL, deductW, deductH } = getCharcoalDeductions(input);
+  const { mode, deductL, deductW, deductH } = getCharcoalDeductions(input, spec);
   const usableL = Math.max(0, spec.innerL - Math.max(0, input.doorClearanceMm) - deductL);
   const baseW = input.respectDoorFrame ? Math.min(spec.innerW, spec.doorW + 12) : spec.innerW;
   const usableW = Math.max(0, baseW - deductW);
