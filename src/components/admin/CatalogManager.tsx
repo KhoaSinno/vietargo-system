@@ -275,8 +275,8 @@ export function CatalogManager({
             ["customers", "Khách hàng", Users],
             ["shippingLines", `Hãng tàu (${shippingLines.length})`, Ship],
             ["suppliers", `Nhà cung cấp (${suppliers.length})`, Truck],
-            ["products", "Sản phẩm & Biến thể", Package],
-            ["locations", `Kho đóng hàng (${locations.length})`, MapPin],
+            ["products", "Sản phẩm", Package],
+            ["locations", `Kho đóng (${locations.length})`, MapPin],
           ] as const
         ).map(([id, label, Icon]) => (
           <button
@@ -296,21 +296,21 @@ export function CatalogManager({
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-[#e9e2d5] bg-white p-6 text-sm text-slate-500">
+        <div className="rounded-xl border border-[#d5cfc4] bg-white p-6 text-sm text-slate-500">
           Đang tải dữ liệu...
         </div>
       ) : (
         <>
           {/* TAB: CUSTOMERS (Phase 9) */}
           {tab === "customers" && (
-            <div className="rounded-xl border border-[#e9e2d5] bg-white p-5">
+            <div className="rounded-xl border border-[#d5cfc4] bg-white p-5">
               <CustomersTab />
             </div>
           )}
 
           {/* TAB: SHIPPING LINES */}
           {tab === "shippingLines" && (
-            <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
+            <div className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
                   Danh sách Hãng tàu
@@ -410,7 +410,7 @@ export function CatalogManager({
                       <p className="mt-1 text-[11px] font-medium text-red-600">{lineScacErr}</p>
                     )}
                   </div>
-                  <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                  <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
@@ -434,7 +434,7 @@ export function CatalogManager({
                 {shippingLines.map((l, idx) => (
                   <div
                     key={l.id}
-                    className="rounded-lg border border-[#e9e2d5] bg-[#fffbf6]/60 p-3 text-xs"
+                    className="rounded-lg border border-[#d5cfc4] bg-[#f5f2ec]/60 p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#0d1b2a]">
@@ -481,7 +481,7 @@ export function CatalogManager({
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
+                    <tr className="border-b border-[#d5cfc4] text-xs font-semibold text-slate-500">
                       <th className="py-2 pr-3">#</th>
                       <th className="px-3 py-2">Tên hãng tàu</th>
                       <th className="px-3 py-2">SCAC</th>
@@ -489,7 +489,7 @@ export function CatalogManager({
                       <th className="py-2 pl-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100">
+                  <tbody className="divide-y divide-[#e6e1d7]">
                     {shippingLines.map((l, idx) => (
                       <tr key={l.id}>
                         <td className="py-2 pr-3 text-xs text-slate-400">
@@ -538,7 +538,7 @@ export function CatalogManager({
 
           {/* TAB: SUPPLIERS */}
           {tab === "suppliers" && (
-            <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
+            <div className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
                   Nhà cung cấp (Lò than / Xưởng)
@@ -653,7 +653,7 @@ export function CatalogManager({
                       className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
                     />
                   </div>
-                  <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                  <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
@@ -677,7 +677,7 @@ export function CatalogManager({
                 {suppliers.map((s) => (
                   <div
                     key={s.id}
-                    className="rounded-lg border border-[#e9e2d5] bg-[#fffbf6]/60 p-3 text-xs"
+                    className="rounded-lg border border-[#d5cfc4] bg-[#f5f2ec]/60 p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#0d1b2a]">{s.name}</span>
@@ -746,14 +746,14 @@ export function CatalogManager({
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e9e2d5] text-xs font-semibold text-slate-500">
+                    <tr className="border-b border-[#d5cfc4] text-xs font-semibold text-slate-500">
                       <th className="py-2 pr-3">Tên NCC</th>
                       <th className="px-3 py-2">Điện thoại</th>
                       <th className="px-3 py-2">Địa chỉ</th>
                       <th className="py-2 pl-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100">
+                  <tbody className="divide-y divide-[#e6e1d7]">
                     {suppliers.map((s) => (
                       <tr key={s.id}>
                         <td className="py-2 pr-3 font-semibold">{s.name}</td>
@@ -830,7 +830,7 @@ export function CatalogManager({
 
           {/* TAB: PRODUCTS & VARIANTS */}
           {tab === "products" && (
-            <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
+            <div className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
                   Sản phẩm &amp; Biến thể
@@ -983,7 +983,7 @@ export function CatalogManager({
                       />
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                  <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
@@ -1006,7 +1006,7 @@ export function CatalogManager({
                 {categories.map((cat) => (
                   <div
                     key={cat.id}
-                    className="rounded-lg border border-[#e9e2d5] p-3"
+                    className="rounded-lg border border-[#d5cfc4] p-3"
                   >
                     <div className="text-xs font-bold uppercase tracking-wide text-[#217d3d]">
                       {cat.name} ({cat.commodityType})
@@ -1026,7 +1026,7 @@ export function CatalogManager({
                               {p.variants.map((v) => (
                                 <span
                                   key={v.id}
-                                  className="inline-flex items-center gap-1.5 rounded-md border border-[#e9e2d5] bg-[#fffbf6] px-2.5 py-1 text-xs"
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-[#d5cfc4] bg-[#f5f2ec] px-2.5 py-1 text-xs"
                                 >
                                   <span>
                                     <strong>{v.name}</strong> · {v.lengthMm}×
@@ -1078,7 +1078,7 @@ export function CatalogManager({
 
           {/* TAB: LOCATIONS */}
           {tab === "locations" && (
-            <div className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5">
+            <div className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
                   Địa điểm đóng hàng (Kho / Bãi)
@@ -1167,7 +1167,7 @@ export function CatalogManager({
                       className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
                     />
                   </div>
-                  <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-3">
+                  <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
@@ -1186,7 +1186,7 @@ export function CatalogManager({
                 </form>
               </Modal>
 
-              <ul className="divide-y divide-stone-100 text-sm">
+              <ul className="divide-y divide-[#e6e1d7] text-sm">
                 {locations.map((loc) => (
                   <li
                     key={loc.id}

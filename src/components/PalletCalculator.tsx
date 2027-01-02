@@ -256,7 +256,7 @@ export function PalletCalculator() {
               e.preventDefault();
               runCalc();
             }}
-            className="space-y-5 rounded-lg border border-[#e9e2d5] bg-white p-4 sm:p-5"
+            className="space-y-5 rounded-lg border border-[#d5cfc4] bg-white p-4 sm:p-5"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -271,7 +271,7 @@ export function PalletCalculator() {
                     id="p-unit"
                     value={input.unit}
                     onChange={(e) => patch({ unit: e.target.value as Unit })}
-                    className="rounded border border-[#d6cfc2] bg-[#fffbf6] px-2 py-1 text-xs font-semibold"
+                    className="rounded border border-[#d6cfc2] bg-[#f5f2ec] px-2 py-1 text-xs font-semibold"
                   >
                     <option value="mm">mm</option>
                     <option value="cm">cm</option>
@@ -280,7 +280,7 @@ export function PalletCalculator() {
               </div>
 
               {/* Cargo Type Toggle: Carton vs Bag (PP / Kraft) */}
-              <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#d6cfc2] bg-[#fffbf6] p-1 text-xs">
+              <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#d6cfc2] bg-[#f5f2ec] p-1 text-xs">
                 <button
                   type="button"
                   onClick={() => switchCargoType("carton")}
@@ -448,7 +448,7 @@ export function PalletCalculator() {
                     className={`rounded-lg border p-2 text-left transition ${
                       input.palletId === "va-plastic-d4-1137r"
                         ? "border-[#217d3d] bg-[#eef7f1] ring-1 ring-[#217d3d]"
-                        : "border-[#d6cfc2] bg-[#fffbf6] hover:border-[#217d3d]"
+                        : "border-[#d6cfc2] bg-[#f5f2ec] hover:border-[#217d3d]"
                     }`}
                   >
                     <div className="text-xs font-extrabold text-[#0d1b2a]">
@@ -468,7 +468,7 @@ export function PalletCalculator() {
                     className={`rounded-lg border p-2 text-left transition ${
                       input.palletId === "va-wood-90x110"
                         ? "border-[#217d3d] bg-[#eef7f1] ring-1 ring-[#217d3d]"
-                        : "border-[#d6cfc2] bg-[#fffbf6] hover:border-[#217d3d]"
+                        : "border-[#d6cfc2] bg-[#f5f2ec] hover:border-[#217d3d]"
                     }`}
                   >
                     <div className="text-xs font-extrabold text-[#0d1b2a]">
@@ -581,7 +581,7 @@ export function PalletCalculator() {
             </div>
 
             {/* Advanced Settings */}
-            <details className="group rounded-lg border border-[#e9e2d5] bg-[#fffdf9] p-3">
+            <details className="group rounded-lg border border-[#d5cfc4] bg-[#fffdf9] p-3">
               <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-bold text-[#0d1b2a]">
                 <span>Nâng cao (đã điền sẵn số hay dùng)</span>
                 <ChevronDown className="h-4 w-4 text-slate-500 transition group-open:rotate-180" />
@@ -820,7 +820,7 @@ export function PalletCalculator() {
                   Cho chồng 2 tầng pallet
                 </label>
 
-                <div className="grid grid-cols-3 gap-1.5 border-t border-[#e9e2d5] pt-2">
+                <div className="grid grid-cols-3 gap-1.5 border-t border-[#d5cfc4] pt-2">
                   <div>
                     <label className="mb-0.5 block text-[11px] text-slate-600">
                       ECT (kN/m)
@@ -1013,7 +1013,7 @@ export function PalletCalculator() {
               </section>
 
               {/* 2B. Pallet Warnings */}
-              <section className="rounded-lg border border-[#e9e2d5] bg-white p-5">
+              <section className="rounded-lg border border-[#d5cfc4] bg-white p-5">
                 <h2 className="text-lg font-bold text-[#0d1b2a]">
                   Cần coi trước khi hứa với khách (
                   {result.palletWarnings.length})
@@ -1071,36 +1071,36 @@ export function PalletCalculator() {
               </section>
 
               {/* 2C. 3D Viewer & 2D Pallet Layer */}
-              <section className="space-y-5 rounded-lg border border-[#e9e2d5] bg-white p-3.5 sm:p-5">
+              <section className="space-y-5 rounded-lg border border-[#d5cfc4] bg-white p-3.5 sm:p-5">
                 <h2 className="text-lg font-bold text-[#0d1b2a]">Nhìn thử</h2>
                 <TouchSafe3DWrapper unlockLabel="Chạm để xoay 3D Pallet">
                   <Pallet3DViewer input={solvedInput} result={result} />
                 </TouchSafe3DWrapper>
-                <div className="border-t border-[#e9e2d5] pt-4">
+                <div className="border-t border-[#d5cfc4] pt-4">
                   <PalletLayerSVG result={result} />
                 </div>
               </section>
 
               {/* 2D. Pallets into Container */}
-              <section className="space-y-4 rounded-lg border border-[#e9e2d5] bg-white p-5">
+              <section className="space-y-4 rounded-lg border border-[#d5cfc4] bg-white p-5">
                 <h2 className="text-lg font-bold text-[#0d1b2a]">
                   Pallet vô container {result.containerSpec.shortName}
                 </h2>
 
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-md border border-[#e9e2d5] bg-[#fffdf9] p-3">
+                  <div className="rounded-md border border-[#d5cfc4] bg-[#fffdf9] p-3">
                     <div className="text-xs text-slate-500">Pallet mỗi sàn</div>
                     <div className="mt-0.5 text-lg font-extrabold text-[#0d1b2a]">
                       {result.palletsPerFloor}
                     </div>
                   </div>
-                  <div className="rounded-md border border-[#e9e2d5] bg-[#fffdf9] p-3">
+                  <div className="rounded-md border border-[#d5cfc4] bg-[#fffdf9] p-3">
                     <div className="text-xs text-slate-500">Chồng mấy tầng</div>
                     <div className="mt-0.5 text-lg font-extrabold text-[#0d1b2a]">
                       {result.stackTiers}
                     </div>
                   </div>
-                  <div className="rounded-md border border-[#e9e2d5] bg-[#fffdf9] p-3">
+                  <div className="rounded-md border border-[#d5cfc4] bg-[#fffdf9] p-3">
                     <div className="text-xs text-slate-500">Tối đa 1 cont</div>
                     <div className="mt-0.5 text-lg font-extrabold text-[#0d1b2a]">
                       {result.maxPalletsPerCont} pallet
@@ -1109,7 +1109,7 @@ export function PalletCalculator() {
                       {fmtInt(result.maxBoxesPerCont)} thùng
                     </div>
                   </div>
-                  <div className="rounded-md border border-[#e9e2d5] bg-[#fffdf9] p-3">
+                  <div className="rounded-md border border-[#d5cfc4] bg-[#fffdf9] p-3">
                     <div className="text-xs text-slate-500">
                       Nặng khi chở tối đa
                     </div>
@@ -1174,14 +1174,14 @@ export function PalletCalculator() {
               </section>
 
               {/* 2E. Compare All 6 Pallet Sizes */}
-              <section className="rounded-lg border border-[#e9e2d5] bg-white p-5">
+              <section className="rounded-lg border border-[#d5cfc4] bg-white p-5">
                 <h2 className="mb-3 text-base font-bold text-[#0d1b2a]">
                   So các cỡ pallet
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[680px] border-collapse text-left text-xs sm:text-sm">
                     <thead>
-                      <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] text-xs font-semibold text-slate-600">
+                      <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] text-xs font-semibold text-slate-600">
                         <th className="px-2 py-2">Cỡ pallet</th>
                         <th className="px-2 py-2 text-right">Mỗi lớp</th>
                         <th className="px-2 py-2 text-right">Số lớp</th>
@@ -1193,7 +1193,7 @@ export function PalletCalculator() {
                         <th className="px-2 py-2">Chuẩn</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-stone-100">
+                    <tbody className="divide-y divide-[#e6e1d7]">
                       {result.comparisons.map((row) => (
                         <tr
                           key={row.palletId}

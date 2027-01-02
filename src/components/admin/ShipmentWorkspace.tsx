@@ -733,7 +733,7 @@ export function ShipmentWorkspace({
       )}
 
       {/* 4 Workspace Tabs — Green when complete, dark when active-incomplete */}
-      <div className="flex flex-wrap gap-2 border-b border-[#e9e2d5] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#d5cfc4] pb-3">
         {(
           [
             {

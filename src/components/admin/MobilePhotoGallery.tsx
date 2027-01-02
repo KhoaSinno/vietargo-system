@@ -61,7 +61,7 @@ export function MobilePhotoGallery({
   };
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-[#e9e2d5] bg-[#fffbf6]/70 p-3.5">
+    <div className="space-y-2.5 rounded-xl border border-[#d5cfc4] bg-[#f5f2ec]/70 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-[#0d1b2a]">
@@ -146,7 +146,7 @@ export function MobilePhotoGallery({
               className={`group relative flex flex-col overflow-hidden rounded-lg border bg-white shadow-2xs transition ${
                 dragIdx === idx
                   ? "border-[#217d3d] opacity-60 ring-2 ring-[#217d3d]/40"
-                  : "border-[#e9e2d5] hover:border-[#217d3d]"
+                  : "border-[#d5cfc4] hover:border-[#217d3d]"
               }`}
             >
               {/* Top position badge + drag handle + delete */}

@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Box, Layers, Package, Users } from "lucide-react";
+import { Box, ChevronRight, Layers, Package, Truck, Users } from "lucide-react";
 import { getServerSession } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";
@@ -31,106 +31,134 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#0d1b2a]">Dashboard</h1>
-      </div>
+      <h1 className="text-2xl font-extrabold tracking-tight text-[#0d1b2a]">
+        Tổng quan
+      </h1>
 
       {(!dbReady || dbError) && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
           <strong>Lưu ý cấu hình Database:</strong>{" "}
           {dbError ||
             "Chưa thiết lập DATABASE_URL trong .env. Xem .env.example để kết nối PostgreSQL 16."}
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-[#e9e2d5] bg-white p-4">
-          <div className="text-xs text-slate-500">Hồ sơ CONT</div>
-          <div className="mt-1 text-2xl font-extrabold text-[#0d1b2a]">
+      {/* High-Contrast Clickable KPI Cards */}
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+        <Link
+          href="/admin/shipments"
+          className="group rounded-2xl border border-[#d5cfc4] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-600">Hồ sơ CONT</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#eef7f1] text-[#217d3d]">
+              <Package className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-2.5 font-mono text-3xl font-extrabold tabular-nums text-[#0d1b2a]">
             {stats.shipments}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#e9e2d5] bg-white p-4">
-          <div className="text-xs text-slate-500">Sản phẩm / Biến thể</div>
-          <div className="mt-1 text-2xl font-extrabold text-[#0d1b2a]">
+        </Link>
+
+        <Link
+          href="/admin/catalog"
+          className="group rounded-2xl border border-[#d5cfc4] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-600">Sản phẩm</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+              <Box className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-2.5 font-mono text-3xl font-extrabold tabular-nums text-[#0d1b2a]">
             {stats.products}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#e9e2d5] bg-white p-4">
-          <div className="text-xs text-slate-500">Nhà cung cấp</div>
-          <div className="mt-1 text-2xl font-extrabold text-[#0d1b2a]">
+        </Link>
+
+        <Link
+          href="/admin/catalog"
+          className="group rounded-2xl border border-[#d5cfc4] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-600">Nhà cung cấp</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+              <Truck className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-2.5 font-mono text-3xl font-extrabold tabular-nums text-[#0d1b2a]">
             {stats.suppliers}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#e9e2d5] bg-white p-4">
-          <div className="text-xs text-slate-500">Tài khoản nội bộ</div>
-          <div className="mt-1 text-2xl font-extrabold text-[#0d1b2a]">
+        </Link>
+
+        <Link
+          href="/admin/users"
+          className="group rounded-2xl border border-[#d5cfc4] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-600">Tài khoản</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+              <Users className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-2.5 font-mono text-3xl font-extrabold tabular-nums text-[#0d1b2a]">
             {stats.users}
           </div>
-        </div>
+        </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Concise Quick-Access Tiles (zero filler paragraphs) */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/container-packing"
-          className="flex items-start gap-3 rounded-xl border border-[#e9e2d5] bg-white p-4 transition hover:border-[#217d3d]"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#d5cfc4] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
         >
-          <Box className="mt-0.5 h-5 w-5 text-[#217d3d]" />
-          <div>
-            <div className="text-sm font-bold text-[#0d1b2a]">
-              Công cụ Xếp Container 3D
-            </div>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Tính toán & mô phỏng 3D xếp hàng đa SKU chuẩn CTU Code.
-            </p>
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef7f1] text-[#217d3d]">
+              <Box className="h-4.5 w-4.5" />
+            </span>
+            <span className="text-sm font-bold text-[#0d1b2a]">Xếp Container 3D</span>
           </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
         </Link>
 
         <Link
           href="/pallet-packing"
-          className="flex items-start gap-3 rounded-xl border border-[#e9e2d5] bg-white p-4 transition hover:border-[#217d3d]"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#d5cfc4] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
         >
-          <Layers className="mt-0.5 h-5 w-5 text-[#217d3d]" />
-          <div>
-            <div className="text-sm font-bold text-[#0d1b2a]">
-              Công cụ Xếp Pallet 3D
-            </div>
-            <p className="mt-0.5 text-xs text-slate-600">
-              So sánh 6 chuẩn pallet ISO, ISPM 15 và kiểm tra nén McKee/ECT.
-            </p>
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef7f1] text-[#217d3d]">
+              <Layers className="h-4.5 w-4.5" />
+            </span>
+            <span className="text-sm font-bold text-[#0d1b2a]">Xếp Pallet 3D</span>
           </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
         </Link>
 
         <Link
           href="/admin/shipments"
-          className="flex items-start gap-3 rounded-xl border border-[#e9e2d5] bg-white p-4 transition hover:border-[#217d3d]"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#d5cfc4] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
         >
-          <Package className="mt-0.5 h-5 w-5 text-[#f26b1d]" />
-          <div>
-            <div className="text-sm font-bold text-[#0d1b2a]">
-              Hồ sơ CONT
-            </div>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Khởi tạo CONT GĐ 1, cập nhật thực xuất GĐ 2, chi phí FOB/CFR/CIF &amp; 6
-              ảnh.
-            </p>
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#f26b1d]">
+              <Package className="h-4.5 w-4.5" />
+            </span>
+            <span className="text-sm font-bold text-[#0d1b2a]">Hồ sơ CONT</span>
           </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
         </Link>
 
         {session && hasPermission(session.role, "users:manage") && (
           <Link
             href="/admin/users"
-            className="flex items-start gap-3 rounded-xl border border-[#e9e2d5] bg-white p-4 transition hover:border-[#217d3d]"
+            className="flex items-center justify-between gap-3 rounded-xl border border-[#d5cfc4] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
           >
-            <Users className="mt-0.5 h-5 w-5 text-[#0d1b2a]" />
-            <div>
-              <div className="text-sm font-bold text-[#0d1b2a]">
-                Quản lý Tài khoản
-              </div>
-              <p className="mt-0.5 text-xs text-slate-600">
-                Cấp và quản lý tài khoản Admin và Nhân viên vận hành.
-              </p>
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#0d1b2a]">
+                <Users className="h-4.5 w-4.5" />
+              </span>
+              <span className="text-sm font-bold text-[#0d1b2a]">Tài khoản</span>
             </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
           </Link>
         )}
       </div>

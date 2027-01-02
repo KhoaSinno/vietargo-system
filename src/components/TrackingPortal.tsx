@@ -194,7 +194,7 @@ export function TrackingPortal() {
         <div className="space-y-5">
           <form
             onSubmit={handleTrackSearch}
-            className="mx-auto flex max-w-2xl flex-col gap-2 rounded-xl border border-[#e9e2d5] bg-white p-3 sm:flex-row"
+            className="mx-auto flex max-w-2xl flex-col gap-2 rounded-xl border border-[#d5cfc4] bg-white p-3 sm:flex-row"
           >
             <input
               type="text"
@@ -282,8 +282,8 @@ export function TrackingPortal() {
           )}
 
           {tracking && (
-            <div className="space-y-5 rounded-xl border border-[#e9e2d5] bg-white p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e9e2d5] pb-4">
+            <div className="space-y-5 rounded-xl border border-[#d5cfc4] bg-white p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#d5cfc4] pb-4">
                 <div>
                   <span className="rounded-full bg-[#eef7f1] px-3 py-1 text-xs font-bold text-[#217d3d]">
                     {STAGE_LABEL[tracking.stage] || tracking.stage}
@@ -312,13 +312,13 @@ export function TrackingPortal() {
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-lg bg-[#fffbf6] p-3">
+                <div className="rounded-lg bg-[#f5f2ec] p-3">
                   <div className="text-[11px] text-slate-500">Số Booking</div>
                   <div className="font-mono text-sm font-bold text-[#0d1b2a]">
                     {tracking.bookingNumber || "—"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#fffbf6] p-3">
+                <div className="rounded-lg bg-[#f5f2ec] p-3">
                   <div className="text-[11px] text-slate-500">
                     Số Bill of Lading
                   </div>
@@ -326,7 +326,7 @@ export function TrackingPortal() {
                     {tracking.billOfLading || "—"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#fffbf6] p-3">
+                <div className="rounded-lg bg-[#f5f2ec] p-3">
                   <div className="text-[11px] text-slate-500">
                     ETD (Khởi hành)
                   </div>
@@ -334,7 +334,7 @@ export function TrackingPortal() {
                     {tracking.etd ? formatIsoToVN(tracking.etd) : "—"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#fffbf6] p-3">
+                <div className="rounded-lg bg-[#f5f2ec] p-3">
                   <div className="text-[11px] text-slate-500">
                     ETA (Dự kiến đến)
                   </div>
@@ -353,7 +353,7 @@ export function TrackingPortal() {
                     {tracking.containers.map((c, idx) => (
                       <span
                         key={idx}
-                        className="rounded-md border border-[#e9e2d5] bg-stone-50 px-3 py-1 font-mono text-xs font-semibold text-[#0d1b2a]"
+                        className="rounded-md border border-[#d5cfc4] bg-stone-50 px-3 py-1 font-mono text-xs font-semibold text-[#0d1b2a]"
                       >
                         {c.containerNumber || `Cont #${idx + 1}`}
                         {c.sealNumber ? ` · Seal: ${c.sealNumber}` : ""}
@@ -404,7 +404,7 @@ export function TrackingPortal() {
               e.preventDefault();
               fetchSchedules();
             }}
-            className="space-y-3 rounded-xl border border-[#e9e2d5] bg-white p-4"
+            className="space-y-3 rounded-xl border border-[#d5cfc4] bg-white p-4"
           >
             <div className="grid gap-3 sm:grid-cols-4">
               <div>
@@ -511,7 +511,7 @@ export function TrackingPortal() {
             </a>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white">
+          <div className="overflow-x-auto rounded-xl border border-[#d5cfc4] bg-white">
             {schedules.length === 0 ? (
               <div className="space-y-3 p-6 text-center">
                 <p className="text-sm text-slate-600">
@@ -525,7 +525,7 @@ export function TrackingPortal() {
                       href={line.trackingUrl.replace("{ref}", "")}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-[#fffbf6] px-3 py-1 text-xs font-semibold text-[#0d1b2a] hover:border-[#217d3d] hover:text-[#217d3d]"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-[#f5f2ec] px-3 py-1 text-xs font-semibold text-[#0d1b2a] hover:border-[#217d3d] hover:text-[#217d3d]"
                     >
                       {line.name.split(" (")[0]}
                       <ExternalLink className="h-3 w-3 opacity-60" />
@@ -536,7 +536,7 @@ export function TrackingPortal() {
             ) : (
               <table className="w-full min-w-[740px] border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] text-xs font-bold text-slate-600">
+                  <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] text-xs font-bold text-slate-600">
                     <th className="px-4 py-3">Hãng tàu</th>
                     <th className="px-3 py-3">Tuyến (POL → POD)</th>
                     <th className="px-3 py-3">Tàu / Chuyến</th>
@@ -546,7 +546,7 @@ export function TrackingPortal() {
                     <th className="px-4 py-3">Chạy thẳng / Chuyển tải</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
+                <tbody className="divide-y divide-[#e6e1d7]">
                   {schedules.map((s) => (
                     <tr key={s.id} className="hover:bg-stone-50">
                       <td className="px-4 py-3 font-bold text-[#0d1b2a]">

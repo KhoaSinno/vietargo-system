@@ -114,7 +114,7 @@ export default function NewShipmentPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-[#e9e2d5] bg-white p-5 sm:p-6"
+        className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5 sm:p-6"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -296,7 +296,7 @@ export default function NewShipmentPage() {
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[#e9e2d5] pt-4">
+        <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-4">
           <Link
             href="/admin/shipments"
             className="rounded-full border border-[#d6cfc2] px-5 py-2 text-sm font-semibold text-slate-700"

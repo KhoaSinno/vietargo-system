@@ -58,10 +58,10 @@ export default async function AdminShipmentsPage() {
           {canDelete && <SeedDemoShipmentsButton />}
           <Link
             href="/admin/shipments/new"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1a6531]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#217d3d] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#1a6531]"
           >
             <Plus className="h-4 w-4" />
-            Khởi tạo CONT mới (GĐ 1)
+            Tạo CONT
           </Link>
         </div>
       </div>

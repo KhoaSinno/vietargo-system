@@ -39,7 +39,7 @@ export default function RootLayout({
           </main>
         </PublicLangProvider>
 
-        <footer className="mt-auto border-t border-[#e9e2d5] bg-white py-5 text-center text-xs text-slate-500 print:hidden">
+        <footer className="mt-auto border-t border-[#d5cfc4] bg-white py-5 text-center text-xs text-slate-600 print:hidden">
           <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
             <div>
               © {new Date().getFullYear()}{" "}

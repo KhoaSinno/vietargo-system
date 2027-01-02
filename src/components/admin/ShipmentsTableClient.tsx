@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Camera, Package, Search, Trash2 } from "lucide-react";
+import { Camera, Package, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
 
@@ -22,22 +22,22 @@ export interface ShipmentListItem {
 }
 
 const STAGE_BADGES: Record<string, { label: string; cls: string }> = {
-  PLANNING: { label: "GĐ 1 · Dự toán", cls: "bg-sky-100 text-sky-900" },
-  LOADING: { label: "Đang đóng hàng", cls: "bg-amber-100 text-amber-900" },
-  EXPORTED: { label: "GĐ 2 · Đã xuất", cls: "bg-[#eef7f1] text-[#217d3d]" },
+  PLANNING: { label: "Dự toán", cls: "bg-sky-100 text-sky-900" },
+  LOADING: { label: "Đang đóng", cls: "bg-amber-100 text-amber-900" },
+  EXPORTED: { label: "Đã xuất", cls: "bg-[#e3f3e8] text-[#196330]" },
   IN_TRANSIT: {
-    label: "Đang vận chuyển",
+    label: "Vận chuyển",
     cls: "bg-indigo-100 text-indigo-900",
   },
-  DELIVERED: { label: "Đã giao hàng", cls: "bg-emerald-200 text-emerald-950" },
+  DELIVERED: { label: "Đã giao", cls: "bg-emerald-200 text-emerald-950" },
 };
 
 const STAGE_FILTERS = [
   { id: "ALL", label: "Tất cả" },
-  { id: "PLANNING", label: "GĐ 1 · Dự toán" },
+  { id: "PLANNING", label: "Dự toán" },
   { id: "LOADING", label: "Đang đóng" },
   { id: "EXPORTED", label: "Đã xuất" },
-  { id: "IN_TRANSIT", label: "Đang vận chuyển" },
+  { id: "IN_TRANSIT", label: "Vận chuyển" },
   { id: "DELIVERED", label: "Đã giao" },
 ];
 
@@ -114,7 +114,7 @@ export function ShipmentsTableClient({
       )}
 
       {/* Search & Stage Filter Bar */}
-      <div className="flex flex-col gap-2.5 rounded-xl border border-[#e9e2d5] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2.5 rounded-xl border border-[#d5cfc4] bg-white p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -122,11 +122,11 @@ export function ShipmentsTableClient({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Tìm mã lô, khách hàng, Booking..."
-            className="w-full rounded-lg border border-[#d6cfc2] bg-[#fffbf6] py-1.5 pl-9 pr-3 text-xs font-medium text-[#0d1b2a] focus:border-[#217d3d] focus:bg-white focus:outline-none"
+            className="w-full rounded-lg border border-[#cbc4b8] bg-[#f5f2ec] py-1.5 pl-9 pr-3 text-xs font-medium text-[#0d1b2a] focus:border-[#217d3d] focus:bg-white focus:outline-none"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {STAGE_FILTERS.map((st) => {
             const active = stageFilter === st.id;
             return (
@@ -136,8 +136,8 @@ export function ShipmentsTableClient({
                 onClick={() => setStageFilter(st.id)}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition ${
                   active
-                    ? "bg-[#217d3d] text-white"
-                    : "border border-[#e9e2d5] bg-[#fffbf6] text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
+                    ? "bg-[#217d3d] text-white shadow-2xs"
+                    : "border border-[#d5cfc4] bg-[#f5f2ec] text-slate-700 hover:border-[#217d3d] hover:text-[#217d3d]"
                 }`}
               >
                 {st.label}
@@ -196,49 +196,44 @@ export function ShipmentsTableClient({
                     </span>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
                       <Camera className="h-3.5 w-3.5 text-slate-400" />
-                      {s.totalPhotos}/{expectedPhotos} ảnh
+                      {s.totalPhotos}/{expectedPhotos}
                     </span>
-                    <div className="flex items-center gap-2">
-                      {canDelete && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteTarget(s);
-                          }}
-                          className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
-                          aria-label={`Xóa ${s.code}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                      <span className="inline-flex items-center gap-1 font-bold text-[#217d3d]">
-                        Chi tiết
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteTarget(s);
+                        }}
+                        className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                        title={`Xóa ${s.code}`}
+                        aria-label={`Xóa ${s.code}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Desktop Table (md+) */}
-          <div className="hidden overflow-x-auto rounded-xl border border-[#e9e2d5] bg-white md:block">
+          {/* Desktop Table (md+) — Clickable rows, zero redundant "Mở" button */}
+          <div className="hidden overflow-x-auto rounded-xl border border-[#d5cfc4] bg-white shadow-2xs md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#e9e2d5] bg-[#fffbf6] text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] text-xs font-bold text-[#24362d]">
                   <th className="px-4 py-3">Mã lô / Khách hàng</th>
                   <th className="px-3 py-3">Trạng thái</th>
                   <th className="px-3 py-3">Container</th>
                   <th className="px-3 py-3">Hãng tàu / Tuyến</th>
-                  <th className="px-3 py-3">Ảnh đóng CONT</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                  <th className="px-3 py-3">Ảnh</th>
+                  {canDelete && <th className="w-14 px-3 py-3 text-right"></th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-[#e6e1d7]">
                 {filtered.map((s) => {
                   const badge = STAGE_BADGES[s.stage] || {
                     label: s.stage,
@@ -249,15 +244,17 @@ export function ShipmentsTableClient({
                     <tr
                       key={s.id}
                       onClick={() => router.push(`/admin/shipments/${s.id}`)}
-                      className="cursor-pointer transition hover:bg-[#eef7f1]/50"
+                      className="group cursor-pointer border-l-2 border-l-transparent transition-colors hover:border-l-[#217d3d] hover:bg-[#edf6f0]"
                     >
                       <td className="px-4 py-3">
-                        <div className="font-bold text-[#0d1b2a]">{s.code}</div>
+                        <div className="font-bold text-[#0d1b2a] group-hover:text-[#196330]">
+                          {s.code}
+                        </div>
                         <div className="text-xs text-slate-600">{s.buyerName}</div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${badge.cls}`}
                         >
                           {badge.label}
                         </span>
@@ -274,32 +271,27 @@ export function ShipmentsTableClient({
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-xs">
-                        <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
                           <Camera className="h-3.5 w-3.5 text-slate-400" />
-                          {s.totalPhotos}/{expectedPhotos} ảnh
+                          {s.totalPhotos}/{expectedPhotos}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#217d3d]">
-                            Mở
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteTarget(s);
-                              }}
-                              title={`Xóa hồ sơ ${s.code}`}
-                              className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                      {canDelete && (
+                        <td className="whitespace-nowrap px-3 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTarget(s);
+                            }}
+                            title={`Xóa hồ sơ ${s.code}`}
+                            aria-label={`Xóa hồ sơ ${s.code}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

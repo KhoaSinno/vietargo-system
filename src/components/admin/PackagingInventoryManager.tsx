@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, ArrowDownCircle, History, Package, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDownCircle, History, MapPin, Package, Plus, Trash2 } from "lucide-react";
+
+const PACKAGING_TYPE_LABELS: Record<string, string> = {
+  CARTON: "Thùng Carton",
+  PP_BAG: "Bao PP",
+  KRAFT_BAG: "Bao Kraft",
+  LINER: "Túi lót / Bạt",
+  OTHER: "Khác",
+};
 import { apiFetch } from "@/lib/api-client";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -201,92 +209,137 @@ export function PackagingInventoryManager() {
           Chưa có mã bao bì nào. Bấm &ldquo;Thêm Mã Bao bì&rdquo; để khai báo lô in MOQ 5.000 đầu tiên.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {skus.map((s) => (
-            <div
-              key={s.id}
-              className={`rounded-xl border bg-white p-4 ${
-                s.isLowStock ? "border-amber-300 ring-1 ring-amber-200" : "border-[#e9e2d5]"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {skus.map((s) => {
+            const pctLeft =
+              s.stockIn > 0
+                ? Math.max(0, Math.min(100, Math.round((s.balanceQty / s.stockIn) * 100)))
+                : s.balanceQty > 0
+                  ? 100
+                  : 0;
+            return (
+              <div
+                key={s.id}
+                className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-2xs transition hover:shadow-xs ${
+                  s.isLowStock
+                    ? "border-amber-400 ring-1 ring-amber-200"
+                    : "border-[#d5cfc4]"
+                }`}
+              >
+                {/* Card Header */}
                 <div>
-                  <div className="flex items-center gap-2">
-                    <Package className="h-4 w-4 text-[#217d3d]" />
-                    <span className="font-mono text-xs font-bold text-[#217d3d]">{s.skuCode}</span>
-                    {s.isLowStock && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        <AlertTriangle className="h-3 w-3" /> Sắp hết
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[#eef7f1] px-2 py-0.5 font-mono text-xs font-bold text-[#217d3d]">
+                        <Package className="h-3.5 w-3.5" />
+                        {s.skuCode}
                       </span>
-                    )}
+                      <span className="rounded-md bg-[#f5f2ec] px-2 py-0.5 text-xs font-semibold text-slate-700">
+                        {PACKAGING_TYPE_LABELS[s.packagingType] || s.packagingType}
+                      </span>
+                      {s.isLowStock && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                          <AlertTriangle className="h-3 w-3" /> Sắp hết
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSku(s)}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
+                      title="Xóa mã bao bì"
+                      aria-label={`Xóa ${s.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                  <div className="mt-0.5 text-sm font-bold text-[#0d1b2a]">{s.name}</div>
+
+                  <h3 className="mt-2.5 text-base font-extrabold leading-snug text-[#0d1b2a]">
+                    {s.name}
+                  </h3>
                   {s.warehouseNote && (
-                    <div className="text-[11px] text-slate-500">{s.warehouseNote}</div>
+                    <div className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-slate-600">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <span>{s.warehouseNote}</span>
+                    </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteSku(s)}
-                  className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50"
-                  title="Xóa mã bao bì"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
 
-              <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-[#faf6ef] p-2.5 text-center text-xs">
-                <div>
-                  <div className="text-[10px] text-slate-500">Tổng nhập</div>
-                  <div className="font-mono font-bold text-slate-800">
-                    +{s.stockIn.toLocaleString("vi-VN")}
+                {/* Hero Stock Metric + Progress Bar */}
+                <div className="mt-3.5 rounded-xl border border-[#e3ddd2] bg-[#f5f2ec] p-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600">
+                      Tồn hiện tại
+                    </span>
+                    <span
+                      className={`font-mono text-2xl font-extrabold tabular-nums ${
+                        s.isLowStock ? "text-amber-700" : "text-[#217d3d]"
+                      }`}
+                    >
+                      {s.balanceQty.toLocaleString("vi-VN")}
+                    </span>
                   </div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-500">Đã xuất CONT</div>
-                  <div className="font-mono font-bold text-[#f26b1d]">
-                    -{s.stockOut.toLocaleString("vi-VN")}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-500">Tồn hiện tại</div>
-                  <div className="font-mono text-sm font-extrabold text-[#217d3d]">
-                    {s.balanceQty.toLocaleString("vi-VN")}
-                  </div>
-                </div>
-              </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[11px] text-slate-500">
-                  Đơn giá mặc định:{" "}
-                  <strong>{Math.round(Number(s.defaultUnitPrice)).toLocaleString("vi-VN")} ₫</strong>
-                </span>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLedgerSku(s);
-                      setLedgerType("STOCK_IN");
-                      setLedgerQty("");
-                      setLedgerNote("");
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#217d3d] bg-[#eef7f1] px-2.5 py-1 text-[11px] font-semibold text-[#217d3d] hover:bg-[#dcf0e3]"
-                  >
-                    <ArrowDownCircle className="h-3.5 w-3.5" />
-                    Điều chỉnh SL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHistorySku(s)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    <History className="h-3.5 w-3.5" />
-                    Thẻ kho ({s.ledgerEntries.length})
-                  </button>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#e2dcd0]">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        s.isLowStock ? "bg-[#f26b1d]" : "bg-[#217d3d]"
+                      }`}
+                      style={{ width: `${pctLeft}%` }}
+                    />
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between text-xs font-semibold">
+                    <span className="text-slate-700">
+                      Nhập:{" "}
+                      <strong className="font-mono text-[#0d1b2a]">
+                        +{s.stockIn.toLocaleString("vi-VN")}
+                      </strong>
+                    </span>
+                    <span className="text-slate-700">
+                      Xuất CONT:{" "}
+                      <strong className="font-mono text-[#f26b1d]">
+                        -{s.stockOut.toLocaleString("vi-VN")}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Price & Concise Actions */}
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e3d9] pt-3">
+                  <div>
+                    <div className="text-[11px] font-medium text-slate-500">Đơn giá</div>
+                    <div className="font-mono text-sm font-extrabold text-[#0d1b2a]">
+                      {Math.round(Number(s.defaultUnitPrice)).toLocaleString("vi-VN")} ₫
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLedgerSku(s);
+                        setLedgerType("STOCK_IN");
+                        setLedgerQty("");
+                        setLedgerNote("");
+                      }}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#217d3d] bg-[#eef7f1] px-3 py-1.5 text-xs font-bold text-[#217d3d] transition hover:bg-[#217d3d] hover:text-white"
+                    >
+                      <ArrowDownCircle className="h-3.5 w-3.5" />
+                      Điều chỉnh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHistorySku(s)}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#d5cfc4] bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-[#f5f2ec]"
+                    >
+                      <History className="h-3.5 w-3.5" />
+                      Thẻ kho ({s.ledgerEntries.length})
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
