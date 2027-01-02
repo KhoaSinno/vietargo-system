@@ -1,5 +1,9 @@
 export type ChargeBasisType = "PER_SHIPMENT" | "PER_CONTAINER" | "PER_DAY" | "MANUAL";
-export type CostGroupType = "LOCAL_FOB" | "OCEAN_FREIGHT" | "INSURANCE_CIF";
+export type CostGroupType =
+  | "LOCAL_FOB"
+  | "OCEAN_FREIGHT"
+  | "INSURANCE_CIF"
+  | "OTHER";
 export type CurrencyType = "USD" | "VND";
 export type CostTaxMode = "PERCENT" | "FIXED_AMOUNT";
 

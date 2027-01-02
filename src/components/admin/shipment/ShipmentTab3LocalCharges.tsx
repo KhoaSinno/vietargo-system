@@ -51,10 +51,10 @@ export function ShipmentTab3LocalCharges({
     );
   const fobRows = costing.charges
     .map((row, origIdx) => ({ row, origIdx }))
-    .filter(
-      ({ row }) =>
-        row.costGroup !== "OCEAN_FREIGHT" && row.costGroup !== "INSURANCE_CIF",
-    );
+    .filter(({ row }) => row.costGroup === "LOCAL_FOB");
+  const otherRows = costing.charges
+    .map((row, origIdx) => ({ row, origIdx }))
+    .filter(({ row }) => row.costGroup === "OTHER");
 
   const chargeGroups = [
     {
@@ -63,18 +63,32 @@ export function ShipmentTab3LocalCharges({
       rows: oceanInsRows,
       subtotalVnd: oceanInsRows.reduce((s, x) => s + x.row.totalVnd, 0),
       headerCls: "bg-blue-700 text-white",
-      cardCls: "border-blue-300 border-l-4 border-l-blue-600 bg-blue-50/80",
-      rowCls: "bg-blue-50/80 border-l-4 border-l-blue-600 font-semibold",
+      cardCls: "border-blue-300 border-l-4 border-l-blue-600 bg-blue-50/90",
+      rowCls: "bg-blue-50/85 border-l-4 border-l-blue-600 font-semibold",
     },
     {
       id: "LOCAL_FOB",
       title: "NHÓM 2 · CHI PHÍ NỘI ĐỊA (FOB)",
       rows: fobRows,
       subtotalVnd: fobRows.reduce((s, x) => s + x.row.totalVnd, 0),
-      headerCls: "bg-[#217d3d] text-white",
-      cardCls: "border-emerald-300 border-l-4 border-l-[#217d3d] bg-emerald-50/60",
-      rowCls: "bg-emerald-50/50 border-l-4 border-l-[#217d3d]",
+      headerCls: "bg-[#1b6b34] text-white",
+      cardCls: "border-emerald-300 border-l-4 border-l-[#217d3d] bg-emerald-50/75",
+      rowCls: "bg-emerald-50/65 border-l-4 border-l-[#217d3d]",
     },
+    ...(otherRows.length > 0
+      ? [
+          {
+            id: "OTHER",
+            title: "NHÓM 3 · CHI PHÍ KHÁC (PHÁT SINH)",
+            rows: otherRows,
+            subtotalVnd: otherRows.reduce((s, x) => s + x.row.totalVnd, 0),
+            headerCls: "bg-amber-600 text-white",
+            cardCls:
+              "border-amber-300 border-l-4 border-l-amber-600 bg-amber-50/90",
+            rowCls: "bg-amber-50/80 border-l-4 border-l-amber-600",
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -166,7 +180,7 @@ export function ShipmentTab3LocalCharges({
                     {
                       sortOrder: prev.length + 1,
                       chargeName: "Phí phát sinh",
-                      costGroup: "LOCAL_FOB",
+                      costGroup: "OTHER",
                       chargeBasis: "PER_CONTAINER",
                       unitLabel: "Cont",
                       quantity: containerCount,
@@ -233,6 +247,7 @@ export function ShipmentTab3LocalCharges({
                         <option value="LOCAL_FOB">FOB</option>
                         <option value="OCEAN_FREIGHT">O.F</option>
                         <option value="INSURANCE_CIF">CIF</option>
+                        <option value="OTHER">Khác</option>
                       </select>
                       <button
                         type="button"
@@ -467,6 +482,7 @@ export function ShipmentTab3LocalCharges({
                             <option value="LOCAL_FOB">FOB</option>
                             <option value="OCEAN_FREIGHT">O.F</option>
                             <option value="INSURANCE_CIF">CIF</option>
+                            <option value="OTHER">Khác</option>
                           </select>
                         </td>
                         <td

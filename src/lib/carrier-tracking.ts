@@ -16,7 +16,7 @@ import { isDatabaseConfigured, prisma } from "./prisma";
  */
 
 export interface LiveTrackingResult {
-  source: "JSONCARGO" | "MAERSK_DCSA";
+  source: "TIMETOCARGO" | "JSONCARGO" | "MAERSK_DCSA";
   trackingRef: string;
   shippingLineName: string | null;
   scacCode: string | null;
@@ -39,7 +39,114 @@ export interface LiveTrackingResult {
 }
 
 export function isLiveCarrierApiConfigured(): boolean {
-  return Boolean(process.env.JSONCARGO_API_KEY || process.env.MAERSK_CONSUMER_KEY);
+  return Boolean(
+    process.env.TIMETOCARGO_API_KEY ||
+      process.env.JSONCARGO_API_KEY ||
+      process.env.MAERSK_CONSUMER_KEY,
+  );
+}
+
+async function fetchFromTimeToCargo(
+  ref: string,
+  apiKey: string,
+): Promise<LiveTrackingResult | null> {
+  const url = `https://tracking.timetocargo.com/v2/tracking?company=AUTO&value=${encodeURIComponent(ref)}`;
+  const res = await fetch(url, {
+    headers: {
+      "X-API-Key": apiKey,
+      Accept: "application/json",
+    },
+    signal: AbortSignal.timeout(10_000),
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+
+  const json = (await res.json().catch(() => null)) as {
+    status?: string;
+    data?: {
+      summary?: {
+        company?: { full_name?: string; scac?: string; url?: string };
+        origin?: { location?: string; date?: string };
+        destination?: { location?: string; date?: string };
+        status?: string;
+      };
+      locations?: Array<{ id?: number; name?: string; country?: string }>;
+      containers?: Array<{
+        number?: string;
+        type?: string;
+        events?: Array<{
+          date?: string;
+          status?: string;
+          status_code?: string;
+          location?: number | string;
+          vessel?: string;
+        }>;
+      }>;
+    };
+  } | null;
+
+  if (!json || (json.status && json.status !== "OK") || !json.data) {
+    return null;
+  }
+
+  const d = json.data;
+  const locMap = new Map<number, string>();
+  for (const loc of d.locations || []) {
+    if (typeof loc.id === "number") {
+      locMap.set(
+        loc.id,
+        [loc.name, loc.country].filter(Boolean).join(", ") || "—",
+      );
+    }
+  }
+
+  const containers = (d.containers || []).map((c) => ({
+    containerNumber: c.number || null,
+    sealNumber: null,
+  }));
+
+  const rawEvents = (d.containers || []).flatMap((c) => c.events || []);
+  const timeline = rawEvents
+    .map((ev) => {
+      const locName =
+        typeof ev.location === "number"
+          ? locMap.get(ev.location) || "—"
+          : ev.location || "—";
+      return {
+        eventTime: ev.date || new Date().toISOString(),
+        location: locName,
+        statusCode: ev.status_code || "EVENT",
+        description: [ev.status, ev.vessel ? `(${ev.vessel})` : ""]
+          .filter(Boolean)
+          .join(" ") || "Cập nhật hành trình",
+      };
+    })
+    .sort(
+      (a, b) =>
+        new Date(b.eventTime).getTime() - new Date(a.eventTime).getTime(),
+    );
+
+  const firstType = d.containers?.[0]?.type;
+  return {
+    source: "TIMETOCARGO",
+    trackingRef: ref,
+    shippingLineName: d.summary?.company?.full_name || null,
+    scacCode: d.summary?.company?.scac || null,
+    carrierTrackingUrl: d.summary?.company?.url || null,
+    bookingNumber: /^[A-Z]{4}\d{7}$/i.test(ref) ? null : ref,
+    billOfLading: /^[A-Z]{4}\d{7}$/i.test(ref) ? null : ref,
+    polPort: d.summary?.origin?.location || null,
+    podPort: d.summary?.destination?.location || null,
+    etd: d.summary?.origin?.date?.slice(0, 10) || null,
+    eta: d.summary?.destination?.date?.slice(0, 10) || null,
+    stage: d.summary?.status || "IN_TRANSIT",
+    containerSummary:
+      containers.length > 0
+        ? `${containers.length} × ${firstType || "Container"}`
+        : "TimeToCargo Live",
+    containers,
+    timeline,
+  };
 }
 
 async function fetchFromMaerskDcsa(ref: string, consumerKey: string): Promise<LiveTrackingResult | null> {
@@ -226,11 +333,20 @@ export async function fetchLiveCarrierTracking(
     }
   }
 
+  const timeToCargoKey = process.env.TIMETOCARGO_API_KEY?.trim();
   const jsonCargoKey = process.env.JSONCARGO_API_KEY?.trim();
   const maerskKey = process.env.MAERSK_CONSUMER_KEY?.trim();
   let liveResult: LiveTrackingResult | null = null;
 
-  if (jsonCargoKey) {
+  if (timeToCargoKey) {
+    try {
+      liveResult = await fetchFromTimeToCargo(ref, timeToCargoKey);
+    } catch {
+      // Fallback to next configured provider
+    }
+  }
+
+  if (!liveResult && jsonCargoKey) {
     try {
       liveResult = await fetchFromJsonCargo(ref, jsonCargoKey);
     } catch {

@@ -37,7 +37,7 @@ const saveCostsSchema = z.object({
     z.object({
       sortOrder: z.number().int().min(1),
       chargeName: z.string().trim().min(1),
-      costGroup: z.enum(["LOCAL_FOB", "OCEAN_FREIGHT", "INSURANCE_CIF"]),
+      costGroup: z.enum(["LOCAL_FOB", "OCEAN_FREIGHT", "INSURANCE_CIF", "OTHER"]),
       chargeBasis: z.enum(["PER_SHIPMENT", "PER_CONTAINER", "PER_DAY", "MANUAL"]),
       unitLabel: z.string().trim().min(1),
       quantity: z.number().nonnegative(),
