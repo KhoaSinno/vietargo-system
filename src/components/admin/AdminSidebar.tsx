@@ -47,9 +47,9 @@ export function AdminSidebar({ session }: AdminSidebarProps) {
   const navItems = getAdminNavItems(session.role);
 
   return (
-    <aside className="hidden rounded-2xl border border-[#1f3b2d] bg-[#14261d] p-4 text-white shadow-sm lg:block print:hidden">
+    <aside className="hidden rounded-2xl border border-[#264d39] bg-[#1b3b2b] p-4 text-white shadow-sm lg:block print:hidden">
       {/* User identity card */}
-      <div className="mb-4 rounded-xl border border-white/10 bg-white/5 p-3">
+      <div className="mb-4 rounded-xl border border-white/12 bg-white/8 p-3">
         <div className="min-w-0">
           <div className="truncate text-sm font-bold text-white">
             {session.fullName}

@@ -1,11 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --bg-page: #eee9df;
+  --bg-page: #f3f5f4;
+  --va-sidebar-bg: #1b3b2b;
   --surface-card: #ffffff;
-  --surface-muted: #f5f2eb;
-  --border-card: #cfc7b8;
-  --border-input: #b8afa0;
+  --surface-muted: #edf2ef;
+  --border-card: #dce3df;
+  --border-input: #cbd5d0;
   --ink-primary: #0d1b2a;
   --vietargo-green: #217d3d;
   --vietargo-charcoal: #1a1a1a;

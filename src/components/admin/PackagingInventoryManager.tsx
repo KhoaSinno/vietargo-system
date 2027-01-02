@@ -223,7 +223,7 @@ export function PackagingInventoryManager() {
                 className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-2xs transition hover:shadow-xs ${
                   s.isLowStock
                     ? "border-amber-400 ring-1 ring-amber-200"
-                    : "border-[#d5cfc4]"
+                    : "border-[#dce3df]"
                 }`}
               >
                 {/* Card Header */}
@@ -234,7 +234,7 @@ export function PackagingInventoryManager() {
                         <Package className="h-3.5 w-3.5" />
                         {s.skuCode}
                       </span>
-                      <span className="rounded-md bg-[#f5f2ec] px-2 py-0.5 text-xs font-semibold text-slate-700">
+                      <span className="rounded-md bg-[#edf2ef] px-2 py-0.5 text-xs font-semibold text-slate-700">
                         {PACKAGING_TYPE_LABELS[s.packagingType] || s.packagingType}
                       </span>
                       {s.isLowStock && (
@@ -266,7 +266,7 @@ export function PackagingInventoryManager() {
                 </div>
 
                 {/* Hero Stock Metric + Progress Bar */}
-                <div className="mt-3.5 rounded-xl border border-[#e3ddd2] bg-[#f5f2ec] p-3">
+                <div className="mt-3.5 rounded-xl border border-[#d6e0da] bg-[#edf2ef] p-3">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-xs font-semibold text-slate-600">
                       Tồn hiện tại
@@ -306,7 +306,7 @@ export function PackagingInventoryManager() {
                 </div>
 
                 {/* Price & Concise Actions */}
-                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e3d9] pt-3">
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#e4ebe7] pt-3">
                   <div>
                     <div className="text-[11px] font-medium text-slate-500">Đơn giá</div>
                     <div className="font-mono text-sm font-extrabold text-[#0d1b2a]">
@@ -330,7 +330,7 @@ export function PackagingInventoryManager() {
                     <button
                       type="button"
                       onClick={() => setHistorySku(s)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#d5cfc4] bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-[#f5f2ec]"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dce3df] bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-[#edf2ef]"
                     >
                       <History className="h-3.5 w-3.5" />
                       Thẻ kho ({s.ledgerEntries.length})

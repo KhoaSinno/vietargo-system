@@ -114,7 +114,7 @@ export function ShipmentsTableClient({
       )}
 
       {/* Search & Stage Filter Bar */}
-      <div className="flex flex-col gap-2.5 rounded-xl border border-[#d5cfc4] bg-white p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2.5 rounded-xl border border-[#dce3df] bg-white p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -122,7 +122,7 @@ export function ShipmentsTableClient({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Tìm mã lô, khách hàng, Booking..."
-            className="w-full rounded-lg border border-[#cbc4b8] bg-[#f5f2ec] py-1.5 pl-9 pr-3 text-xs font-medium text-[#0d1b2a] focus:border-[#217d3d] focus:bg-white focus:outline-none"
+            className="w-full rounded-lg border border-[#cbd5d0] bg-[#edf2ef] py-1.5 pl-9 pr-3 text-xs font-medium text-[#0d1b2a] focus:border-[#217d3d] focus:bg-white focus:outline-none"
           />
         </div>
 
@@ -137,7 +137,7 @@ export function ShipmentsTableClient({
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition ${
                   active
                     ? "bg-[#217d3d] text-white shadow-2xs"
-                    : "border border-[#d5cfc4] bg-[#f5f2ec] text-slate-700 hover:border-[#217d3d] hover:text-[#217d3d]"
+                    : "border border-[#dce3df] bg-[#edf2ef] text-slate-700 hover:border-[#217d3d] hover:text-[#217d3d]"
                 }`}
               >
                 {st.label}
@@ -221,10 +221,10 @@ export function ShipmentsTableClient({
           </div>
 
           {/* Desktop Table (md+) — Clickable rows, zero redundant "Mở" button */}
-          <div className="hidden overflow-x-auto rounded-xl border border-[#d5cfc4] bg-white shadow-2xs md:block">
+          <div className="hidden overflow-x-auto rounded-xl border border-[#dce3df] bg-white shadow-2xs md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] text-xs font-bold text-[#24362d]">
+                <tr className="border-b border-[#dce3df] bg-[#edf2ef] text-xs font-bold text-[#1a3528]">
                   <th className="px-4 py-3">Mã lô / Khách hàng</th>
                   <th className="px-3 py-3">Trạng thái</th>
                   <th className="px-3 py-3">Container</th>
@@ -233,7 +233,7 @@ export function ShipmentsTableClient({
                   {canDelete && <th className="w-14 px-3 py-3 text-right"></th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6e1d7]">
+              <tbody className="divide-y divide-[#e8ecea]">
                 {filtered.map((s) => {
                   const badge = STAGE_BADGES[s.stage] || {
                     label: s.stage,
@@ -320,7 +320,7 @@ export function ShipmentsTableClient({
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600 hover:bg-stone-50"
+                className="rounded-full border border-[#cbd5d0] px-4 py-2 text-xs font-bold text-slate-600 hover:bg-stone-50"
               >
                 Hủy
               </button>

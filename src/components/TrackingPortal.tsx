@@ -169,7 +169,7 @@ export function TrackingPortal() {
           className={`inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition ${
             activeTab === "track"
               ? "bg-[#217d3d] text-white shadow-xs"
-              : "border border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
+              : "border border-[#cbd5d0] bg-white text-[#0d1b2a] hover:bg-stone-50"
           }`}
         >
           <Search className="h-4 w-4" />
@@ -181,7 +181,7 @@ export function TrackingPortal() {
           className={`inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition ${
             activeTab === "schedule"
               ? "bg-[#217d3d] text-white shadow-xs"
-              : "border border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
+              : "border border-[#cbd5d0] bg-white text-[#0d1b2a] hover:bg-stone-50"
           }`}
         >
           <Calendar className="h-4 w-4" />
@@ -194,7 +194,7 @@ export function TrackingPortal() {
         <div className="space-y-5">
           <form
             onSubmit={handleTrackSearch}
-            className="mx-auto flex max-w-2xl flex-col gap-2 rounded-xl border border-[#d5cfc4] bg-white p-3 sm:flex-row"
+            className="mx-auto flex max-w-2xl flex-col gap-2 rounded-xl border border-[#dce3df] bg-white p-3 sm:flex-row"
           >
             <input
               type="text"
@@ -203,7 +203,7 @@ export function TrackingPortal() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Nhập Số Booking (vd: 283064008), Số B/L hoặc Số Container..."
-              className="min-h-[44px] flex-1 rounded-lg border border-[#d6cfc2] px-4 py-2.5 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
+              className="min-h-[44px] flex-1 rounded-lg border border-[#cbd5d0] px-4 py-2.5 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
             />
             <button
               type="submit"
@@ -270,7 +270,7 @@ export function TrackingPortal() {
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => copyRefToClipboard(lastSearchedQuery)}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1b2a] transition hover:border-[#217d3d] hover:text-[#217d3d]"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#cbd5d0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1b2a] transition hover:border-[#217d3d] hover:text-[#217d3d]"
                     >
                       {line.name.split(" (")[0]}
                       <ExternalLink className="h-3 w-3 opacity-60" />
@@ -282,8 +282,8 @@ export function TrackingPortal() {
           )}
 
           {tracking && (
-            <div className="space-y-5 rounded-xl border border-[#d5cfc4] bg-white p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#d5cfc4] pb-4">
+            <div className="space-y-5 rounded-xl border border-[#dce3df] bg-white p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#dce3df] pb-4">
                 <div>
                   <span className="rounded-full bg-[#eef7f1] px-3 py-1 text-xs font-bold text-[#217d3d]">
                     {STAGE_LABEL[tracking.stage] || tracking.stage}
@@ -312,13 +312,13 @@ export function TrackingPortal() {
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-lg bg-[#f5f2ec] p-3">
+                <div className="rounded-lg bg-[#edf2ef] p-3">
                   <div className="text-[11px] text-slate-500">Số Booking</div>
                   <div className="font-mono text-sm font-bold text-[#0d1b2a]">
                     {tracking.bookingNumber || "—"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#f5f2ec] p-3">
+                <div className="rounded-lg bg-[#edf2ef] p-3">
                   <div className="text-[11px] text-slate-500">
                     Số Bill of Lading
                   </div>
@@ -326,7 +326,7 @@ export function TrackingPortal() {
                     {tracking.billOfLading || "—"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#f5f2ec] p-3">
+                <div className="rounded-lg bg-[#edf2ef] p-3">
                   <div className="text-[11px] text-slate-500">
                     ETD (Khởi hành)
                   </div>
@@ -334,7 +334,7 @@ export function TrackingPortal() {
                     {tracking.etd ? formatIsoToVN(tracking.etd) : "—"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#f5f2ec] p-3">
+                <div className="rounded-lg bg-[#edf2ef] p-3">
                   <div className="text-[11px] text-slate-500">
                     ETA (Dự kiến đến)
                   </div>
@@ -353,7 +353,7 @@ export function TrackingPortal() {
                     {tracking.containers.map((c, idx) => (
                       <span
                         key={idx}
-                        className="rounded-md border border-[#d5cfc4] bg-stone-50 px-3 py-1 font-mono text-xs font-semibold text-[#0d1b2a]"
+                        className="rounded-md border border-[#dce3df] bg-stone-50 px-3 py-1 font-mono text-xs font-semibold text-[#0d1b2a]"
                       >
                         {c.containerNumber || `Cont #${idx + 1}`}
                         {c.sealNumber ? ` · Seal: ${c.sealNumber}` : ""}
@@ -404,7 +404,7 @@ export function TrackingPortal() {
               e.preventDefault();
               fetchSchedules();
             }}
-            className="space-y-3 rounded-xl border border-[#d5cfc4] bg-white p-4"
+            className="space-y-3 rounded-xl border border-[#dce3df] bg-white p-4"
           >
             <div className="grid gap-3 sm:grid-cols-4">
               <div>
@@ -417,7 +417,7 @@ export function TrackingPortal() {
                   value={pol}
                   onChange={(e) => setPol(e.target.value)}
                   placeholder="VD: Cát Lái / Hải Phòng"
-                  className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                 />
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {COMMON_VN_POLS.map((p) => (
@@ -445,7 +445,7 @@ export function TrackingPortal() {
                   value={pod}
                   onChange={(e) => setPod(e.target.value)}
                   placeholder="VD: Dammam / Jeddah / Jebel Ali"
-                  className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                 />
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {COMMON_PODS.map((p) => (
@@ -471,7 +471,7 @@ export function TrackingPortal() {
                 <select
                   value={lineId}
                   onChange={(e) => setLineId(e.target.value)}
-                  className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-sm"
                 >
                   <option value="">Tất cả hãng tàu</option>
                   {shippingLines.map((l) => (
@@ -511,7 +511,7 @@ export function TrackingPortal() {
             </a>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-[#d5cfc4] bg-white">
+          <div className="overflow-x-auto rounded-xl border border-[#dce3df] bg-white">
             {schedules.length === 0 ? (
               <div className="space-y-3 p-6 text-center">
                 <p className="text-sm text-slate-600">
@@ -525,7 +525,7 @@ export function TrackingPortal() {
                       href={line.trackingUrl.replace("{ref}", "")}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-[#f5f2ec] px-3 py-1 text-xs font-semibold text-[#0d1b2a] hover:border-[#217d3d] hover:text-[#217d3d]"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#cbd5d0] bg-[#edf2ef] px-3 py-1 text-xs font-semibold text-[#0d1b2a] hover:border-[#217d3d] hover:text-[#217d3d]"
                     >
                       {line.name.split(" (")[0]}
                       <ExternalLink className="h-3 w-3 opacity-60" />
@@ -536,7 +536,7 @@ export function TrackingPortal() {
             ) : (
               <table className="w-full min-w-[740px] border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] text-xs font-bold text-slate-600">
+                  <tr className="border-b border-[#dce3df] bg-[#edf2ef] text-xs font-bold text-slate-600">
                     <th className="px-4 py-3">Hãng tàu</th>
                     <th className="px-3 py-3">Tuyến (POL → POD)</th>
                     <th className="px-3 py-3">Tàu / Chuyến</th>
@@ -546,7 +546,7 @@ export function TrackingPortal() {
                     <th className="px-4 py-3">Chạy thẳng / Chuyển tải</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e6e1d7]">
+                <tbody className="divide-y divide-[#e8ecea]">
                   {schedules.map((s) => (
                     <tr key={s.id} className="hover:bg-stone-50">
                       <td className="px-4 py-3 font-bold text-[#0d1b2a]">

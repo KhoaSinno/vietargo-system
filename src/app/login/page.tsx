@@ -50,7 +50,7 @@ function LoginForm() {
   };
 
   return (
-    <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[#d5cfc4] bg-white p-6 shadow-sm sm:p-8">
+    <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[#dce3df] bg-white p-6 shadow-sm sm:p-8">
       <div className="mb-6 flex flex-col items-center text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -88,7 +88,7 @@ function LoginForm() {
               className={`w-full rounded-lg border py-2 pl-9 pr-3 text-sm focus:outline-none ${
                 touched.email && emailError
                   ? "border-red-400 bg-red-50/40 focus:border-red-500"
-                  : "border-[#cbc4b8] focus:border-[#217d3d] focus:ring-2 focus:ring-[#217d3d]/15"
+                  : "border-[#cbd5d0] focus:border-[#217d3d] focus:ring-2 focus:ring-[#217d3d]/15"
               }`}
             />
           </div>
@@ -115,7 +115,7 @@ function LoginForm() {
               className={`w-full rounded-lg border py-2 pl-9 pr-3 text-sm focus:outline-none ${
                 touched.password && passwordError
                   ? "border-red-400 bg-red-50/40 focus:border-red-500"
-                  : "border-[#cbc4b8] focus:border-[#217d3d] focus:ring-2 focus:ring-[#217d3d]/15"
+                  : "border-[#cbd5d0] focus:border-[#217d3d] focus:ring-2 focus:ring-[#217d3d]/15"
               }`}
             />
           </div>

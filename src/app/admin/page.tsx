@@ -47,7 +47,7 @@ export default async function AdminDashboardPage() {
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
         <Link
           href="/admin/shipments"
-          className="group rounded-2xl border border-[#d5cfc4] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
+          className="group rounded-2xl border border-[#dce3df] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600">Hồ sơ CONT</span>
@@ -62,7 +62,7 @@ export default async function AdminDashboardPage() {
 
         <Link
           href="/admin/catalog"
-          className="group rounded-2xl border border-[#d5cfc4] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
+          className="group rounded-2xl border border-[#dce3df] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600">Sản phẩm</span>
@@ -77,7 +77,7 @@ export default async function AdminDashboardPage() {
 
         <Link
           href="/admin/catalog"
-          className="group rounded-2xl border border-[#d5cfc4] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
+          className="group rounded-2xl border border-[#dce3df] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600">Nhà cung cấp</span>
@@ -92,7 +92,7 @@ export default async function AdminDashboardPage() {
 
         <Link
           href="/admin/users"
-          className="group rounded-2xl border border-[#d5cfc4] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
+          className="group rounded-2xl border border-[#dce3df] bg-white p-4 shadow-2xs transition hover:border-[#217d3d] hover:shadow-xs"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600">Tài khoản</span>
@@ -110,7 +110,7 @@ export default async function AdminDashboardPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/container-packing"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#d5cfc4] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#dce3df] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
         >
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef7f1] text-[#217d3d]">
@@ -123,7 +123,7 @@ export default async function AdminDashboardPage() {
 
         <Link
           href="/pallet-packing"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#d5cfc4] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#dce3df] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
         >
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef7f1] text-[#217d3d]">
@@ -136,7 +136,7 @@ export default async function AdminDashboardPage() {
 
         <Link
           href="/admin/shipments"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#d5cfc4] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#dce3df] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
         >
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#f26b1d]">
@@ -150,7 +150,7 @@ export default async function AdminDashboardPage() {
         {session && hasPermission(session.role, "users:manage") && (
           <Link
             href="/admin/users"
-            className="flex items-center justify-between gap-3 rounded-xl border border-[#d5cfc4] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
+            className="flex items-center justify-between gap-3 rounded-xl border border-[#dce3df] bg-white px-4 py-3.5 shadow-2xs transition hover:border-[#217d3d] hover:bg-[#eef7f1]/40"
           >
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#0d1b2a]">

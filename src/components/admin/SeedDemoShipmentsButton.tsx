@@ -44,7 +44,7 @@ export function SeedDemoShipmentsButton() {
         type="button"
         onClick={handleSeed}
         disabled={loading}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[#d5cfc4] bg-white px-3.5 py-2 text-xs font-bold text-[#0d1b2a] shadow-2xs transition hover:border-[#217d3d] hover:text-[#217d3d] disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 rounded-full border border-[#dce3df] bg-white px-3.5 py-2 text-xs font-bold text-[#0d1b2a] shadow-2xs transition hover:border-[#217d3d] hover:text-[#217d3d] disabled:opacity-60"
       >
         <Sparkles className="h-3.5 w-3.5 text-[#f26b1d]" />
         {loading ? "Đang tạo..." : "Dữ liệu mẫu"}

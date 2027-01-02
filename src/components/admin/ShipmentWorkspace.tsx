@@ -733,7 +733,7 @@ export function ShipmentWorkspace({
       )}
 
       {/* 4 Workspace Tabs — Green when complete, dark when active-incomplete */}
-      <div className="flex flex-wrap gap-2 border-b border-[#d5cfc4] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#dce3df] pb-3">
         {(
           [
             {
@@ -776,7 +776,7 @@ export function ShipmentWorkspace({
                 : "border border-[#217d3d] bg-[#eef7f1] text-[#1f5c3a] hover:bg-[#217d3d] hover:text-white"
               : isActive
                 ? "bg-[#0d1b2a] text-white shadow-2xs"
-                : "border border-[#d6cfc2] bg-white text-[#0d1b2a] hover:border-[#0d1b2a]";
+                : "border border-[#cbd5d0] bg-white text-[#0d1b2a] hover:border-[#0d1b2a]";
             return (
               <button
                 key={t.id}

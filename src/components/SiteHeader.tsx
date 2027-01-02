@@ -139,7 +139,7 @@ export function SiteHeader() {
 
       {/* Row 2: App Tools Sub-Bar (hidden on /admin/* mobile since MobileBottomNav + More Drawer handle navigation) */}
       <div
-        className={`border-b border-[#d5cfc4] bg-white shadow-[0_1px_2px_rgba(13,27,42,0.04)] ${
+        className={`border-b border-[#dce3df] bg-white shadow-[0_1px_2px_rgba(13,27,42,0.04)] ${
           isAdminRoute ? "hidden lg:block" : ""
         }`}
       >
@@ -164,7 +164,7 @@ export function SiteHeader() {
                         : "bg-[#217d3d] text-white shadow-2xs"
                       : tool.accent
                         ? "border border-[#f26b1d]/50 bg-orange-50 text-[#b84d0f] hover:bg-[#f26b1d] hover:text-white"
-                        : "border border-[#d5cfc4] bg-[#f5f2ec] text-[#0d1b2a] hover:border-[#217d3d] hover:bg-[#eef7f1] hover:text-[#217d3d]"
+                        : "border border-[#dce3df] bg-[#edf2ef] text-[#0d1b2a] hover:border-[#217d3d] hover:bg-[#eef7f1] hover:text-[#217d3d]"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />

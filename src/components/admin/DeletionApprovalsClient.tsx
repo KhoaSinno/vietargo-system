@@ -130,7 +130,7 @@ export function DeletionApprovalsClient() {
               className={`rounded-xl border p-4 ${
                 r.status === "PENDING"
                   ? "border-amber-300 bg-amber-50/40"
-                  : "border-[#d5cfc4] bg-white"
+                  : "border-[#dce3df] bg-white"
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">

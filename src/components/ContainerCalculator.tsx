@@ -647,7 +647,7 @@ export function ContainerCalculator() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           {/* Cargo Mode Segmented Toggle */}
-          <div className="inline-flex flex-1 rounded-full border border-[#d6cfc2] bg-white p-0.5 sm:flex-initial">
+          <div className="inline-flex flex-1 rounded-full border border-[#cbd5d0] bg-white p-0.5 sm:flex-initial">
             <button
               type="button"
               onClick={() => {
@@ -684,7 +684,7 @@ export function ContainerCalculator() {
               FCL · Nguyên cont
             </span>
           ) : (
-            <div className="inline-flex rounded-full border border-[#d6cfc2] bg-white p-0.5 text-xs">
+            <div className="inline-flex rounded-full border border-[#cbd5d0] bg-white p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setShipmentMode("fcl")}
@@ -711,7 +711,7 @@ export function ContainerCalculator() {
           )}
 
           {/* Unit Toggle */}
-          <div className="inline-flex shrink-0 rounded-full border border-[#d6cfc2] bg-white p-0.5 text-xs">
+          <div className="inline-flex shrink-0 rounded-full border border-[#cbd5d0] bg-white p-0.5 text-xs">
             {(["mm", "cm"] as const).map((u) => (
               <button
                 key={u}
@@ -752,7 +752,7 @@ export function ContainerCalculator() {
       >
         <div className="space-y-3.5 text-xs">
           {/* Mode Switcher: Create New (Default) vs Existing */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#d6cfc2] bg-[#f5f2ec] p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#cbd5d0] bg-[#edf2ef] p-1">
             <button
               type="button"
               onClick={() => {
@@ -814,7 +814,7 @@ export function ContainerCalculator() {
                   value={newBuyerName}
                   onChange={(e) => setNewBuyerName(e.target.value)}
                   placeholder="VD: Al-Noor Trading (Dubai)"
-                  className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
+                  className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm font-medium focus:border-[#217d3d] focus:outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2.5">
@@ -827,7 +827,7 @@ export function ContainerCalculator() {
                     value={newPolPort}
                     onChange={(e) => setNewPolPort(e.target.value)}
                     placeholder="HCM"
-                    className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
@@ -839,11 +839,11 @@ export function ContainerCalculator() {
                     value={newPodPort}
                     onChange={(e) => setNewPodPort(e.target.value)}
                     placeholder="VD: JEBEL ALI"
-                    className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                   />
                 </div>
               </div>
-              <div className="rounded-lg border border-[#d5cfc4] bg-[#f5f2ec] p-2.5 text-[11px] text-slate-600">
+              <div className="rounded-lg border border-[#dce3df] bg-[#edf2ef] p-2.5 text-[11px] text-slate-600">
                 Tự động sinh mã lô{" "}
                 <strong>VA-{new Date().getFullYear()}-XXX</strong>, khởi tạo sẵn{" "}
                 <strong>
@@ -853,11 +853,11 @@ export function ContainerCalculator() {
                 , tỷ giá dự toán hôm nay, 17 dòng chi phí nội địa và sản lượng
                 3D dự kiến.
               </div>
-              <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
+              <div className="flex justify-end gap-2 border-t border-[#dce3df] pt-3">
                 <button
                   type="button"
                   onClick={() => setSaveModalOpen(false)}
-                  className="rounded-full border border-[#d6cfc2] px-4 py-2 font-bold text-slate-600"
+                  className="rounded-full border border-[#cbd5d0] px-4 py-2 font-bold text-slate-600"
                 >
                   Đóng
                 </button>
@@ -888,7 +888,7 @@ export function ContainerCalculator() {
                 <select
                   value={selectedShipmentId}
                   onChange={(e) => setSelectedShipmentId(e.target.value)}
-                  className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm font-semibold"
+                  className="w-full rounded-lg border border-[#cbd5d0] bg-white px-3 py-2 text-sm font-semibold"
                 >
                   {activeShipments.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -909,11 +909,11 @@ export function ContainerCalculator() {
                 nếu đã nhập)
               </label>
 
-              <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
+              <div className="flex justify-end gap-2 border-t border-[#dce3df] pt-3">
                 <button
                   type="button"
                   onClick={() => setSaveModalOpen(false)}
-                  className="rounded-full border border-[#d6cfc2] px-4 py-2 font-bold text-slate-600"
+                  className="rounded-full border border-[#cbd5d0] px-4 py-2 font-bold text-slate-600"
                 >
                   Đóng
                 </button>
@@ -956,7 +956,7 @@ export function ContainerCalculator() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-lg border border-[#d5cfc4] bg-white p-3">
+            <div className="rounded-lg border border-[#dce3df] bg-white p-3">
               <div className="text-[11px] font-semibold text-slate-500">
                 Tổng số kiện
               </div>
@@ -964,7 +964,7 @@ export function ContainerCalculator() {
                 {fmtInt(lclSummary.totalPackages)}
               </div>
             </div>
-            <div className="rounded-lg border border-[#d5cfc4] bg-white p-3">
+            <div className="rounded-lg border border-[#dce3df] bg-white p-3">
               <div className="text-[11px] font-semibold text-slate-500">
                 Tổng thể tích (CBM)
               </div>
@@ -972,7 +972,7 @@ export function ContainerCalculator() {
                 {fmt(lclSummary.totalVolumeCbm, 2)} m³
               </div>
             </div>
-            <div className="rounded-lg border border-[#d5cfc4] bg-white p-3">
+            <div className="rounded-lg border border-[#dce3df] bg-white p-3">
               <div className="text-[11px] font-semibold text-slate-500">
                 Tổng trọng lượng
               </div>
@@ -1014,7 +1014,7 @@ export function ContainerCalculator() {
           e.preventDefault();
           runCalculation();
         }}
-        className="space-y-3.5 rounded-xl border border-[#d5cfc4] bg-white p-3.5 shadow-2xs sm:space-y-4 sm:p-5"
+        className="space-y-3.5 rounded-xl border border-[#dce3df] bg-white p-3.5 shadow-2xs sm:space-y-4 sm:p-5"
       >
         {/* Presets Bar (scrollable on mobile) */}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -1066,7 +1066,7 @@ export function ContainerCalculator() {
                   value={item.name}
                   onChange={(e) => updateSku(item.id, { name: e.target.value })}
                   placeholder="Tên hàng"
-                  className="min-w-0 flex-1 rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-bold text-[#0d1b2a] focus:border-[#217d3d] focus:outline-none"
+                  className="min-w-0 flex-1 rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-base font-bold text-[#0d1b2a] focus:border-[#217d3d] focus:outline-none"
                 />
                 <select
                   value={item.cargoType ?? "carton"}
@@ -1079,7 +1079,7 @@ export function ContainerCalculator() {
                       bulgeMm: nextType === "bag" ? item.bulgeMm || 15 : 0,
                     });
                   }}
-                  className="rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm font-bold text-[#0d1b2a]"
+                  className="rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-sm font-bold text-[#0d1b2a]"
                 >
                   <option value="carton">Thùng</option>
                   <option value="bag">Bao</option>
@@ -1110,7 +1110,7 @@ export function ContainerCalculator() {
                         lengthMm: fromDisplayDim(String(val)),
                       })
                     }
-                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
+                    className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
                 </label>
                 <label className="block">
@@ -1126,7 +1126,7 @@ export function ContainerCalculator() {
                         widthMm: fromDisplayDim(String(val)),
                       })
                     }
-                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
+                    className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
                 </label>
                 <label className="block">
@@ -1142,7 +1142,7 @@ export function ContainerCalculator() {
                         heightMm: fromDisplayDim(String(val)),
                       })
                     }
-                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
+                    className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
                 </label>
               </div>
@@ -1169,7 +1169,7 @@ export function ContainerCalculator() {
                     min={0}
                     value={item.weightKg}
                     onChange={(val) => updateSku(item.id, { weightKg: val })}
-                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
+                    className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-base font-medium text-[#0d1b2a]"
                   />
                 </label>
               </div>
@@ -1187,7 +1187,7 @@ export function ContainerCalculator() {
                         orientation: e.target.value as OrientationMode,
                       })
                     }
-                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2 py-2 text-sm text-[#0d1b2a]"
+                    className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2 py-2 text-sm text-[#0d1b2a]"
                   >
                     <option value="rotatable">Xoay lật tự do</option>
                     <option value="upright">Đứng thẳng</option>
@@ -1212,7 +1212,7 @@ export function ContainerCalculator() {
                         ),
                       })
                     }
-                    className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm text-[#0d1b2a]"
+                    className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-sm text-[#0d1b2a]"
                   />
                 </label>
               </div>
@@ -1295,7 +1295,7 @@ export function ContainerCalculator() {
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[820px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] font-bold text-slate-600">
+              <tr className="border-b border-[#dce3df] bg-[#edf2ef] font-bold text-slate-600">
                 <th className="px-2 py-2">Tên hàng</th>
                 <th className="px-1.5 py-2">Loại</th>
                 <th className="px-1.5 py-2">Dài ({unit})</th>
@@ -1311,7 +1311,7 @@ export function ContainerCalculator() {
                 <th className="px-1.5 py-2 text-right"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e6e1d7]">
+            <tbody className="divide-y divide-[#e8ecea]">
               {items.map((item) => (
                 <React.Fragment key={item.id}>
                   <tr
@@ -1337,7 +1337,7 @@ export function ContainerCalculator() {
                           onChange={(e) =>
                             updateSku(item.id, { name: e.target.value })
                           }
-                          className="w-32 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm font-semibold text-[#0d1b2a] focus:border-[#217d3d] focus:outline-none"
+                          className="w-32 rounded border border-[#cbd5d0] bg-white px-2 py-1 text-sm font-semibold text-[#0d1b2a] focus:border-[#217d3d] focus:outline-none"
                         />
                       </div>
                     </td>
@@ -1354,7 +1354,7 @@ export function ContainerCalculator() {
                               nextType === "bag" ? item.bulgeMm || 15 : 0,
                           });
                         }}
-                        className="rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs font-bold"
+                        className="rounded border border-[#cbd5d0] bg-white px-2 py-1 text-xs font-bold"
                       >
                         <option value="carton">Thùng</option>
                         <option value="bag">Bao</option>
@@ -1370,7 +1370,7 @@ export function ContainerCalculator() {
                             lengthMm: fromDisplayDim(String(val)),
                           })
                         }
-                        className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
+                        className="w-16 rounded border border-[#cbd5d0] bg-white px-2 py-1 text-sm"
                       />
                     </td>
                     <td className="px-1.5 py-2">
@@ -1383,7 +1383,7 @@ export function ContainerCalculator() {
                             widthMm: fromDisplayDim(String(val)),
                           })
                         }
-                        className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
+                        className="w-16 rounded border border-[#cbd5d0] bg-white px-2 py-1 text-sm"
                       />
                     </td>
                     <td className="px-1.5 py-2">
@@ -1396,7 +1396,7 @@ export function ContainerCalculator() {
                             heightMm: fromDisplayDim(String(val)),
                           })
                         }
-                        className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
+                        className="w-16 rounded border border-[#cbd5d0] bg-white px-2 py-1 text-sm"
                       />
                     </td>
                     <td className="px-1.5 py-2">
@@ -1406,7 +1406,7 @@ export function ContainerCalculator() {
                         onChange={(val) =>
                           updateSku(item.id, { quantity: val })
                         }
-                        className="w-20 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm font-bold text-[#0d1b2a]"
+                        className="w-20 rounded border border-[#cbd5d0] bg-white px-2 py-1 text-sm font-bold text-[#0d1b2a]"
                       />
                     </td>
                     <td className="px-1.5 py-2">
@@ -1417,7 +1417,7 @@ export function ContainerCalculator() {
                         onChange={(val) =>
                           updateSku(item.id, { weightKg: val })
                         }
-                        className="w-18 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
+                        className="w-18 rounded border border-[#cbd5d0] bg-white px-2 py-1 text-sm"
                       />
                     </td>
                     <td className="px-1.5 py-2">
@@ -1428,7 +1428,7 @@ export function ContainerCalculator() {
                             orientation: e.target.value as OrientationMode,
                           })
                         }
-                        className="rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs"
+                        className="rounded border border-[#cbd5d0] bg-white px-2 py-1 text-xs"
                       >
                         <option value="rotatable">Xoay lật tự do</option>
                         <option value="upright">Đứng thẳng</option>
@@ -1449,7 +1449,7 @@ export function ContainerCalculator() {
                             ),
                           })
                         }
-                        className="w-14 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-sm"
+                        className="w-14 rounded border border-[#cbd5d0] bg-white px-2 py-1 text-sm"
                       />
                     </td>
                     {splitStrategy === "first-full-mix" && (
@@ -1467,7 +1467,7 @@ export function ContainerCalculator() {
                               ),
                             })
                           }
-                          className="w-16 rounded border border-[#d6cfc2] bg-white px-2 py-1 text-xs"
+                          className="w-16 rounded border border-[#cbd5d0] bg-white px-2 py-1 text-xs"
                         />
                       </td>
                     )}
@@ -1540,12 +1540,12 @@ export function ContainerCalculator() {
         </div>
 
         {/* Bottom Control Bar: Container Selector + Advanced Toggle + Calculate */}
-        <div className="flex flex-col gap-3 border-t border-[#d5cfc4] pt-3.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-t border-[#dce3df] pt-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={mode}
               onChange={(e) => setMode(e.target.value as "auto" | "manual")}
-              className="min-h-[36px] rounded-lg border border-[#d6cfc2] bg-[#f5f2ec] px-2.5 py-1.5 text-xs font-bold text-[#0d1b2a]"
+              className="min-h-[36px] rounded-lg border border-[#cbd5d0] bg-[#edf2ef] px-2.5 py-1.5 text-xs font-bold text-[#0d1b2a]"
             >
               <option value="auto">Tự chọn cont</option>
               <option value="manual">Nhập số cont</option>
@@ -1564,7 +1564,7 @@ export function ContainerCalculator() {
                       className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-bold transition sm:min-h-0 ${
                         checked
                           ? "bg-[#0d1b2a] text-white"
-                          : "border border-[#d6cfc2] bg-white text-slate-600 hover:bg-stone-50"
+                          : "border border-[#cbd5d0] bg-white text-slate-600 hover:bg-stone-50"
                       }`}
                     >
                       {spec.shortName}
@@ -1577,7 +1577,7 @@ export function ContainerCalculator() {
                 {CONTAINER_ORDER.map((typeId) => (
                   <label
                     key={typeId}
-                    className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-[#d5cfc4] bg-[#f5f2ec] px-2.5 py-1.5 text-xs font-semibold sm:border-0 sm:bg-transparent sm:p-0"
+                    className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-[#dce3df] bg-[#edf2ef] px-2.5 py-1.5 text-xs font-semibold sm:border-0 sm:bg-transparent sm:p-0"
                   >
                     <span>{CONTAINER_SPECS[typeId].shortName}:</span>
                     <input
@@ -1595,7 +1595,7 @@ export function ContainerCalculator() {
                           ),
                         }))
                       }
-                      className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-1 text-center font-bold"
+                      className="w-14 rounded border border-[#cbd5d0] bg-white px-1.5 py-1 text-center font-bold"
                     />
                   </label>
                 ))}
@@ -1608,7 +1608,7 @@ export function ContainerCalculator() {
               className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition sm:min-h-0 ${
                 showAdvanced
                   ? "border-[#217d3d] bg-[#eef7f1] text-[#217d3d]"
-                  : "border-[#d6cfc2] bg-white text-slate-600 hover:bg-stone-50"
+                  : "border-[#cbd5d0] bg-white text-slate-600 hover:bg-stone-50"
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" /> Nâng cao
@@ -1643,7 +1643,7 @@ export function ContainerCalculator() {
 
         {/* Collapsible Advanced Drawer */}
         {showAdvanced && (
-          <div className="grid gap-3 rounded-lg border border-[#d5cfc4] bg-[#f5f2ec] p-4 text-xs sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid gap-3 rounded-lg border border-[#dce3df] bg-[#edf2ef] p-4 text-xs sm:grid-cols-3 lg:grid-cols-6">
             <div>
               <label className="mb-1 block font-semibold text-slate-600">
                 Chia nhiều cont
@@ -1653,7 +1653,7 @@ export function ContainerCalculator() {
                 onChange={(e) =>
                   setSplitStrategy(e.target.value as SplitStrategy)
                 }
-                className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5"
+                className="w-full rounded border border-[#cbd5d0] bg-white px-2 py-1.5"
               >
                 <option value="fill">Nhồi đầy (ít cont)</option>
                 <option value="first-full-mix">Cont đầu đủ mã</option>
@@ -1678,7 +1678,7 @@ export function ContainerCalculator() {
                 min={0}
                 value={gapMm}
                 onChange={(e) => setGapMm(Math.max(0, Number(e.target.value)))}
-                className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5"
+                className="w-full rounded border border-[#cbd5d0] bg-white px-2 py-1.5"
               />
             </div>
             <div>
@@ -1690,7 +1690,7 @@ export function ContainerCalculator() {
                 min={0}
                 value={gapVMm}
                 onChange={(e) => setGapVMm(Math.max(0, Number(e.target.value)))}
-                className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5"
+                className="w-full rounded border border-[#cbd5d0] bg-white px-2 py-1.5"
               />
             </div>
             <div>
@@ -1702,7 +1702,7 @@ export function ContainerCalculator() {
                 onChange={(e) =>
                   setDoorClearanceMm(Math.max(0, Number(e.target.value)))
                 }
-                className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5"
+                className="w-full rounded border border-[#cbd5d0] bg-white px-2 py-1.5"
               />
             </div>
             <div>
@@ -1719,7 +1719,7 @@ export function ContainerCalculator() {
                     Math.min(100, Math.max(50, Number(e.target.value))),
                   )
                 }
-                className="w-full rounded border border-[#d6cfc2] bg-white px-2 py-1.5"
+                className="w-full rounded border border-[#cbd5d0] bg-white px-2 py-1.5"
               />
             </div>
             {cargoMode === "charcoal" && (
@@ -1742,7 +1742,7 @@ export function ContainerCalculator() {
                 />
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-4 border-t border-[#d5cfc4] pt-2 sm:col-span-3 lg:col-span-6">
+            <div className="flex flex-wrap items-center gap-4 border-t border-[#dce3df] pt-2 sm:col-span-3 lg:col-span-6">
               <label className="inline-flex cursor-pointer items-center gap-1.5">
                 <input
                   type="checkbox"
@@ -1781,7 +1781,7 @@ export function ContainerCalculator() {
                       onChange={(e) =>
                         setNylonDeductLMm(Math.max(0, Number(e.target.value)))
                       }
-                      className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-0.5"
+                      className="w-14 rounded border border-[#cbd5d0] bg-white px-1.5 py-0.5"
                     />
                   </label>
                   <label className="inline-flex items-center gap-1">
@@ -1793,7 +1793,7 @@ export function ContainerCalculator() {
                       onChange={(e) =>
                         setNylonDeductWMm(Math.max(0, Number(e.target.value)))
                       }
-                      className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-0.5"
+                      className="w-14 rounded border border-[#cbd5d0] bg-white px-1.5 py-0.5"
                     />
                   </label>
                 </>
@@ -1807,7 +1807,7 @@ export function ContainerCalculator() {
                   onChange={(e) =>
                     setGlobalMaxStack(Math.max(0, Number(e.target.value)))
                   }
-                  className="w-14 rounded border border-[#d6cfc2] bg-white px-1.5 py-0.5"
+                  className="w-14 rounded border border-[#cbd5d0] bg-white px-1.5 py-0.5"
                 />
               </label>
             </div>
@@ -1876,7 +1876,7 @@ export function ContainerCalculator() {
                     className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition ${
                       isActive
                         ? "border-[#0d1b2a] bg-[#0d1b2a] text-white shadow-xs"
-                        : "border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
+                        : "border-[#cbd5d0] bg-white text-[#0d1b2a] hover:bg-stone-50"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1940,7 +1940,7 @@ export function ContainerCalculator() {
                 className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:px-4 ${
                   resultTab === id
                     ? "bg-[#217d3d] text-white"
-                    : "border border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
+                    : "border border-[#cbd5d0] bg-white text-[#0d1b2a] hover:bg-stone-50"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -1952,7 +1952,7 @@ export function ContainerCalculator() {
           {/* TAB 1: 3D VIEWER + PER-CONTAINER BREAKDOWN ("TRONG CONT X" VS "CHƯA VÀO CONT X") */}
           {resultTab === "3d" && activeContainer && (
             <div className="space-y-4 sm:space-y-5">
-              <section className="rounded-xl border border-[#d5cfc4] bg-white p-3.5 sm:p-5">
+              <section className="rounded-xl border border-[#dce3df] bg-white p-3.5 sm:p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-extrabold text-[#0d1b2a]">
@@ -2070,8 +2070,8 @@ export function ContainerCalculator() {
               </section>
 
               {/* PER-CONTAINER BREAKDOWN: WHAT IS INSIDE CONT X vs WHAT DID NOT FIT IN CONT X */}
-              <section className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-3.5 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d5cfc4] pb-3">
+              <section className="space-y-4 rounded-xl border border-[#dce3df] bg-white p-3.5 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce3df] pb-3">
                   <div>
                     <h3 className="text-sm font-extrabold text-[#0d1b2a] sm:text-base">
                       Hàng trong Cont {activeContainer.index} (
@@ -2184,7 +2184,7 @@ export function ContainerCalculator() {
                   <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs sm:text-sm">
                       <thead>
-                        <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] text-xs font-semibold text-slate-600">
+                        <tr className="border-b border-[#dce3df] bg-[#edf2ef] text-xs font-semibold text-slate-600">
                           <th className="px-2.5 py-2">Tên hàng</th>
                           <th className="px-2.5 py-2">Loại</th>
                           <th className="px-2.5 py-2">Kích thước</th>
@@ -2198,7 +2198,7 @@ export function ContainerCalculator() {
                           <th className="px-2.5 py-2">Phần còn lại</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#e6e1d7]">
+                      <tbody className="divide-y divide-[#e8ecea]">
                         {activeContainerBreakdown.inCont.map((row) => (
                           <tr key={row.skuId} className="hover:bg-stone-50/50">
                             <td className="px-2.5 py-2 font-semibold text-[#0d1b2a]">
@@ -2267,7 +2267,7 @@ export function ContainerCalculator() {
 
                 {/* PART B: ITEMS NOT IN THIS CONTAINER (OVERFLOWED TO OTHER CONTS OR UNPLACED) */}
                 {activeContainerBreakdown.notInCont.length > 0 && (
-                  <div className="space-y-2.5 border-t border-[#d5cfc4] pt-4">
+                  <div className="space-y-2.5 border-t border-[#dce3df] pt-4">
                     <h4 className="text-xs font-extrabold uppercase tracking-wide text-amber-800">
                       2. Chưa vào Cont {activeContainer.index} (
                       {activeContainerBreakdown.notInCont.length} mặt hàng ·{" "}
@@ -2343,7 +2343,7 @@ export function ContainerCalculator() {
                     <div className="hidden overflow-x-auto md:block">
                       <table className="w-full border-collapse text-left text-xs sm:text-sm">
                         <thead>
-                          <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] text-xs font-semibold text-slate-600">
+                          <tr className="border-b border-[#dce3df] bg-[#edf2ef] text-xs font-semibold text-slate-600">
                             <th className="px-2.5 py-2">Tên hàng</th>
                             <th className="px-2.5 py-2">Loại</th>
                             <th className="px-2.5 py-2">Kích thước</th>
@@ -2356,7 +2356,7 @@ export function ContainerCalculator() {
                             <th className="px-2.5 py-2">Phân bổ / Lý do</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#e6e1d7]">
+                        <tbody className="divide-y divide-[#e8ecea]">
                           {activeContainerBreakdown.notInCont.map((row) => (
                             <tr
                               key={row.skuId}
@@ -2433,7 +2433,7 @@ export function ContainerCalculator() {
 
                 {/* PART C: MULTI-CONTAINER DISTRIBUTION MATRIX (when >= 2 containers) */}
                 {result.containers.length > 1 && (
-                  <div className="space-y-2 border-t border-[#d5cfc4] pt-4">
+                  <div className="space-y-2 border-t border-[#dce3df] pt-4">
                     <h4 className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
                       Tổng hợp phân bổ toàn đơn ({result.containers.length}{" "}
                       cont)
@@ -2441,7 +2441,7 @@ export function ContainerCalculator() {
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[460px] border-collapse text-left text-xs">
                         <thead>
-                          <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] font-semibold text-slate-600">
+                          <tr className="border-b border-[#dce3df] bg-[#edf2ef] font-semibold text-slate-600">
                             <th className="px-2 py-2">Tên hàng</th>
                             <th className="px-2 py-2 text-right">Yêu cầu</th>
                             {result.containers.map((c, idx) => (
@@ -2460,7 +2460,7 @@ export function ContainerCalculator() {
                             <th className="px-2 py-2 text-right">Chưa xếp</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#e6e1d7]">
+                        <tbody className="divide-y divide-[#e8ecea]">
                           {result.skuBreakdown.map((row) => (
                             <tr key={row.skuId}>
                               <td className="px-2 py-2 font-semibold text-[#0d1b2a]">
@@ -2515,7 +2515,7 @@ export function ContainerCalculator() {
 
           {/* TAB 2: CTU WARNINGS */}
           {resultTab === "warnings" && (
-            <section className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
+            <section className="space-y-4 rounded-xl border border-[#dce3df] bg-white p-5">
               <h3 className="text-base font-bold text-[#0d1b2a]">
                 Cần coi trước khi chốt đơn ({result.warnings.length})
               </h3>
@@ -2581,21 +2581,21 @@ export function ContainerCalculator() {
           {/* TAB 3: 2D SVG PROJECTIONS & LOADING SHEET */}
           {resultTab === "2d" && activeContainer && (
             <div className="space-y-5">
-              <section className="rounded-xl border border-[#d5cfc4] bg-white p-5">
+              <section className="rounded-xl border border-[#dce3df] bg-white p-5">
                 <h3 className="mb-4 text-base font-bold text-[#0d1b2a]">
                   Bản vẽ 2D (3 hình chiếu) · Cont {activeContainer.index}
                 </h3>
                 <Container2DViews container={activeContainer} />
               </section>
 
-              <section className="rounded-xl border border-[#d5cfc4] bg-white p-5">
+              <section className="rounded-xl border border-[#dce3df] bg-white p-5">
                 <h3 className="mb-3 text-base font-bold text-[#0d1b2a]">
                   Phiếu xếp theo khối · Cont {activeContainer.index}
                 </h3>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[680px] border-collapse text-left text-xs">
                     <thead>
-                      <tr className="border-b border-[#d5cfc4] bg-[#f5f2ec] font-semibold text-slate-600">
+                      <tr className="border-b border-[#dce3df] bg-[#edf2ef] font-semibold text-slate-600">
                         <th className="px-2 py-2">Hàng</th>
                         <th className="px-2 py-2">Đặt hàng</th>
                         <th className="px-2 py-2">Kích thước xoay (D×R×C)</th>
@@ -2609,7 +2609,7 @@ export function ContainerCalculator() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e6e1d7]">
+                    <tbody className="divide-y divide-[#e8ecea]">
                       {activeContainer.blocks.map((b) => (
                         <tr key={b.blockId} className="hover:bg-stone-50/70">
                           <td className="px-2 py-2 font-semibold">
@@ -2649,7 +2649,7 @@ export function ContainerCalculator() {
             <div className="space-y-5">
               <div className="grid gap-5 md:grid-cols-2">
                 {result.containers.length > 0 && (
-                  <section className="rounded-xl border border-[#d5cfc4] bg-white p-5">
+                  <section className="rounded-xl border border-[#dce3df] bg-white p-5">
                     <div className="flex items-center gap-2">
                       <PackagePlus className="h-4 w-4 text-[#217d3d]" />
                       <h3 className="text-sm font-bold text-[#0d1b2a]">
@@ -2664,13 +2664,13 @@ export function ContainerCalculator() {
                     </div>
                     <table className="mt-3 w-full border-collapse text-left text-sm">
                       <thead>
-                        <tr className="border-b border-[#d5cfc4] text-xs font-semibold text-slate-500">
+                        <tr className="border-b border-[#dce3df] text-xs font-semibold text-slate-500">
                           <th className="py-1.5 pr-3">Hàng</th>
                           <th className="px-2 py-1.5 text-right">Thêm được</th>
                           <th className="py-1.5 pl-2 text-right">Thể tích</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#e6e1d7]">
+                      <tbody className="divide-y divide-[#e8ecea]">
                         {result.extraFitInLastContainer.map((item) => (
                           <tr key={item.skuId}>
                             <td className="py-1.5 pr-3 font-medium">
@@ -2693,7 +2693,7 @@ export function ContainerCalculator() {
                   </section>
                 )}
 
-                <section className="rounded-xl border border-[#d5cfc4] bg-white p-5">
+                <section className="rounded-xl border border-[#dce3df] bg-white p-5">
                   <div className="flex items-center gap-2">
                     <Box className="h-4 w-4 text-[#0d1b2a]" />
                     <h3 className="text-sm font-bold text-[#0d1b2a]">
@@ -2702,14 +2702,14 @@ export function ContainerCalculator() {
                   </div>
                   <table className="mt-3 w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-[#d5cfc4] text-xs font-semibold text-slate-500">
+                      <tr className="border-b border-[#dce3df] text-xs font-semibold text-slate-500">
                         <th className="py-1.5 pr-2">Loại</th>
                         <th className="px-2 py-1.5 text-right">Số cont</th>
                         <th className="px-2 py-1.5 text-right">Lấp đầy</th>
                         <th className="py-1.5 pl-2 text-right">Kết quả</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e6e1d7]">
+                    <tbody className="divide-y divide-[#e8ecea]">
                       {result.singleTypeComparisons.map((c) => (
                         <tr key={c.typeId}>
                           <td className="py-1.5 pr-2 font-semibold">
@@ -2739,14 +2739,14 @@ export function ContainerCalculator() {
                 </section>
               </div>
 
-              <section className="rounded-xl border border-[#d5cfc4] bg-white p-5">
+              <section className="rounded-xl border border-[#dce3df] bg-white p-5">
                 <h3 className="mb-3 text-sm font-bold text-[#0d1b2a]">
                   Thông số lòng container tiêu chuẩn
                 </h3>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[500px] border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-[#d5cfc4] text-xs font-semibold text-slate-500">
+                      <tr className="border-b border-[#dce3df] text-xs font-semibold text-slate-500">
                         <th className="py-1.5 pr-3">Loại</th>
                         <th className="px-2 py-1.5">
                           Lòng: Dài × Rộng × Cao (mm)
@@ -2757,7 +2757,7 @@ export function ContainerCalculator() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e6e1d7]">
+                    <tbody className="divide-y divide-[#e8ecea]">
                       {CONTAINER_ORDER.map((typeId) => {
                         const s = CONTAINER_SPECS[typeId];
                         return (

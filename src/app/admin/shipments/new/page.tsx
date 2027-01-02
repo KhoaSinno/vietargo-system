@@ -114,7 +114,7 @@ export default function NewShipmentPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5 sm:p-6"
+        className="space-y-4 rounded-xl border border-[#dce3df] bg-white p-5 sm:p-6"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -127,7 +127,7 @@ export default function NewShipmentPage() {
               placeholder="VD: Al-Noor Trading LLC (Dubai)"
               value={buyerName}
               onChange={(e) => setBuyerName(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
             />
           </div>
 
@@ -140,7 +140,7 @@ export default function NewShipmentPage() {
                 setCommodityType(v);
                 setCharcoalNylonWrap(v === "CHARCOAL");
               }}
-              className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] bg-white px-3 py-2 text-sm"
             >
               <option value="CHARCOAL">Than xuất khẩu (-5% bọc nilon)</option>
               <option value="FRUIT">Trái cây xuất khẩu (Cont lạnh)</option>
@@ -156,7 +156,7 @@ export default function NewShipmentPage() {
                 onChange={(e) =>
                   setContainerType(e.target.value as "20DC" | "40DC" | "40HC" | "45HC")
                 }
-                className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm font-semibold"
+                className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-sm font-semibold"
               >
                 <option value="20DC">20&apos; DC</option>
                 <option value="40DC">40&apos; DC</option>
@@ -172,7 +172,7 @@ export default function NewShipmentPage() {
                 max={30}
                 value={containerCount}
                 onChange={(e) => setContainerCount(Math.max(1, Number(e.target.value || 1)))}
-                className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm font-bold"
+                className="w-full rounded-lg border border-[#cbd5d0] px-2.5 py-2 text-sm font-bold"
               />
             </div>
           </div>
@@ -184,7 +184,7 @@ export default function NewShipmentPage() {
             <select
               value={shippingLineId}
               onChange={(e) => setShippingLineId(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] bg-white px-3 py-2 text-sm"
             >
               <option value="">-- Chọn sau --</option>
               {shippingLines.map((l) => (
@@ -204,7 +204,7 @@ export default function NewShipmentPage() {
               placeholder="Tên đại lý báo cước O.F"
               value={forwarderAgent}
               onChange={(e) => setForwarderAgent(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
             />
           </div>
 
@@ -214,7 +214,7 @@ export default function NewShipmentPage() {
               type="text"
               value={polPort}
               onChange={(e) => setPolPort(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
             />
           </div>
 
@@ -225,7 +225,7 @@ export default function NewShipmentPage() {
               placeholder="VD: Kattupalli / Dammam / Jebel Ali"
               value={podPort}
               onChange={(e) => setPodPort(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
             />
           </div>
 
@@ -236,7 +236,7 @@ export default function NewShipmentPage() {
             <select
               value={loadingLocationId}
               onChange={(e) => setLoadingLocationId(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] bg-white px-3 py-2 text-sm"
             >
               <option value="">-- Chọn kho đóng hàng --</option>
               {locations.map((loc) => (
@@ -256,7 +256,7 @@ export default function NewShipmentPage() {
               placeholder="VD: 283064008"
               value={bookingNumber}
               onChange={(e) => setBookingNumber(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
             />
           </div>
 
@@ -268,7 +268,7 @@ export default function NewShipmentPage() {
               type="date"
               value={plannedExportDate}
               onChange={(e) => setPlannedExportDate(e.target.value)}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
             />
           </div>
 
@@ -291,15 +291,15 @@ export default function NewShipmentPage() {
               max={50000}
               value={estimatedFxRate}
               onChange={(e) => setEstimatedFxRate(Number(e.target.value || 26110))}
-              className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm font-bold text-[#0d1b2a]"
+              className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm font-bold text-[#0d1b2a]"
             />
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-4">
+        <div className="flex justify-end gap-2 border-t border-[#dce3df] pt-4">
           <Link
             href="/admin/shipments"
-            className="rounded-full border border-[#d6cfc2] px-5 py-2 text-sm font-semibold text-slate-700"
+            className="rounded-full border border-[#cbd5d0] px-5 py-2 text-sm font-semibold text-slate-700"
           >
             Huỷ
           </Link>

@@ -207,7 +207,7 @@ export function DocumentsVaultClient() {
           e.preventDefault();
           load(q, categoryFilter, scopeFilter);
         }}
-        className="flex flex-wrap items-center gap-2 rounded-xl border border-[#d5cfc4] bg-white p-3"
+        className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dce3df] bg-white p-3"
       >
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
@@ -279,7 +279,7 @@ export function DocumentsVaultClient() {
             {docs.map((d) => (
               <div
                 key={d.id}
-                className="space-y-2.5 rounded-xl border border-[#d5cfc4] bg-white p-3.5 shadow-2xs"
+                className="space-y-2.5 rounded-xl border border-[#dce3df] bg-white p-3.5 shadow-2xs"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-2">
@@ -341,9 +341,9 @@ export function DocumentsVaultClient() {
           </div>
 
           {/* Desktop Table (md+) */}
-          <div className="hidden overflow-x-auto rounded-xl border border-[#d5cfc4] bg-white md:block">
+          <div className="hidden overflow-x-auto rounded-xl border border-[#dce3df] bg-white md:block">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#f5f2ec] text-slate-600">
+              <thead className="bg-[#edf2ef] text-slate-600">
                 <tr>
                   <th className="px-3 py-2.5 font-semibold">Chứng từ</th>
                   <th className="px-3 py-2.5 font-semibold">
@@ -356,7 +356,7 @@ export function DocumentsVaultClient() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6e1d7]">
+              <tbody className="divide-y divide-[#e8ecea]">
                 {docs.map((d) => (
                   <tr key={d.id} className="hover:bg-[#fffdf9]">
                     <td className="px-3 py-2.5">

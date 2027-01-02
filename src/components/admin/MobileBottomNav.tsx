@@ -83,7 +83,7 @@ export function MobileBottomNav({ session }: MobileBottomNavProps) {
       {/* Fixed Bottom Navigation Bar (< lg only, hidden on print & when virtual keyboard shrinks viewport) */}
       <nav
         aria-label="Điều hướng Quản trị Mobile"
-        className="mobile-keyboard-hide fixed inset-x-0 bottom-0 z-40 border-t border-[#d5cfc4] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden print:hidden"
+        className="mobile-keyboard-hide fixed inset-x-0 bottom-0 z-40 border-t border-[#dce3df] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden print:hidden"
       >
         <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1">
           {primaryItems.map((item) => {
@@ -161,14 +161,14 @@ export function MobileBottomNav({ session }: MobileBottomNavProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#d5cfc4] bg-white shadow-2xl"
+            className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#dce3df] bg-white shadow-2xl"
           >
-            <div className="flex justify-center bg-[#f5f2ec] pt-2" aria-hidden="true">
+            <div className="flex justify-center bg-[#edf2ef] pt-2" aria-hidden="true">
               <div className="h-1.5 w-10 rounded-full bg-stone-300" />
             </div>
 
             {/* User Profile Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-[#d5cfc4] bg-[#f5f2ec] px-4 py-3">
+            <div className="flex items-center justify-between gap-3 border-b border-[#dce3df] bg-[#edf2ef] px-4 py-3">
               <div className="min-w-0">
                 <div className="truncate text-sm font-extrabold text-[#0d1b2a]">
                   {session.fullName}
@@ -209,7 +209,7 @@ export function MobileBottomNav({ session }: MobileBottomNavProps) {
                           className={`flex min-h-[48px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
                             active
                               ? "bg-[#217d3d] text-white"
-                              : "bg-[#f5f2ec] text-[#0d1b2a] hover:bg-stone-100"
+                              : "bg-[#edf2ef] text-[#0d1b2a] hover:bg-stone-100"
                           }`}
                         >
                           <Icon className="h-4.5 w-4.5 shrink-0" />
@@ -230,7 +230,7 @@ export function MobileBottomNav({ session }: MobileBottomNavProps) {
                   <Link
                     href="/container-packing"
                     onClick={() => setDrawerOpen(false)}
-                    className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border border-[#d5cfc4] bg-[#f5f2ec] px-2 py-2 text-center text-xs font-bold text-[#0d1b2a] active:bg-stone-100"
+                    className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border border-[#dce3df] bg-[#edf2ef] px-2 py-2 text-center text-xs font-bold text-[#0d1b2a] active:bg-stone-100"
                   >
                     <Box className="h-4 w-4 text-[#217d3d]" />
                     Xếp Cont
@@ -238,7 +238,7 @@ export function MobileBottomNav({ session }: MobileBottomNavProps) {
                   <Link
                     href="/pallet-packing"
                     onClick={() => setDrawerOpen(false)}
-                    className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border border-[#d5cfc4] bg-[#f5f2ec] px-2 py-2 text-center text-xs font-bold text-[#0d1b2a] active:bg-stone-100"
+                    className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border border-[#dce3df] bg-[#edf2ef] px-2 py-2 text-center text-xs font-bold text-[#0d1b2a] active:bg-stone-100"
                   >
                     <Layers className="h-4 w-4 text-[#217d3d]" />
                     Xếp Pallet
@@ -246,7 +246,7 @@ export function MobileBottomNav({ session }: MobileBottomNavProps) {
                   <Link
                     href="/tracking"
                     onClick={() => setDrawerOpen(false)}
-                    className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border border-[#d5cfc4] bg-[#f5f2ec] px-2 py-2 text-center text-xs font-bold text-[#0d1b2a] active:bg-stone-100"
+                    className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border border-[#dce3df] bg-[#edf2ef] px-2 py-2 text-center text-xs font-bold text-[#0d1b2a] active:bg-stone-100"
                   >
                     <Ship className="h-4 w-4 text-[#217d3d]" />
                     Tracking

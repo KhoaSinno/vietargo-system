@@ -286,7 +286,7 @@ export function CatalogManager({
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
               tab === id
                 ? "bg-[#217d3d] text-white"
-                : "border border-[#d6cfc2] bg-white text-[#0d1b2a] hover:bg-stone-50"
+                : "border border-[#cbd5d0] bg-white text-[#0d1b2a] hover:bg-stone-50"
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -296,21 +296,21 @@ export function CatalogManager({
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-[#d5cfc4] bg-white p-6 text-sm text-slate-500">
+        <div className="rounded-xl border border-[#dce3df] bg-white p-6 text-sm text-slate-500">
           Đang tải dữ liệu...
         </div>
       ) : (
         <>
           {/* TAB: CUSTOMERS (Phase 9) */}
           {tab === "customers" && (
-            <div className="rounded-xl border border-[#d5cfc4] bg-white p-5">
+            <div className="rounded-xl border border-[#dce3df] bg-white p-5">
               <CustomersTab />
             </div>
           )}
 
           {/* TAB: SHIPPING LINES */}
           {tab === "shippingLines" && (
-            <div className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
+            <div className="space-y-4 rounded-xl border border-[#dce3df] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
                   Danh sách Hãng tàu
@@ -385,7 +385,7 @@ export function CatalogManager({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
                         lineName.length > 0 && lineNameErr
                           ? "border-red-400 bg-red-50/40"
-                          : "border-[#d6cfc2] focus:border-[#217d3d]"
+                          : "border-[#cbd5d0] focus:border-[#217d3d]"
                       }`}
                     />
                     {lineName.length > 0 && lineNameErr && (
@@ -403,18 +403,18 @@ export function CatalogManager({
                       value={lineScac}
                       onChange={(e) => setLineScac(e.target.value.toUpperCase())}
                       className={`w-full rounded-lg border px-3 py-2 font-mono text-sm uppercase focus:outline-none ${
-                        lineScacErr ? "border-red-400 bg-red-50/40" : "border-[#d6cfc2] focus:border-[#217d3d]"
+                        lineScacErr ? "border-red-400 bg-red-50/40" : "border-[#cbd5d0] focus:border-[#217d3d]"
                       }`}
                     />
                     {lineScacErr && (
                       <p className="mt-1 text-[11px] font-medium text-red-600">{lineScacErr}</p>
                     )}
                   </div>
-                  <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
+                  <div className="flex justify-end gap-2 border-t border-[#dce3df] pt-3">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
-                      className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+                      className="rounded-full border border-[#cbd5d0] px-4 py-2 text-xs font-bold text-slate-600"
                     >
                       Hủy
                     </button>
@@ -434,7 +434,7 @@ export function CatalogManager({
                 {shippingLines.map((l, idx) => (
                   <div
                     key={l.id}
-                    className="rounded-lg border border-[#d5cfc4] bg-[#f5f2ec]/60 p-3 text-xs"
+                    className="rounded-lg border border-[#dce3df] bg-[#edf2ef]/60 p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#0d1b2a]">
@@ -453,7 +453,7 @@ export function CatalogManager({
                             setModalError(null);
                             setModalOpen(true);
                           }}
-                          className="rounded border border-[#d6cfc2] bg-white p-1 text-slate-600 hover:text-[#217d3d]"
+                          className="rounded border border-[#cbd5d0] bg-white p-1 text-slate-600 hover:text-[#217d3d]"
                           aria-label="Sửa hãng tàu"
                         >
                           <Pencil className="h-3 w-3" />
@@ -481,7 +481,7 @@ export function CatalogManager({
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#d5cfc4] text-xs font-semibold text-slate-500">
+                    <tr className="border-b border-[#dce3df] text-xs font-semibold text-slate-500">
                       <th className="py-2 pr-3">#</th>
                       <th className="px-3 py-2">Tên hãng tàu</th>
                       <th className="px-3 py-2">SCAC</th>
@@ -489,7 +489,7 @@ export function CatalogManager({
                       <th className="py-2 pl-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e6e1d7]">
+                  <tbody className="divide-y divide-[#e8ecea]">
                     {shippingLines.map((l, idx) => (
                       <tr key={l.id}>
                         <td className="py-2 pr-3 text-xs text-slate-400">
@@ -513,7 +513,7 @@ export function CatalogManager({
                                 setModalError(null);
                                 setModalOpen(true);
                               }}
-                              className="rounded border border-[#d6cfc2] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
+                              className="rounded border border-[#cbd5d0] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
                               title="Sửa"
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -538,7 +538,7 @@ export function CatalogManager({
 
           {/* TAB: SUPPLIERS */}
           {tab === "suppliers" && (
-            <div className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
+            <div className="space-y-4 rounded-xl border border-[#dce3df] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
                   Nhà cung cấp (Lò than / Xưởng)
@@ -602,7 +602,7 @@ export function CatalogManager({
                       placeholder="VD: Lò than Hậu Giang"
                       value={supName}
                       onChange={(e) => setSupName(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -614,7 +614,7 @@ export function CatalogManager({
                       placeholder="09xx xxx xxx"
                       value={supPhone}
                       onChange={(e) => setSupPhone(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -626,7 +626,7 @@ export function CatalogManager({
                       placeholder="Hậu Giang / Bến Tre..."
                       value={supAddress}
                       onChange={(e) => setSupAddress(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -638,7 +638,7 @@ export function CatalogManager({
                       placeholder="https://maps.app.goo.gl/..."
                       value={supWarehouseMap}
                       onChange={(e) => setSupWarehouseMap(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -650,14 +650,14 @@ export function CatalogManager({
                       placeholder="https://maps.app.goo.gl/..."
                       value={supWeighbridgeMap}
                       onChange={(e) => setSupWeighbridgeMap(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
-                  <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
+                  <div className="flex justify-end gap-2 border-t border-[#dce3df] pt-3">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
-                      className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+                      className="rounded-full border border-[#cbd5d0] px-4 py-2 text-xs font-bold text-slate-600"
                     >
                       Hủy
                     </button>
@@ -677,7 +677,7 @@ export function CatalogManager({
                 {suppliers.map((s) => (
                   <div
                     key={s.id}
-                    className="rounded-lg border border-[#d5cfc4] bg-[#f5f2ec]/60 p-3 text-xs"
+                    className="rounded-lg border border-[#dce3df] bg-[#edf2ef]/60 p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#0d1b2a]">{s.name}</span>
@@ -721,7 +721,7 @@ export function CatalogManager({
                             setModalError(null);
                             setModalOpen(true);
                           }}
-                          className="rounded border border-[#d6cfc2] bg-white p-1 text-slate-600"
+                          className="rounded border border-[#cbd5d0] bg-white p-1 text-slate-600"
                         >
                           <Pencil className="h-3 w-3" />
                         </button>
@@ -746,14 +746,14 @@ export function CatalogManager({
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#d5cfc4] text-xs font-semibold text-slate-500">
+                    <tr className="border-b border-[#dce3df] text-xs font-semibold text-slate-500">
                       <th className="py-2 pr-3">Tên NCC</th>
                       <th className="px-3 py-2">Điện thoại</th>
                       <th className="px-3 py-2">Địa chỉ</th>
                       <th className="py-2 pl-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e6e1d7]">
+                  <tbody className="divide-y divide-[#e8ecea]">
                     {suppliers.map((s) => (
                       <tr key={s.id}>
                         <td className="py-2 pr-3 font-semibold">{s.name}</td>
@@ -805,7 +805,7 @@ export function CatalogManager({
                                 setModalError(null);
                                 setModalOpen(true);
                               }}
-                              className="rounded border border-[#d6cfc2] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
+                              className="rounded border border-[#cbd5d0] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
                               title="Sửa"
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -830,7 +830,7 @@ export function CatalogManager({
 
           {/* TAB: PRODUCTS & VARIANTS */}
           {tab === "products" && (
-            <div className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
+            <div className="space-y-4 rounded-xl border border-[#dce3df] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
                   Sản phẩm &amp; Biến thể
@@ -881,7 +881,7 @@ export function CatalogManager({
                       <select
                         value={catId}
                         onChange={(e) => setCatId(e.target.value)}
-                        className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm font-semibold"
+                        className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-sm font-semibold"
                       >
                         {categories.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -900,7 +900,7 @@ export function CatalogManager({
                           setPkgType(e.target.value);
                           setIsDeformable(e.target.value.startsWith("PP_BAG"));
                         }}
-                        className="w-full rounded-lg border border-[#d6cfc2] bg-white px-2.5 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#cbd5d0] bg-white px-2.5 py-2 text-sm"
                       >
                         <option value="CARTON_10KG">Thùng 10kg</option>
                         <option value="CARTON_15KG">Thùng 15kg</option>
@@ -919,7 +919,7 @@ export function CatalogManager({
                         placeholder="VD: Than đòn"
                         value={prodName}
                         onChange={(e) => setProdName(e.target.value)}
-                        className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
@@ -932,7 +932,7 @@ export function CatalogManager({
                         placeholder="VD: Sì ke 15kg"
                         value={varName}
                         onChange={(e) => setVarName(e.target.value)}
-                        className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                       />
                     </div>
                   </div>
@@ -945,7 +945,7 @@ export function CatalogManager({
                         type="number"
                         value={dimL}
                         onChange={(e) => setDimL(Number(e.target.value))}
-                        className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#cbd5d0] px-2.5 py-2 text-sm"
                       />
                     </div>
                     <div>
@@ -956,7 +956,7 @@ export function CatalogManager({
                         type="number"
                         value={dimW}
                         onChange={(e) => setDimW(Number(e.target.value))}
-                        className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#cbd5d0] px-2.5 py-2 text-sm"
                       />
                     </div>
                     <div>
@@ -967,7 +967,7 @@ export function CatalogManager({
                         type="number"
                         value={dimH}
                         onChange={(e) => setDimH(Number(e.target.value))}
-                        className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#cbd5d0] px-2.5 py-2 text-sm"
                       />
                     </div>
                     <div>
@@ -979,15 +979,15 @@ export function CatalogManager({
                         step="0.1"
                         value={netKg}
                         onChange={(e) => setNetKg(Number(e.target.value))}
-                        className="w-full rounded-lg border border-[#d6cfc2] px-2.5 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#cbd5d0] px-2.5 py-2 text-sm"
                       />
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
+                  <div className="flex justify-end gap-2 border-t border-[#dce3df] pt-3">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
-                      className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+                      className="rounded-full border border-[#cbd5d0] px-4 py-2 text-xs font-bold text-slate-600"
                     >
                       Hủy
                     </button>
@@ -1006,7 +1006,7 @@ export function CatalogManager({
                 {categories.map((cat) => (
                   <div
                     key={cat.id}
-                    className="rounded-lg border border-[#d5cfc4] p-3"
+                    className="rounded-lg border border-[#dce3df] p-3"
                   >
                     <div className="text-xs font-bold uppercase tracking-wide text-[#217d3d]">
                       {cat.name} ({cat.commodityType})
@@ -1026,7 +1026,7 @@ export function CatalogManager({
                               {p.variants.map((v) => (
                                 <span
                                   key={v.id}
-                                  className="inline-flex items-center gap-1.5 rounded-md border border-[#d5cfc4] bg-[#f5f2ec] px-2.5 py-1 text-xs"
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-[#dce3df] bg-[#edf2ef] px-2.5 py-1 text-xs"
                                 >
                                   <span>
                                     <strong>{v.name}</strong> · {v.lengthMm}×
@@ -1078,7 +1078,7 @@ export function CatalogManager({
 
           {/* TAB: LOCATIONS */}
           {tab === "locations" && (
-            <div className="space-y-4 rounded-xl border border-[#d5cfc4] bg-white p-5">
+            <div className="space-y-4 rounded-xl border border-[#dce3df] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0d1b2a]">
                   Địa điểm đóng hàng (Kho / Bãi)
@@ -1128,7 +1128,7 @@ export function CatalogManager({
                       placeholder="VD: Kho Hậu Giang"
                       value={locName}
                       onChange={(e) => setLocName(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -1140,7 +1140,7 @@ export function CatalogManager({
                       placeholder="VD: Hậu Giang / TP.HCM"
                       value={locProvince}
                       onChange={(e) => setLocProvince(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -1152,7 +1152,7 @@ export function CatalogManager({
                       placeholder="https://maps.app.goo.gl/..."
                       value={locWarehouseMap}
                       onChange={(e) => setLocWarehouseMap(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -1164,14 +1164,14 @@ export function CatalogManager({
                       placeholder="https://maps.app.goo.gl/..."
                       value={locWeighbridgeMap}
                       onChange={(e) => setLocWeighbridgeMap(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6cfc2] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#cbd5d0] px-3 py-2 text-sm"
                     />
                   </div>
-                  <div className="flex justify-end gap-2 border-t border-[#d5cfc4] pt-3">
+                  <div className="flex justify-end gap-2 border-t border-[#dce3df] pt-3">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
-                      className="rounded-full border border-[#d6cfc2] px-4 py-2 text-xs font-bold text-slate-600"
+                      className="rounded-full border border-[#cbd5d0] px-4 py-2 text-xs font-bold text-slate-600"
                     >
                       Hủy
                     </button>
@@ -1186,7 +1186,7 @@ export function CatalogManager({
                 </form>
               </Modal>
 
-              <ul className="divide-y divide-[#e6e1d7] text-sm">
+              <ul className="divide-y divide-[#e8ecea] text-sm">
                 {locations.map((loc) => (
                   <li
                     key={loc.id}
@@ -1231,7 +1231,7 @@ export function CatalogManager({
                           setModalError(null);
                           setModalOpen(true);
                         }}
-                        className="rounded border border-[#d6cfc2] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
+                        className="rounded border border-[#cbd5d0] p-1 text-slate-600 hover:border-[#217d3d] hover:text-[#217d3d]"
                         title="Sửa kho"
                       >
                         <Pencil className="h-3.5 w-3.5" />

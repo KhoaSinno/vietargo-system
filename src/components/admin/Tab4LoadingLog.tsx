@@ -18,7 +18,7 @@ const ActualRowLoading3D = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[320px] items-center justify-center rounded-xl border border-[#d5cfc4] bg-slate-50 text-xs text-slate-500">
+      <div className="flex h-[320px] items-center justify-center rounded-xl border border-[#dce3df] bg-slate-50 text-xs text-slate-500">
         Đang tải mô hình 3D container...
       </div>
     ),
@@ -463,7 +463,7 @@ export function Tab4LoadingLog({
           rows.map((row, rowPos) => (
             <div
               key={row.rowIndex}
-              className="space-y-2 rounded-lg border border-[#d5cfc4] bg-white p-3"
+              className="space-y-2 rounded-lg border border-[#dce3df] bg-white p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">

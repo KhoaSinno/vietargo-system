@@ -204,7 +204,7 @@ export function BankAccountsManager({
         {banks.map((b) => (
           <div
             key={b.id}
-            className="rounded-xl border border-[#d5cfc4] bg-white p-4 shadow-xs"
+            className="rounded-xl border border-[#dce3df] bg-white p-4 shadow-xs"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
